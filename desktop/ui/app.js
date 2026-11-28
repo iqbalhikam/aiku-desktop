@@ -4723,35 +4723,294 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-media-toggle")?.addEventListener("click", () => void pollMediaPlayer("toggle"));
   document.getElementById("btn-media-next")?.addEventListener("click", () => void pollMediaPlayer("next"));
 
-  // Drag-and-Drop file langsung ke Dynamic Island -> ringkas cepat (aman, maks 1.500 kata)
+  // =========================================================================
+  // SMART DROP ACTION HUB — Seret File Apa Saja ke Dynamic Island -> Aksi 1-Klik!
+  // Mendukung Native OS Drag-Drop Tauri v2 (tauri://drag-drop) & HTML5 Drop.
+  // =========================================================================
   const islandEl = document.getElementById("island");
+  const smartDropSheet = document.getElementById("smart-drop-sheet");
+  const sdExtBadge = document.getElementById("sd-ext-badge");
+  const sdFileTitle = document.getElementById("sd-file-title");
+  const sdFileSize = document.getElementById("sd-file-size");
+  const sdActionsGrid = document.getElementById("sd-actions-grid");
+  const sdCloseBtn = document.getElementById("sd-btn-close");
+
+  function hideSmartDropSheet() {
+    smartDropSheet?.classList.add("hidden");
+    trackHitBoxForMs(240);
+  }
+
+  sdCloseBtn?.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    hideSmartDropSheet();
+  });
+
+  function formatDropBytes(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function buildSmartDropActions(files) {
+    const count = files.length;
+    const first = files[0];
+    const exts = files.map((f) => (f.name.split(".").pop() || "").toLowerCase());
+    const allPdf = exts.every((e) => e === "pdf");
+    const allImg = exts.every((e) => ["jpg", "jpeg", "png", "webp", "bmp", "gif"].includes(e));
+    const isWord = count === 1 && ["docx", "doc", "rtf"].includes(exts[0]);
+    const isPpt = count === 1 && ["pptx", "ppt"].includes(exts[0]);
+    const isExcel = count === 1 && ["xlsx", "xls", "csv"].includes(exts[0]);
+    const isHtml = count === 1 && ["html", "htm"].includes(exts[0]);
+    const allText = exts.every((e) =>
+      ["txt", "md", "json", "csv", "log", "js", "ts", "tsx", "jsx", "py", "css", "html", "htm", "xml", "yaml", "yml"].includes(e)
+    );
+
+    const api = window.aikuPowerToolsApi;
+    const actions = [];
+
+    const addDocForgeRun = (label, badge, tone, toolId, extraOpts = {}) => {
+      actions.push({
+        label,
+        badge,
+        tone,
+        run: async () => {
+          await api?.runDocForgeInstant(toolId, files, extraOpts);
+          hideSmartDropSheet();
+        },
+      });
+    };
+
+    if (allPdf && count >= 2) {
+      addDocForgeRun(`Gabung ${count} PDF`, "+", "red", "merge");
+      actions.push({
+        label: "Buka di DocForge",
+        badge: "PDF",
+        tone: "slate",
+        run: async () => {
+          hideSmartDropSheet();
+          api?.openDocForgeWithFiles("merge", files);
+        },
+      });
+    } else if (allPdf && count === 1) {
+      addDocForgeRun("PDF → Word", "W", "blue", "pdf_to_word");
+      addDocForgeRun("PDF → JPG", "JPG", "amber", "pdf_to_jpg");
+      addDocForgeRun("PDF → PPT", "P", "coral", "pdf_to_ppt");
+      addDocForgeRun("PDF → Excel", "X", "green", "pdf_to_excel");
+      addDocForgeRun("Kompres PDF", "↓", "green", "compress");
+      addDocForgeRun("PDF → PDF/A", "/A", "slate", "pdf_to_pdfa");
+      actions.push({
+        label: "Potong / Putar / Watermark",
+        badge: "✂",
+        tone: "red",
+        run: async () => {
+          hideSmartDropSheet();
+          api?.openDocForgeWithFiles("split", files);
+        },
+      });
+    } else if (allImg) {
+      addDocForgeRun(count > 1 ? `${count} Gambar → PDF` : "JPG → PDF", "PDF", "amber", "jpg_to_pdf");
+      if (count === 1) {
+        actions.push({
+          label: "Baca Teks (OCR)",
+          badge: "OCR",
+          tone: "blue",
+          run: async () => {
+            hideSmartDropSheet();
+            await api?.openOcrWithFile(first);
+          },
+        });
+        actions.push({
+          label: "Kompres / Ubah Format",
+          badge: "↓",
+          tone: "green",
+          run: async () => {
+            hideSmartDropSheet();
+            await api?.openImageCompressorWithFile(first);
+          },
+        });
+      }
+    } else if (isWord) {
+      addDocForgeRun("Word → PDF", "PDF", "blue", "word_to_pdf");
+    } else if (isPpt) {
+      addDocForgeRun("PPT → PDF", "PDF", "coral", "ppt_to_pdf");
+    } else if (isExcel) {
+      addDocForgeRun("Excel → PDF", "PDF", "green", "excel_to_pdf");
+    } else if (isHtml) {
+      addDocForgeRun("HTML → PDF", "PDF", "amber", "html_to_pdf");
+    }
+
+    if (allText) {
+      actions.push({
+        label: "Ringkas (AI TL;DR)",
+        badge: "AI",
+        tone: "blue",
+        run: async () => {
+          hideSmartDropSheet();
+          const content = (await first.text()).slice(0, 6000);
+          ledgeHub?.switchTab("ai");
+          showActiveCapsule(`Meringkas ${first.name}...`, "Smart Drop TL;DR");
+          try {
+            const res = await rpc("quickTldr", { text: content });
+            appendPaletteMessage("assistant", `**Ringkasan ${first.name}:**\n${res.summary}`, null, true);
+            setIslandState("palette");
+          } catch (err) {
+            showToast(`Gagal meringkas file: ${err}`, "err");
+            setIslandState("palette");
+          }
+        },
+      });
+      actions.push({
+        label: "Terjemahkan",
+        badge: "ID/EN",
+        tone: "slate",
+        run: async () => {
+          hideSmartDropSheet();
+          const text = await first.text();
+          api?.openTranslateWithText(text);
+        },
+      });
+      actions.push({
+        label: count >= 2 ? "Bandingkan 2 File (Diff)" : "Buka di Diff Checker",
+        badge: "±",
+        tone: "amber",
+        run: async () => {
+          hideSmartDropSheet();
+          const t1 = await files[0].text();
+          const t2 = files[1] ? await files[1].text() : "";
+          api?.openDiffWithTexts(t1, t2);
+        },
+      });
+    }
+
+    // Aksi universal untuk semua jenis file
+    actions.push({
+      label: "Simpan ke File Tray",
+      badge: "TRAY",
+      tone: "slate",
+      run: async () => {
+        hideSmartDropSheet();
+        ledgeHub?.addFilesToTray?.(files);
+        ledgeHub?.switchTab("tray");
+        showToast(`${count} file disimpan ke File Tray!`, "ok");
+      },
+    });
+
+    if (actions.length === 1) {
+      actions.unshift({
+        label: "Tanya AI tentang file ini",
+        badge: "AI",
+        tone: "blue",
+        run: async () => {
+          hideSmartDropSheet();
+          ledgeHub?.switchTab("ai");
+          const inp = document.getElementById("palette-input");
+          if (inp) {
+            inp.value = `Bantu saya mengolah atau menganalisis file ${first.name}`;
+            inp.focus();
+          }
+        },
+      });
+    }
+
+    return {
+      extLabel: allPdf ? "PDF" : allImg ? "IMG" : (exts[0] || "FILE").toUpperCase().slice(0, 5),
+      actions,
+    };
+  }
+
+  function showSmartDropHub(fileList) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (files.length === 0 || !smartDropSheet || !sdActionsGrid) return;
+
+    const totalSize = files.reduce((sum, f) => sum + (f.size || 0), 0);
+    const { extLabel, actions } = buildSmartDropActions(files);
+
+    if (sdExtBadge) sdExtBadge.textContent = extLabel;
+    if (sdFileTitle) {
+      sdFileTitle.textContent =
+        files.length === 1 ? files[0].name : `${files.length} file (${files[0].name}, …)`;
+    }
+    if (sdFileSize) sdFileSize.textContent = formatDropBytes(totalSize);
+
+    sdActionsGrid.innerHTML = "";
+    actions.forEach((act) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sd-act-btn";
+      btn.innerHTML = `<span class="dfp-badge tone-${act.tone} mono">${escapeHtml(act.badge)}</span><span>${escapeHtml(act.label)}</span>`;
+      btn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        btn.disabled = true;
+        const origHtml = btn.innerHTML;
+        btn.innerHTML = `<span class="dfp-badge tone-slate mono">…</span><span>Memproses...</span>`;
+        try {
+          await act.run();
+        } catch (err) {
+          showToast(`Gagal memproses: ${err}`, "err");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      });
+      sdActionsGrid.appendChild(btn);
+    });
+
+    smartDropSheet.classList.remove("hidden");
+    setIslandState("palette");
+    trackHitBoxForMs(360);
+  }
+
+  // 1. HTML5 Drag & Drop (Browser / Web Preview / Internal Drop)
   islandEl?.addEventListener("dragover", (e) => {
     e.preventDefault();
     islandEl.classList.add("drag-over");
   });
   islandEl?.addEventListener("dragleave", () => islandEl.classList.remove("drag-over"));
-  islandEl?.addEventListener("drop", async (e) => {
+  islandEl?.addEventListener("drop", (e) => {
     e.preventDefault();
     islandEl.classList.remove("drag-over");
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    if (/\.(txt|md|json|csv|log)$/i.test(file.name)) {
-      const content = (await file.text()).slice(0, 6000);
-      setIslandState("palette");
-      showActiveCapsule(`Meringkas ${file.name}...`, "Drag & Drop Quick TL;DR");
-      try {
-        const res = await rpc("quickTldr", { text: content });
-        appendPaletteMessage("assistant", `**Ringkasan ${file.name}:**\n${res.summary}`, null, true);
-        setIslandState("palette");
-      } catch (err) {
-        showToast(`Gagal meringkas file: ${err}`, "err");
-        setIslandState("palette");
-      }
-    } else {
-      setIslandState("palette");
-      showToast(`File "${file.name}" diterima — pindahkan ke folder sandbox untuk Organize/Rename otomatis.`, "ok");
+    if (e.dataTransfer?.files?.length) {
+      showSmartDropHub(e.dataTransfer.files);
     }
   });
+
+  // 2. Native OS Drag & Drop Tauri v2 (dari Windows Explorer / Desktop langsung ke Dynamic Island!)
+  if (typeof listen === "function" && typeof invoke === "function") {
+    void listen("tauri://drag-enter", () => {
+      revealFromAutoHide();
+      islandEl?.classList.add("drag-over");
+      if (islandEl?.dataset.state === "idle") setIdleHovered(true);
+    });
+    void listen("tauri://drag-leave", () => {
+      islandEl?.classList.remove("drag-over");
+    });
+    void listen("tauri://drag-drop", async (ev) => {
+      islandEl?.classList.remove("drag-over");
+      const rawPaths = Array.isArray(ev.payload?.paths)
+        ? ev.payload.paths
+        : Array.isArray(ev.payload)
+          ? ev.payload
+          : [];
+      if (rawPaths.length === 0) return;
+      try {
+        const loaded = await invoke("read_dropped_files", { paths: rawPaths });
+        if (!Array.isArray(loaded) || loaded.length === 0) {
+          showToast("Hanya file (bukan folder) yang dapat diproses di Smart Drop.", "warn");
+          return;
+        }
+        const jsFiles = loaded.map((item) => {
+          const bin = atob(item.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          return new File([bytes], item.name, { type: item.mime_hint || "application/octet-stream" });
+        });
+        showSmartDropHub(jsFiles);
+      } catch (err) {
+        showToast(`Gagal membaca file yang diseret: ${err}`, "err");
+      }
+    });
+  }
 
   // Poll ringan status Music Player & Notifikasi Windows/WhatsApp (hemat 0% saat jendela tersembunyi/di Settings)
   void pollMediaPlayer("get");

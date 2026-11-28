@@ -1383,6 +1383,73 @@
     renderDocForgeToolsGrid();
     selectDocForgeTool(DOCFORGE_TOOLS[0]);
 
+    // Expose Smart Drop Hub API agar file yang diseret langsung ke Dynamic Island bisa diproses 1-klik
+    window.aikuPowerToolsApi = {
+      async runDocForgeInstant(toolId, files, extraOpts = {}) {
+        const tool = DOCFORGE_TOOLS.find((t) => t.id === toolId);
+        if (!tool) throw new Error(`Alat DocForge "${toolId}" tidak ditemukan.`);
+        const arr = Array.from(files || []);
+        const filesPayload = await Promise.all(
+          arr.map(async (f) => ({
+            name: f.name,
+            base64: tool.id === "jpg_to_pdf" ? await normalizeImageFileToBase64(f) : await fileToBase64(f),
+          }))
+        );
+        const res = await bridge.rpc("docForgePdf", {
+          action: tool.id,
+          files: filesPayload,
+          ...extraOpts,
+        });
+        const binStr = atob(res.fileBase64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        triggerDownloadBlob(new Blob([bytes], { type: res.mimeType || "application/octet-stream" }), res.fileName);
+        bridge.showToast(`${res.summary}!`, "ok");
+        return res;
+      },
+      openDocForgeWithFiles(toolId, files) {
+        const tool = DOCFORGE_TOOLS.find((t) => t.id === toolId) || DOCFORGE_TOOLS[0];
+        dfpCat = tool.cat;
+        dfpCatPills?.querySelectorAll(".ls-pill").forEach((b) => {
+          b.classList.toggle("active", b.dataset.dfpCat === dfpCat);
+        });
+        renderDocForgeToolsGrid();
+        selectDocForgeTool(tool);
+        acceptDocForgeFiles(files);
+        bridge.setIslandState("palette");
+        bridge.switchTab("pdf-tools");
+      },
+      async openOcrWithFile(file) {
+        bridge.setIslandState("palette");
+        bridge.switchTab("ocr");
+        await processOcrFile(file);
+      },
+      async openImageCompressorWithFile(file) {
+        bridge.setIslandState("palette");
+        bridge.switchTab("img-conv");
+        loadedImgFile = file;
+        await recomputeImageCompression();
+      },
+      openTranslateWithText(text) {
+        bridge.setIslandState("palette");
+        bridge.switchTab("translate");
+        const inp = document.getElementById("tr-input");
+        if (inp) {
+          inp.value = String(text || "").slice(0, 2900);
+          inp.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      },
+      openDiffWithTexts(leftText, rightText = "") {
+        bridge.setIslandState("palette");
+        bridge.switchTab("diff");
+        const lEl = document.getElementById("df-left");
+        const rEl = document.getElementById("df-right");
+        if (lEl) lEl.value = String(leftText || "").slice(0, 12000);
+        if (rEl && rightText) rEl.value = String(rightText || "").slice(0, 12000);
+        lEl?.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+    };
+
     // -------------------------------------------------------------------------
     // 6. QUICK TRANSLATE & PARAPHRASE (REAL-TIME AUTO STREAMING + DUAL COPY)
     // -------------------------------------------------------------------------

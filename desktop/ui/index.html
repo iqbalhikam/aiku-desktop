@@ -159,6 +159,19 @@
               <span id="subtool-active-title" class="subtool-active-title">Fitur</span>
             </div>
 
+            <!-- SMART DROP ACTION HUB (muncul otomatis saat user menyeret file apa saja ke Dynamic Island) -->
+            <div id="smart-drop-sheet" class="smart-drop-sheet hidden" aria-label="Aksi Cepat File yang Diseret">
+              <div class="sd-header">
+                <div class="sd-file-meta">
+                  <span id="sd-ext-badge" class="sd-ext-badge mono">FILE</span>
+                  <span id="sd-file-title" class="sd-file-title truncate">file.pdf</span>
+                  <span id="sd-file-size" class="sd-file-size mono">0 KB</span>
+                </div>
+                <button id="sd-btn-close" type="button" class="sd-close-btn" title="Tutup">×</button>
+              </div>
+              <div id="sd-actions-grid" class="sd-actions-grid"></div>
+            </div>
+
             <!-- PANE 0: aiku AI Chat & File Assistant -->
             <div id="ledge-pane-ai" class="ledge-pane active">
             <form id="palette-form" class="palette-input-bar">

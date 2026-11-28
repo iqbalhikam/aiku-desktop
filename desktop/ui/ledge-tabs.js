@@ -1039,6 +1039,7 @@
       switchTab,
       recordClip,
       updateMediaView,
+      addFilesToTray,
       shouldOpenFullOnHover: () => openOnHover,
       refreshTelemetry: pollTelemetry,
     };

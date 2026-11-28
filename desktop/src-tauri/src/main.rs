@@ -70,6 +70,65 @@ struct ScreenRegion {
     height: i32,
 }
 
+#[derive(Clone, Debug, Serialize)]
+struct DroppedFilePayload {
+    name: String,
+    base64: String,
+    size_bytes: u64,
+    mime_hint: String,
+}
+
+fn encode_base64_bytes(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    let mut i = 0;
+    while i + 3 <= input.len() {
+        let n = ((input[i] as u32) << 16) | ((input[i + 1] as u32) << 8) | (input[i + 2] as u32);
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        out.push(TABLE[(n & 63) as usize] as char);
+        i += 3;
+    }
+    let rem = input.len() - i;
+    if rem == 1 {
+        let n = (input[i] as u32) << 16;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push('=');
+        out.push('=');
+    } else if rem == 2 {
+        let n = ((input[i] as u32) << 16) | ((input[i + 1] as u32) << 8);
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(TABLE[((n >> 6) & 63) as usize] as char);
+        out.push('=');
+    }
+    out
+}
+
+fn infer_mime_from_ext(ext: &str) -> &'static str {
+    match ext {
+        "pdf" => "application/pdf",
+        "jpg" | "jpeg" => "image/jpeg",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "doc" => "application/msword",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xls" => "application/vnd.ms-excel",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "txt" | "md" | "log" => "text/plain",
+        "json" => "application/json",
+        _ => "application/octet-stream",
+    }
+}
+
 const CANVAS_WIDTH: f64 = 1200.0;
 const CANVAS_HEIGHT: f64 = 720.0;
 
@@ -936,6 +995,47 @@ fn complete_screen_region(
 }
 
 #[tauri::command]
+fn read_dropped_files(paths: Vec<String>) -> Result<Vec<DroppedFilePayload>, String> {
+    const MAX_FILES: usize = 25;
+    const MAX_BYTES_PER_FILE: u64 = 45 * 1024 * 1024;
+    let mut results = Vec::new();
+
+    for raw_path in paths.into_iter().take(MAX_FILES) {
+        let p = PathBuf::from(&raw_path);
+        let meta = match std::fs::metadata(&p) {
+            Ok(m) if m.is_file() => m,
+            _ => continue,
+        };
+        if meta.len() > MAX_BYTES_PER_FILE {
+            return Err(format!(
+                "File {} terlalu besar (maksimal 45 MB untuk Smart Drop).",
+                p.file_name().and_then(|n| n.to_str()).unwrap_or("tersebut")
+            ));
+        }
+        let bytes = std::fs::read(&p)
+            .map_err(|e| format!("Gagal membaca file yang diseret ({raw_path}): {e}"))?;
+        let name = p
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+        let ext = p
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        results.push(DroppedFilePayload {
+            name,
+            base64: encode_base64_bytes(&bytes),
+            size_bytes: meta.len(),
+            mime_hint: infer_mime_from_ext(&ext).to_string(),
+        });
+    }
+
+    Ok(results)
+}
+
+#[tauri::command]
 fn trim_working_set() -> bool {
     #[cfg(target_os = "windows")]
     unsafe {
@@ -1017,6 +1117,7 @@ fn main() {
             set_capture_stealth,
             pick_screen_region,
             complete_screen_region,
+            read_dropped_files,
             trim_working_set,
             quit_app
         ])
