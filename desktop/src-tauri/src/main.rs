@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{
-    Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl,
+    Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
 };
 use tokio::sync::oneshot;
@@ -489,25 +489,43 @@ fn resolve_project_root() -> Result<PathBuf, String> {
 }
 
 fn center_top_window(window: &tauri::WebviewWindow, width: f64, height: f64) {
-    let (max_w, max_h) = if let Ok(Some(monitor)) = window.current_monitor() {
-        let scale = monitor.scale_factor();
-        (
-            (monitor.size().width as f64 / scale).min(1200.0).max(220.0),
-            (monitor.size().height as f64 / scale).min(720.0).max(44.0),
-        )
-    } else {
-        (1200.0, 720.0)
-    };
-    let clamped_w = width.clamp(220.0, max_w);
-    let clamped_h = height.clamp(44.0, max_h);
-    let _ = window.set_size(LogicalSize::new(clamped_w, clamped_h));
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
 
-    if let Ok(Some(monitor)) = window.current_monitor() {
-        let scale = monitor.scale_factor();
-        let monitor_width = monitor.size().width as f64 / scale;
-        let x = ((monitor_width - clamped_w) / 2.0).max(0.0);
-        let _ = window.set_position(LogicalPosition::new(x, 0.0));
-    }
+    let Some(mon) = monitor else {
+        let _ = window.set_size(LogicalSize::new(width, height));
+        let _ = window.set_position(PhysicalPosition::new(0, 0));
+        return;
+    };
+
+    let scale = mon.scale_factor().max(0.5);
+    let mon_pos = mon.position();
+    let mon_size = mon.size();
+
+    // Hitung ukuran fisik tepat sesuai DPI monitor (terkunci tidak melebihi dimensi layar pada scale 100%-250%)
+    let min_phys_w = (220.0 * scale).round() as u32;
+    let min_phys_h = (44.0 * scale).round() as u32;
+    let target_phys_w = ((width * scale).round() as u32)
+        .min(mon_size.width)
+        .max(min_phys_w.min(mon_size.width));
+    let target_phys_h = ((height * scale).round() as u32)
+        .min(mon_size.height)
+        .max(min_phys_h.min(mon_size.height));
+
+    let _ = window.set_size(PhysicalSize::new(target_phys_w, target_phys_h));
+
+    // Baca ulang outer_size fisik aktual agar koordinat X selalu 100% presisi di tengah atas layar
+    let actual_phys_w = window
+        .outer_size()
+        .map(|s| s.width)
+        .unwrap_or(target_phys_w);
+
+    let centered_x = mon_pos.x + ((mon_size.width as i32 - actual_phys_w as i32) / 2);
+    let top_y = mon_pos.y;
+    let _ = window.set_position(PhysicalPosition::new(centered_x, top_y));
 }
 
 fn parse_key_token_to_vk(token: &str) -> Option<i32> {
@@ -609,6 +627,7 @@ fn spawn_island_daemon(
             let mut last_in_island = false;
             let mut prev_mouse_down = false;
             let mut sleep_ms: u64 = 32;
+            let mut last_display_sig: (i32, i32, u32) = (0, 0, 0);
 
             loop {
                 std::thread::sleep(Duration::from_millis(sleep_ms));
@@ -689,6 +708,19 @@ fn spawn_island_daemon(
 
                 let dpi = unsafe { GetDpiForWindow(hwnd) };
                 let scale = if dpi > 0 { dpi as f64 / 96.0 } else { 1.0 };
+
+                // Jika resolusi layar atau DPI scale Windows berubah (mis. 100% <-> 125% <-> 150%),
+                // otomatis posisikan ulang Dynamic Island tepat di tengah atas layar!
+                let cur_sig = unsafe { (GetSystemMetrics(0), GetSystemMetrics(1), dpi) };
+                if cur_sig != last_display_sig {
+                    let was_initialized = last_display_sig != (0, 0, 0);
+                    last_display_sig = cur_sig;
+                    if was_initialized {
+                        if let Some(window) = app_handle.get_webview_window("main") {
+                            center_top_window(&window, CANVAS_WIDTH, CANVAS_HEIGHT);
+                        }
+                    }
+                }
 
                 let rel_x = (pt.x - rect.left) as f64 / scale;
                 let rel_y = (pt.y - rect.top) as f64 / scale;
@@ -1083,10 +1115,14 @@ fn main() {
                     main_hwnd_raw = hwnd.0 as usize;
                 }
                 let win_clone = window.clone();
-                window.on_window_event(move |event| {
-                    if let WindowEvent::Focused(false) = event {
+                window.on_window_event(move |event| match event {
+                    WindowEvent::Focused(false) => {
                         let _ = win_clone.emit("island-blur", ());
                     }
+                    WindowEvent::ScaleFactorChanged { .. } => {
+                        center_top_window(&win_clone, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    }
+                    _ => {}
                 });
             }
 
