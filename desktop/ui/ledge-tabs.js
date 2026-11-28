@@ -16,6 +16,168 @@
 
   const CIRCUMFERENCE = 2 * Math.PI * 54; // 339.292
 
+  // ===========================================================================
+  // LIVE ACTIVITY SIMPLE CONTROLS REGISTRY (Dynamic Island Idle Hover Capsule)
+  // Hanya menampilkan kontrol esensial untuk fitur yang sedang aktif berjalan,
+  // dengan pembaruan teks in-place (tanpa me-render ulang tombol saat timer berdetak).
+  // ===========================================================================
+  const liveActivityMap = new Map();
+  let liveSecondaryOffset = 0;
+  let lastLiveStructureSig = "";
+  let liveHitBoxNotify = null;
+
+  function renderIdleLiveControlsBar() {
+    const container = document.getElementById("idle-live-controls");
+    const islandEl = document.getElementById("island");
+    if (!container) return;
+
+    const sorted = Array.from(liveActivityMap.values()).sort(
+      (a, b) => (b.priority || 0) - (a.priority || 0)
+    );
+
+    const hasItems = sorted.length > 0;
+    container.classList.toggle("hidden", !hasItems);
+    islandEl?.classList.toggle("has-live-controls", hasItems);
+
+    if (!hasItems) {
+      if (lastLiveStructureSig !== "") {
+        lastLiveStructureSig = "";
+        container.innerHTML = "";
+        liveHitBoxNotify?.(260);
+      }
+      return;
+    }
+
+    const visible = [];
+    visible.push(sorted[0]);
+    if (sorted.length === 2) {
+      visible.push(sorted[1]);
+    } else if (sorted.length > 2) {
+      const rest = sorted.slice(1);
+      const idx = liveSecondaryOffset % rest.length;
+      visible.push({ ...rest[idx], _cycleTotal: rest.length, _cycleIdx: idx });
+    }
+
+    const nextSig = visible
+      .map((it) => {
+        const acts = (it.actions || [])
+          .map(
+            (a) =>
+              `${a.id}:${a.label || ""}:${a.tone || "default"}:${a.disabled ? 1 : 0}:${a.iconOnly ? 1 : 0}`
+          )
+          .join(",");
+        return `${it.id}:${it.variant || "neutral"}:${it.iconKey || ""}:${it._cycleTotal || 0}:${acts}`;
+      })
+      .join("|");
+
+    if (nextSig === lastLiveStructureSig) {
+      // Update teks judul & angka timer in-place tanpa menyentuh elemen <button> agar klik selalu responsif!
+      visible.forEach((it) => {
+        const rowEl = container.querySelector(`.ilc-row[data-live-id="${it.id}"]`);
+        if (!rowEl) return;
+        const titleEl = rowEl.querySelector(".ilc-title");
+        const metaEl = rowEl.querySelector(".ilc-meta");
+        if (titleEl && titleEl.textContent !== (it.title || "")) {
+          titleEl.textContent = it.title || "";
+        }
+        if (metaEl) {
+          const m = it.meta || "";
+          if (metaEl.textContent !== m) metaEl.textContent = m;
+          metaEl.classList.toggle("hidden", !m);
+        }
+      });
+      return;
+    }
+
+    lastLiveStructureSig = nextSig;
+    const frag = document.createDocumentFragment();
+
+    visible.forEach((it) => {
+      const row = document.createElement("div");
+      row.className = `ilc-row variant-${it.variant || "neutral"}`;
+      row.dataset.liveId = it.id;
+
+      const infoBtn = document.createElement("button");
+      infoBtn.type = "button";
+      infoBtn.className = "ilc-info";
+      if (it.tip) infoBtn.dataset.tip = it.tip;
+      infoBtn.innerHTML = `
+        <span class="ilc-icon">${it.iconHtml || '<span class="ilc-dot"></span>'}</span>
+        <span class="ilc-title truncate">${esc(it.title || "")}</span>
+        <span class="ilc-meta mono${it.meta ? "" : " hidden"}">${esc(it.meta || "")}</span>
+      `;
+      infoBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        it.onOpen?.();
+      });
+
+      const actionsWrap = document.createElement("div");
+      actionsWrap.className = "ilc-actions";
+
+      (it.actions || []).forEach((act) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `ilc-btn tone-${act.tone || "default"}${act.iconOnly ? " icon-only" : ""}`;
+        b.disabled = Boolean(act.disabled);
+        if (act.tip) b.dataset.tip = act.tip;
+        b.innerHTML = `${act.iconHtml || ""}${act.label ? `<span>${esc(act.label)}</span>` : ""}`;
+        b.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          act.onClick?.();
+        });
+        actionsWrap.appendChild(b);
+      });
+
+      if (it._cycleTotal && it._cycleTotal > 1) {
+        const cyc = document.createElement("button");
+        cyc.type = "button";
+        cyc.className = "ilc-btn tone-default icon-only ilc-cycle-btn mono";
+        cyc.dataset.tip = "Ganti fitur aktif lainnya";
+        cyc.textContent = "›";
+        cyc.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          liveSecondaryOffset = (liveSecondaryOffset + 1) % it._cycleTotal;
+          lastLiveStructureSig = "";
+          renderIdleLiveControlsBar();
+        });
+        actionsWrap.appendChild(cyc);
+      }
+
+      row.appendChild(infoBtn);
+      row.appendChild(actionsWrap);
+      frag.appendChild(row);
+    });
+
+    container.innerHTML = "";
+    container.appendChild(frag);
+    liveHitBoxNotify?.(280);
+  }
+
+  window.aikuLiveControls = {
+    upsert(id, item) {
+      if (!item) {
+        this.remove(id);
+        return;
+      }
+      liveActivityMap.set(id, { ...item, id });
+      renderIdleLiveControlsBar();
+    },
+    remove(id) {
+      if (!liveActivityMap.has(id)) return;
+      liveActivityMap.delete(id);
+      renderIdleLiveControlsBar();
+    },
+    has(id) {
+      return liveActivityMap.has(id);
+    },
+    hasAny() {
+      return liveActivityMap.size > 0;
+    },
+    setHitBoxNotifier(fn) {
+      liveHitBoxNotify = fn;
+    },
+  };
+
   function esc(s) {
     return String(s ?? "")
       .replaceAll("&", "&amp;")
@@ -49,6 +211,7 @@
   function initAikuLedgeHub(bridge) {
     // bridge: { rpc, showToast, setIslandState, trackHitBox }
     const island = document.getElementById("island");
+    window.aikuLiveControls?.setHitBoxNotifier((ms) => bridge.trackHitBox(ms));
     let activeTab = "ai";
 
     // -------------------------------------------------------------------------
@@ -118,7 +281,7 @@
       "screen-rec": "Screen Recorder Pro",
       ocr: "OCR Gambar & Screenshot Offline",
       "img-conv": "Image Compressor & Converter",
-      "pdf-tools": "PDF Merger & Page Splitter",
+      "pdf-tools": "DocForge PDF — Konversi & Olah Dokumen Lokal",
       translate: "Quick Translate & Paraphrase",
       converter: "Smart Converter, Password & UUID",
       ports: "Dev Port & Process Manager",
@@ -193,12 +356,83 @@
     // -------------------------------------------------------------------------
     let keepAwakeOn = false;
     let volDebounce = null;
+    let currentMediaRef = null;
+
+    const SVG_PREV_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>';
+    const SVG_NEXT_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>';
+    const SVG_PLAY_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><path d="M8 5v14l11-7z"/></svg>';
+    const SVG_PAUSE_MINI = '<svg viewBox="0 0 24 24" fill="currentColor" width="11" height="11"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+    const SVG_NOTE_MINI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="12" height="12"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+    const SVG_TIMER_MINI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="12" height="12"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg>';
+    const SVG_AWAKE_MINI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="12" height="12"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+    function syncMediaLiveControl(media) {
+      currentMediaRef = media;
+      if (!media || !media.active || !media.title) {
+        window.aikuLiveControls?.remove("media");
+        return;
+      }
+      const playing = media.status === "Playing";
+      window.aikuLiveControls?.upsert("media", {
+        priority: playing ? 72 : 52,
+        variant: "media",
+        iconKey: playing ? "media-play" : "media-pause",
+        iconHtml: SVG_NOTE_MINI,
+        title: media.title,
+        meta: "",
+        tip: `${media.title}${media.artist ? ` — ${media.artist}` : ""} (Klik untuk buka pemutar)`,
+        onOpen: () => {
+          bridge.setIslandState("palette");
+          switchTab("home");
+        },
+        actions: [
+          {
+            id: "prev",
+            iconOnly: true,
+            iconHtml: SVG_PREV_MINI,
+            tip: "Lagu sebelumnya",
+            onClick: () => {
+              void bridge.rpc("mediaControl", { action: "prev" }).then((m) => updateMediaView(m)).catch(() => {});
+            },
+          },
+          {
+            id: playing ? "pause" : "play",
+            iconOnly: true,
+            tone: playing ? "default" : "ok",
+            iconHtml: playing ? SVG_PAUSE_MINI : SVG_PLAY_MINI,
+            tip: playing ? "Jeda lagu" : "Putar lagu",
+            onClick: () => {
+              if (currentMediaRef) {
+                syncMediaLiveControl({
+                  ...currentMediaRef,
+                  status: playing ? "Paused" : "Playing",
+                });
+              }
+              void bridge
+                .rpc("mediaControl", { action: "play_pause" })
+                .then((m) => updateMediaView(m))
+                .catch(() => {});
+            },
+          },
+          {
+            id: "next",
+            iconOnly: true,
+            iconHtml: SVG_NEXT_MINI,
+            tip: "Lagu berikutnya",
+            onClick: () => {
+              void bridge.rpc("mediaControl", { action: "next" }).then((m) => updateMediaView(m)).catch(() => {});
+            },
+          },
+        ],
+      });
+    }
 
     function updateMediaView(media) {
       const titleEl = document.getElementById("lh-title");
       const artistEl = document.getElementById("lh-artist");
       const eqEl = document.getElementById("lh-eq");
       const playIcon = document.getElementById("lh-play-icon");
+      syncMediaLiveControl(media);
       if (!titleEl || !artistEl) return;
 
       if (media && media.active && media.title) {
@@ -220,25 +454,55 @@
     }
 
     document.getElementById("lh-prev")?.addEventListener("click", () => {
-      void bridge.rpc("mediaControl", { action: "prev" }).catch(() => {});
+      void bridge.rpc("mediaControl", { action: "prev" }).then((m) => updateMediaView(m)).catch(() => {});
     });
     document.getElementById("lh-play")?.addEventListener("click", () => {
-      void bridge.rpc("mediaControl", { action: "play_pause" }).catch(() => {});
+      void bridge.rpc("mediaControl", { action: "play_pause" }).then((m) => updateMediaView(m)).catch(() => {});
     });
     document.getElementById("lh-next")?.addEventListener("click", () => {
-      void bridge.rpc("mediaControl", { action: "next" }).catch(() => {});
+      void bridge.rpc("mediaControl", { action: "next" }).then((m) => updateMediaView(m)).catch(() => {});
     });
 
-    document.getElementById("qc-awake")?.addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      keepAwakeOn = !keepAwakeOn;
-      btn.classList.toggle("active", keepAwakeOn);
+    async function applyKeepAwakeState(nextEnabled) {
+      keepAwakeOn = Boolean(nextEnabled);
+      document.getElementById("qc-awake")?.classList.toggle("active", keepAwakeOn);
+      if (keepAwakeOn) {
+        window.aikuLiveControls?.upsert("keep-awake", {
+          priority: 62,
+          variant: "accent",
+          iconKey: "awake-on",
+          iconHtml: SVG_AWAKE_MINI,
+          title: "Keep Awake",
+          meta: "ON",
+          tip: "Layar dicegah tidur otomatis • Klik untuk membuka Home",
+          onOpen: () => {
+            bridge.setIslandState("palette");
+            switchTab("home");
+          },
+          actions: [
+            {
+              id: "off",
+              label: "Matikan",
+              tone: "danger",
+              tip: "Matikan mode Keep Awake",
+              onClick: () => void applyKeepAwakeState(false),
+            },
+          ],
+        });
+      } else {
+        window.aikuLiveControls?.remove("keep-awake");
+      }
+
       try {
         const res = await bridge.rpc("ledgeControl", { action: "TOGGLE_KEEP_AWAKE", enabled: keepAwakeOn });
         bridge.showToast(res.message, "ok");
       } catch (err) {
         bridge.showToast(`Gagal mengatur Keep Awake: ${err}`, "err");
       }
+    }
+
+    document.getElementById("qc-awake")?.addEventListener("click", () => {
+      void applyKeepAwakeState(!keepAwakeOn);
     });
     document.getElementById("qc-shot")?.addEventListener("click", async () => {
       bridge.setIslandState("idle");
@@ -305,10 +569,53 @@
           ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
           : '<path d="M8 5v14l11-7z"/>';
       }
-      if (idlePill) {
-        const showIdle = timerRunning || timerRemSec < timerTotalSec;
+      const showIdle = timerRunning || timerRemSec < timerTotalSec;
+      if (idlePill && !idlePill.classList.contains("is-rec") && !idlePill.classList.contains("is-rec-paused")) {
         idlePill.classList.toggle("hidden", !showIdle);
         if (showIdle) idlePill.textContent = formatClockSec(timerRemSec);
+      }
+
+      if (showIdle) {
+        window.aikuLiveControls?.upsert("ledge-timer", {
+          priority: 84,
+          variant: timerRunning ? "timer" : "paused",
+          iconKey: timerRunning ? "lt-run" : "lt-pause",
+          iconHtml: SVG_TIMER_MINI,
+          title: timerRunning ? "Timer" : "Jeda",
+          meta: formatClockSec(timerRemSec),
+          tip: "Klik untuk membuka Timer & Fokus",
+          onOpen: () => {
+            bridge.setIslandState("palette");
+            switchTab("timer");
+          },
+          actions: [
+            {
+              id: timerRunning ? "pause" : "resume",
+              label: timerRunning ? "Jeda" : "Lanjut",
+              tone: timerRunning ? "amber" : "ok",
+              onClick: () => document.getElementById("lt-btn-toggle")?.click(),
+            },
+            {
+              id: "plus1",
+              label: "+1m",
+              tone: "default",
+              tip: "Tambah 1 menit",
+              onClick: () => {
+                timerRemSec = Math.min(180 * 60, timerRemSec + 60);
+                if (timerRemSec > timerTotalSec) timerTotalSec = timerRemSec;
+                syncTimerUi();
+              },
+            },
+            {
+              id: "done",
+              label: "Selesai",
+              tone: "danger",
+              onClick: () => stopLedgeTimer(true),
+            },
+          ],
+        });
+      } else {
+        window.aikuLiveControls?.remove("ledge-timer");
       }
     }
 

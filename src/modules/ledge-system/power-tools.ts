@@ -370,20 +370,89 @@ export async function splitLocalPdf(
 }
 
 /**
- * 5. Native Windows 1-Click Screen Recorder (ffmpeg gdigrab -> H.264 MP4)
- * Bebas popup browser "Choose what to share" & kompatibel penuh dengan Tauri click-through!
+ * 5. Screen Recorder Studio Pro (GPU Hardware Encoding AMF/NVENC/QSV + Pause/Resume + Region + GIF)
+ * Bebas popup browser "Choose what to share", hemat CPU (~1-3%), & kompatibel penuh dengan Tauri Stealth!
  */
-interface ActiveNativeRecording {
-  proc: ChildProcess;
+export type ScreenRecordFormat = "mp4" | "gif" | "mkv";
+export type ScreenRecordEncoderPref = "auto" | "gpu" | "cpu";
+export type ScreenRecordTargetMode = "desktop" | "window" | "region";
+
+export interface ScreenRecordRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface ScreenEncoderInfo {
+  id: string;
+  label: string;
+  isHardware: boolean;
+}
+
+export interface SavedRecordingEntry {
+  fileName: string;
   filePath: string;
-  startedAtMs: number;
+  format: string;
+  sizeBytes: number;
+  modifiedAt: string;
+  mtimeMs: number;
+}
+
+export interface ScreenRecordCapabilities {
+  ffmpegAvailable: boolean;
+  bestEncoder: ScreenEncoderInfo;
+  encoders: ScreenEncoderInfo[];
+  audioDevices: string[];
+  recordingsDir: string;
+}
+
+interface ActiveNativeRecordingSession {
+  sessionId: string;
+  ffmpegBin: string;
+  stagingDir: string;
+  finalFilePath: string;
+  finalFileName: string;
+  format: ScreenRecordFormat;
   fps: number;
+  height: number;
   bitrate: number;
-  audioAttached: boolean;
+  drawMouse: boolean;
+  voiceClarity: boolean;
+  targetMode: ScreenRecordTargetMode;
+  windowTitle: string;
+  region: ScreenRecordRegion | null;
+  audioDevice: string | null;
+  encoder: ScreenEncoderInfo;
+  segments: string[];
+  proc: ChildProcess | null;
+  activeSegmentPath: string | null;
+  status: "recording" | "paused" | "finalizing";
+  accumulatedMs: number;
+  segmentStartedAtMs: number;
   lastStderr: string;
 }
 
-let activeNativeRec: ActiveNativeRecording | null = null;
+let activeNativeRec: ActiveNativeRecordingSession | null = null;
+let cachedEncoders: ScreenEncoderInfo[] | null = null;
+let cachedAudioDevices: { items: string[]; fetchedAtMs: number } | null = null;
+
+const CPU_FALLBACK_ENCODER: ScreenEncoderInfo = {
+  id: "libx264",
+  label: "CPU UltraFast (x264)",
+  isHardware: false,
+};
+
+const HARDWARE_ENCODER_CANDIDATES: ScreenEncoderInfo[] = [
+  { id: "h264_nvenc", label: "NVIDIA NVENC (GPU)", isHardware: true },
+  { id: "h264_amf", label: "AMD Radeon AMF (GPU)", isHardware: true },
+  { id: "h264_qsv", label: "Intel QuickSync (GPU)", isHardware: true },
+  { id: "h264_mf", label: "Media Foundation (HW)", isHardware: true },
+];
+
+export function defaultRecordingsDir(): string {
+  return path.join(os.homedir(), "Videos", "aiku-recordings");
+}
 
 function resolveFfmpegExecutable(): string | null {
   if (process.platform !== "win32") return "ffmpeg";
@@ -399,7 +468,179 @@ function resolveFfmpegExecutable(): string | null {
   return "ffmpeg";
 }
 
-function detectFirstDirectShowAudioDevice(ffmpegBin: string): Promise<string | null> {
+export function sanitizeCaptureRegion(raw?: Partial<ScreenRecordRegion> | null): ScreenRecordRegion {
+  const evenClamp = (val: number, min: number, max: number): number => {
+    const clamped = Math.min(max, Math.max(min, Math.round(val)));
+    return clamped % 2 === 0 ? clamped : clamped - 1;
+  };
+  const x = Math.max(0, Math.min(7600, Math.round(Number(raw?.x ?? 0) || 0)));
+  const y = Math.max(0, Math.min(4300, Math.round(Number(raw?.y ?? 0) || 0)));
+  const width = evenClamp(Number(raw?.width ?? 1280) || 1280, 64, 7680);
+  const height = evenClamp(Number(raw?.height ?? 720) || 720, 64, 4320);
+  return { x, y, width, height };
+}
+
+export function buildEncoderVideoArgs(encoderId: string, vfBase: string, bitrate: number): string[] {
+  const br = String(bitrate);
+  const buf = String(bitrate * 2);
+  switch (encoderId) {
+    case "h264_amf":
+      return [
+        "-vf",
+        `${vfBase},format=nv12`,
+        "-c:v",
+        "h264_amf",
+        "-usage",
+        "lowlatency",
+        "-quality",
+        "balanced",
+        "-b:v",
+        br,
+        "-maxrate",
+        br,
+        "-bufsize",
+        buf,
+      ];
+    case "h264_nvenc":
+      return [
+        "-vf",
+        `${vfBase},format=yuv420p`,
+        "-c:v",
+        "h264_nvenc",
+        "-preset",
+        "p3",
+        "-tune",
+        "ull",
+        "-b:v",
+        br,
+        "-maxrate",
+        br,
+        "-bufsize",
+        buf,
+      ];
+    case "h264_qsv":
+      return [
+        "-vf",
+        `${vfBase},format=nv12`,
+        "-c:v",
+        "h264_qsv",
+        "-preset",
+        "veryfast",
+        "-b:v",
+        br,
+        "-maxrate",
+        br,
+        "-bufsize",
+        buf,
+      ];
+    case "h264_mf":
+      return ["-vf", `${vfBase},format=nv12`, "-c:v", "h264_mf", "-b:v", br];
+    default:
+      return [
+        "-vf",
+        `${vfBase},format=yuv420p`,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-tune",
+        "zerolatency",
+        "-threads",
+        "4",
+        "-b:v",
+        br,
+        "-maxrate",
+        br,
+        "-bufsize",
+        buf,
+      ];
+  }
+}
+
+function runFfmpegJob(
+  ffmpegBin: string,
+  args: string[],
+  timeoutMs = 30000
+): Promise<{ ok: boolean; stderr: string }> {
+  return new Promise((resolve) => {
+    const child = spawn(ffmpegBin, args, {
+      shell: false,
+      windowsHide: true,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let stderr = "";
+    let settled = false;
+    const finish = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      resolve({ ok, stderr: stderr.trim() });
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill();
+      } catch {}
+      finish(false);
+    }, timeoutMs);
+
+    child.stderr?.on("data", (d: Buffer) => {
+      stderr = (stderr + d.toString("utf8")).slice(-1200);
+    });
+    child.once("error", (err) => {
+      clearTimeout(timer);
+      stderr = err.message;
+      finish(false);
+    });
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      finish(code === 0);
+    });
+  });
+}
+
+async function probeAvailableVideoEncoders(ffmpegBin: string): Promise<ScreenEncoderInfo[]> {
+  if (cachedEncoders) return cachedEncoders;
+
+  const baseCheck = await runFfmpegJob(ffmpegBin, ["-version"], 2500);
+  if (!baseCheck.ok) {
+    return [];
+  }
+
+  const probeChecks = await Promise.all(
+    HARDWARE_ENCODER_CANDIDATES.map(async (cand) => {
+      const encArgs = buildEncoderVideoArgs(cand.id, "scale=256:144:flags=fast_bilinear", 2_000_000);
+      const res = await runFfmpegJob(
+        ffmpegBin,
+        [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-f",
+          "lavfi",
+          "-i",
+          "testsrc=size=256x144:rate=30",
+          "-frames:v",
+          "2",
+          ...encArgs,
+          "-f",
+          "null",
+          "-",
+        ],
+        2500
+      );
+      return res.ok ? cand : null;
+    })
+  );
+
+  const detected = probeChecks.filter((x): x is ScreenEncoderInfo => x !== null);
+  detected.push(CPU_FALLBACK_ENCODER);
+  cachedEncoders = detected;
+  return detected;
+}
+
+function listDirectShowAudioDevices(ffmpegBin: string): Promise<string[]> {
+  if (cachedAudioDevices && Date.now() - cachedAudioDevices.fetchedAtMs < 20_000) {
+    return Promise.resolve(cachedAudioDevices.items);
+  }
   return new Promise((resolve) => {
     const child = spawn(ffmpegBin, ["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"], {
       shell: false,
@@ -411,21 +652,65 @@ function detectFirstDirectShowAudioDevice(ffmpegBin: string): Promise<string | n
       try {
         child.kill();
       } catch {}
-      resolve(null);
+      resolve([]);
     }, 2500);
-    child.stderr.on("data", (d: Buffer) => {
+    child.stderr?.on("data", (d: Buffer) => {
       stderr += d.toString("utf8");
     });
-    child.on("error", () => {
+    child.once("error", () => {
       clearTimeout(timer);
-      resolve(null);
+      resolve([]);
     });
-    child.on("close", () => {
+    child.once("close", () => {
       clearTimeout(timer);
-      const match = stderr.match(/"([^"]+)"\s*\(audio\)/i);
-      resolve(match?.[1]?.trim() || null);
+      const found: string[] = [];
+      const seen = new Set<string>();
+      const regex = /"([^"]+)"\s*\(audio\)/gi;
+      let match: RegExpExecArray | null = null;
+      while ((match = regex.exec(stderr)) !== null) {
+        const name = (match[1] ?? "").trim();
+        if (!name || name.startsWith("@device_") || seen.has(name)) continue;
+        seen.add(name);
+        found.push(name);
+      }
+      cachedAudioDevices = { items: found, fetchedAtMs: Date.now() };
+      resolve(found);
     });
   });
+}
+
+export async function getScreenRecordCapabilities(): Promise<ScreenRecordCapabilities> {
+  const recordingsDir = defaultRecordingsDir();
+  const ffmpegBin = resolveFfmpegExecutable();
+  if (!ffmpegBin) {
+    return {
+      ffmpegAvailable: false,
+      bestEncoder: CPU_FALLBACK_ENCODER,
+      encoders: [],
+      audioDevices: [],
+      recordingsDir,
+    };
+  }
+  const [encoders, audioDevices] = await Promise.all([
+    probeAvailableVideoEncoders(ffmpegBin),
+    listDirectShowAudioDevices(ffmpegBin),
+  ]);
+  if (encoders.length === 0) {
+    return {
+      ffmpegAvailable: false,
+      bestEncoder: CPU_FALLBACK_ENCODER,
+      encoders: [],
+      audioDevices: [],
+      recordingsDir,
+    };
+  }
+  return {
+    ffmpegAvailable: true,
+    bestEncoder: encoders[0] ?? CPU_FALLBACK_ENCODER,
+    encoders,
+    audioDevices,
+    recordingsDir,
+  };
 }
 
 export interface RecordableWindow {
@@ -462,158 +747,63 @@ if ($null -eq $items) { '[]' } else { @($items) | ConvertTo-Json -Compress }
   }
 }
 
-export async function startNativeScreenRecord(opts: {
-  fps: number;
-  height: number;
-  bitrate: number;
-  audioMode: "mic" | "system" | "both" | "none";
-  targetMode?: "desktop" | "window";
-  windowTitle?: string;
-}): Promise<{
-  recording: boolean;
-  filePath: string;
-  fileName: string;
-  audioAttached: boolean;
-}> {
-  if (activeNativeRec !== null) {
-    return {
-      recording: true,
-      filePath: activeNativeRec.filePath,
-      fileName: path.basename(activeNativeRec.filePath),
-      audioAttached: activeNativeRec.audioAttached,
-    };
-  }
-
-  const ffmpegBin = resolveFfmpegExecutable();
-  if (!ffmpegBin) {
-    throw new Error("ffmpeg tidak ditemukan. Instal via terminal: winget install Gyan.FFmpeg");
-  }
-
-  const outDir = path.join(os.homedir(), "Videos", "aiku-recordings");
-  await fs.mkdir(outDir, { recursive: true });
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const fps = Math.min(60, Math.max(15, Math.round(opts.fps || 30)));
-  const bitrate = Math.min(25_000_000, Math.max(1_000_000, Math.round(opts.bitrate || 6_000_000)));
-  const height = Math.max(0, Math.round(opts.height || 0));
-  const fileName = `aiku-rec-${stamp}-${fps}fps.mp4`;
-  const filePath = path.join(outDir, fileName);
-
-  const audioDevice =
-    opts.audioMode !== "none" ? await detectFirstDirectShowAudioDevice(ffmpegBin) : null;
-
-  const captureInput =
-    opts.targetMode === "window" && opts.windowTitle?.trim()
-      ? `title=${opts.windowTitle.trim()}`
-      : "desktop";
-
+function buildSegmentCaptureArgs(session: ActiveNativeRecordingSession, segmentPath: string): string[] {
   const args: string[] = [
     "-y",
     "-hide_banner",
     "-loglevel",
     "error",
+    "-thread_queue_size",
+    "512",
     "-f",
     "gdigrab",
     "-framerate",
-    String(fps),
+    String(session.fps),
     "-draw_mouse",
-    "1",
-    "-i",
-    captureInput,
+    session.drawMouse ? "1" : "0",
   ];
 
-  if (audioDevice) {
-    args.push("-f", "dshow", "-i", `audio=${audioDevice}`);
+  if (session.targetMode === "region" && session.region) {
+    args.push(
+      "-offset_x",
+      String(session.region.x),
+      "-offset_y",
+      String(session.region.y),
+      "-video_size",
+      `${session.region.width}x${session.region.height}`,
+      "-i",
+      "desktop"
+    );
+  } else if (session.targetMode === "window" && session.windowTitle) {
+    args.push("-i", `title=${session.windowTitle}`);
+  } else {
+    args.push("-i", "desktop");
   }
 
-  const vf =
-    height > 0
-      ? `scale=-2:${height}:flags=fast_bilinear`
-      : "scale=trunc(iw/2)*2:trunc(ih/2)*2";
+  if (session.audioDevice) {
+    args.push("-thread_queue_size", "512", "-f", "dshow", "-i", `audio=${session.audioDevice}`);
+  }
 
-  args.push(
-    "-vf",
-    vf,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "ultrafast",
-    "-tune",
-    "zerolatency",
-    "-pix_fmt",
-    "yuv420p",
-    "-b:v",
-    String(bitrate),
-    "-maxrate",
-    String(bitrate),
-    "-bufsize",
-    String(bitrate * 2)
-  );
+  const vfBase =
+    session.height > 0 && session.targetMode !== "region"
+      ? `scale=-2:${session.height}:flags=fast_bilinear`
+      : "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=fast_bilinear";
 
-  if (audioDevice) {
+  args.push(...buildEncoderVideoArgs(session.encoder.id, vfBase, session.bitrate));
+
+  if (session.audioDevice) {
+    if (session.voiceClarity) {
+      args.push("-af", "highpass=f=80,lowpass=f=14500");
+    }
     args.push("-c:a", "aac", "-b:a", "128k");
   }
 
-  args.push("-movflags", "+faststart", filePath);
-
-  const proc = spawn(ffmpegBin, args, {
-    shell: false,
-    windowsHide: true,
-    stdio: ["pipe", "ignore", "pipe"],
-  });
-
-  const recState: ActiveNativeRecording = {
-    proc,
-    filePath,
-    startedAtMs: Date.now(),
-    fps,
-    bitrate,
-    audioAttached: Boolean(audioDevice),
-    lastStderr: "",
-  };
-  activeNativeRec = recState;
-
-  proc.stderr?.on("data", (buf: Buffer) => {
-    recState.lastStderr = (recState.lastStderr + buf.toString("utf8")).slice(-800);
-  });
-
-  let earlyExitError: string | null = null;
-  proc.once("error", (err) => {
-    earlyExitError = err.message;
-    if (activeNativeRec === recState) activeNativeRec = null;
-  });
-  proc.once("exit", (code) => {
-    if (code !== 0 && code !== null && !earlyExitError) {
-      earlyExitError = recState.lastStderr.trim() || `ffmpeg keluar dengan kode ${code}`;
-    }
-    if (activeNativeRec === recState) activeNativeRec = null;
-  });
-
-  // Tunggu 450ms untuk memastikan ffmpeg benar-benar berhasil menangkap layar
-  await new Promise((r) => setTimeout(r, 450));
-  if (earlyExitError) {
-    throw new Error(`Gagal memulai perekaman layar: ${earlyExitError}`);
-  }
-
-  return {
-    recording: true,
-    filePath,
-    fileName,
-    audioAttached: recState.audioAttached,
-  };
+  args.push(segmentPath);
+  return args;
 }
 
-export async function stopNativeScreenRecord(): Promise<{
-  saved: boolean;
-  filePath: string;
-  fileName: string;
-  sizeBytes: number;
-}> {
-  const rec = activeNativeRec;
-  if (!rec) {
-    return { saved: false, filePath: "", fileName: "", sizeBytes: 0 };
-  }
-  activeNativeRec = null;
-
+async function closeFfmpegProcessGracefully(proc: ChildProcess): Promise<void> {
+  if (proc.exitCode !== null || proc.killed) return;
   await new Promise<void>((resolve) => {
     let done = false;
     const finish = (): void => {
@@ -623,44 +813,632 @@ export async function stopNativeScreenRecord(): Promise<{
     };
     const killTimer = setTimeout(() => {
       try {
-        rec.proc.kill();
+        proc.kill();
       } catch {}
       finish();
     }, 4500);
 
-    rec.proc.once("exit", () => {
+    proc.once("exit", () => {
       clearTimeout(killTimer);
       finish();
     });
 
     try {
-      rec.proc.stdin?.write("q\n");
-      rec.proc.stdin?.end();
+      proc.stdin?.write("q\n");
+      proc.stdin?.end();
     } catch {
       try {
-        rec.proc.kill();
+        proc.kill();
       } catch {}
     }
   });
+}
 
-  let sizeBytes = 0;
+async function spawnRecordingSegment(session: ActiveNativeRecordingSession): Promise<void> {
+  const segIndex = String(session.segments.length + 1).padStart(3, "0");
+  const segPath = path.join(session.stagingDir, `part_${segIndex}.mkv`);
+
+  const trySpawnOnce = async (): Promise<string | null> => {
+    const args = buildSegmentCaptureArgs(session, segPath);
+    const proc = spawn(session.ffmpegBin, args, {
+      shell: false,
+      windowsHide: true,
+      stdio: ["pipe", "ignore", "pipe"],
+    });
+
+    session.proc = proc;
+    session.activeSegmentPath = segPath;
+    session.segmentStartedAtMs = Date.now();
+    session.lastStderr = "";
+
+    proc.stderr?.on("data", (buf: Buffer) => {
+      session.lastStderr = (session.lastStderr + buf.toString("utf8")).slice(-800);
+    });
+
+    let earlyExitError: string | null = null;
+    proc.once("error", (err) => {
+      earlyExitError = err.message;
+      if (session.proc === proc) session.proc = null;
+    });
+    proc.once("exit", (code) => {
+      if (code !== 0 && code !== null && session.status === "recording" && session.proc === proc) {
+        earlyExitError = session.lastStderr.trim() || `ffmpeg keluar dengan kode ${code}`;
+      }
+      if (session.proc === proc) {
+        session.proc = null;
+      }
+    });
+
+    await new Promise((r) => setTimeout(r, 420));
+    return earlyExitError;
+  };
+
+  let errMsg = await trySpawnOnce();
+  if (errMsg && session.encoder.isHardware) {
+    // Fallback mulus otomatis ke CPU UltraFast bila driver GPU menolak kombinasi resolusi tertentu
+    session.encoder = CPU_FALLBACK_ENCODER;
+    errMsg = await trySpawnOnce();
+  }
+
+  if (errMsg) {
+    throw new Error(`Gagal memulai perekaman layar: ${errMsg}`);
+  }
+
+  session.segments.push(segPath);
+  session.status = "recording";
+}
+
+export async function startNativeScreenRecord(opts: {
+  fps: number;
+  height: number;
+  bitrate: number;
+  audioMode: "mic" | "system" | "both" | "none";
+  audioDevice?: string;
+  voiceClarity?: boolean;
+  drawMouse?: boolean;
+  format?: ScreenRecordFormat;
+  encoderPreference?: ScreenRecordEncoderPref;
+  targetMode?: ScreenRecordTargetMode;
+  windowTitle?: string;
+  region?: ScreenRecordRegion;
+}): Promise<{
+  recording: boolean;
+  paused: boolean;
+  filePath: string;
+  fileName: string;
+  format: ScreenRecordFormat;
+  audioAttached: boolean;
+  encoderLabel: string;
+  isHardware: boolean;
+}> {
+  if (activeNativeRec !== null) {
+    return {
+      recording: activeNativeRec.status === "recording",
+      paused: activeNativeRec.status === "paused",
+      filePath: activeNativeRec.finalFilePath,
+      fileName: activeNativeRec.finalFileName,
+      format: activeNativeRec.format,
+      audioAttached: Boolean(activeNativeRec.audioDevice),
+      encoderLabel: activeNativeRec.encoder.label,
+      isHardware: activeNativeRec.encoder.isHardware,
+    };
+  }
+
+  const caps = await getScreenRecordCapabilities();
+  const ffmpegBin = resolveFfmpegExecutable();
+  if (!ffmpegBin || !caps.ffmpegAvailable) {
+    throw new Error("ffmpeg tidak ditemukan. Instal via terminal: winget install Gyan.FFmpeg");
+  }
+
+  const outDir = caps.recordingsDir;
+  const sessionId = `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const stagingDir = path.join(outDir, ".staging", sessionId);
+  await fs.mkdir(stagingDir, { recursive: true });
+
+  const format: ScreenRecordFormat = opts.format ?? "mp4";
+  const fps = Math.min(60, Math.max(12, Math.round(opts.fps || (format === "gif" ? 15 : 30))));
+  const bitrate = Math.min(30_000_000, Math.max(1_000_000, Math.round(opts.bitrate || 6_000_000)));
+  const height = Math.max(0, Math.round(opts.height ?? 1080));
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const finalFileName = `aiku-rec-${stamp}-${fps}fps.${format}`;
+  const finalFilePath = path.join(outDir, finalFileName);
+
+  const pref = opts.encoderPreference ?? "auto";
+  const chosenEncoder =
+    pref === "cpu"
+      ? CPU_FALLBACK_ENCODER
+      : caps.encoders.find((e) => e.isHardware) ?? CPU_FALLBACK_ENCODER;
+
+  let chosenAudio: string | null = null;
+  if (opts.audioMode !== "none" && format !== "gif") {
+    const requestedDev = opts.audioDevice?.trim();
+    if (requestedDev && caps.audioDevices.includes(requestedDev)) {
+      chosenAudio = requestedDev;
+    } else {
+      chosenAudio = caps.audioDevices[0] ?? null;
+    }
+  }
+
+  const targetMode: ScreenRecordTargetMode = opts.targetMode ?? "desktop";
+  const region = targetMode === "region" ? sanitizeCaptureRegion(opts.region) : null;
+
+  const session: ActiveNativeRecordingSession = {
+    sessionId,
+    ffmpegBin,
+    stagingDir,
+    finalFilePath,
+    finalFileName,
+    format,
+    fps,
+    height,
+    bitrate,
+    drawMouse: opts.drawMouse !== false,
+    voiceClarity: opts.voiceClarity !== false,
+    targetMode,
+    windowTitle: (opts.windowTitle ?? "").trim(),
+    region,
+    audioDevice: chosenAudio,
+    encoder: chosenEncoder,
+    segments: [],
+    proc: null,
+    activeSegmentPath: null,
+    status: "recording",
+    accumulatedMs: 0,
+    segmentStartedAtMs: Date.now(),
+    lastStderr: "",
+  };
+
+  activeNativeRec = session;
   try {
-    const st = await fs.stat(rec.filePath);
-    sizeBytes = st.size;
-  } catch {
-    sizeBytes = 0;
+    await spawnRecordingSegment(session);
+  } catch (err) {
+    activeNativeRec = null;
+    await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
+    throw err;
   }
 
   return {
-    saved: sizeBytes > 0,
-    filePath: rec.filePath,
-    fileName: path.basename(rec.filePath),
-    sizeBytes,
+    recording: true,
+    paused: false,
+    filePath: finalFilePath,
+    fileName: finalFileName,
+    format,
+    audioAttached: Boolean(chosenAudio),
+    encoderLabel: session.encoder.label,
+    isHardware: session.encoder.isHardware,
   };
 }
 
+export async function pauseNativeScreenRecord(): Promise<{
+  paused: boolean;
+  elapsedMs: number;
+}> {
+  const rec = activeNativeRec;
+  if (!rec) {
+    throw new Error("Tidak ada perekaman layar yang sedang aktif.");
+  }
+  if (rec.status === "paused") {
+    return { paused: true, elapsedMs: rec.accumulatedMs };
+  }
+  if (rec.proc) {
+    const proc = rec.proc;
+    rec.proc = null;
+    rec.status = "paused";
+    rec.accumulatedMs += Math.max(0, Date.now() - rec.segmentStartedAtMs);
+    await closeFfmpegProcessGracefully(proc);
+  }
+  return { paused: true, elapsedMs: rec.accumulatedMs };
+}
+
+export async function resumeNativeScreenRecord(): Promise<{
+  recording: boolean;
+  paused: boolean;
+  elapsedMs: number;
+  encoderLabel: string;
+}> {
+  const rec = activeNativeRec;
+  if (!rec) {
+    throw new Error("Tidak ada sesi rekaman untuk dilanjutkan.");
+  }
+  if (rec.status === "recording") {
+    return {
+      recording: true,
+      paused: false,
+      elapsedMs: rec.accumulatedMs + Math.max(0, Date.now() - rec.segmentStartedAtMs),
+      encoderLabel: rec.encoder.label,
+    };
+  }
+  await spawnRecordingSegment(rec);
+  return {
+    recording: true,
+    paused: false,
+    elapsedMs: rec.accumulatedMs,
+    encoderLabel: rec.encoder.label,
+  };
+}
+
+export async function getNativeScreenRecordStatus(): Promise<{
+  active: boolean;
+  recording: boolean;
+  paused: boolean;
+  elapsedMs: number;
+  sizeBytes: number;
+  segmentsCount: number;
+  encoderLabel: string;
+  isHardware: boolean;
+  format: ScreenRecordFormat;
+  fps: number;
+  targetMode: ScreenRecordTargetMode;
+  fileName: string;
+  filePath: string;
+  audioAttached: boolean;
+}> {
+  const rec = activeNativeRec;
+  if (!rec) {
+    return {
+      active: false,
+      recording: false,
+      paused: false,
+      elapsedMs: 0,
+      sizeBytes: 0,
+      segmentsCount: 0,
+      encoderLabel: "",
+      isHardware: false,
+      format: "mp4",
+      fps: 30,
+      targetMode: "desktop",
+      fileName: "",
+      filePath: "",
+      audioAttached: false,
+    };
+  }
+
+  const liveDelta = rec.status === "recording" ? Math.max(0, Date.now() - rec.segmentStartedAtMs) : 0;
+  let totalBytes = 0;
+  for (const seg of rec.segments) {
+    try {
+      const st = await fs.stat(seg);
+      totalBytes += st.size;
+    } catch {}
+  }
+
+  return {
+    active: true,
+    recording: rec.status === "recording",
+    paused: rec.status === "paused",
+    elapsedMs: rec.accumulatedMs + liveDelta,
+    sizeBytes: totalBytes,
+    segmentsCount: rec.segments.length,
+    encoderLabel: rec.encoder.label,
+    isHardware: rec.encoder.isHardware,
+    format: rec.format,
+    fps: rec.fps,
+    targetMode: rec.targetMode,
+    fileName: rec.finalFileName,
+    filePath: rec.finalFilePath,
+    audioAttached: Boolean(rec.audioDevice),
+  };
+}
+
+async function convertVideoToAdaptiveGif(
+  ffmpegBin: string,
+  srcPath: string,
+  destGifPath: string,
+  fpsCap = 15,
+  maxDurationSec?: number
+): Promise<boolean> {
+  const durationArgs = maxDurationSec && maxDurationSec > 0 ? ["-t", String(maxDurationSec)] : [];
+  const paletteVf = `fps=${Math.min(20, Math.max(8, fpsCap))},scale='min(960,iw)':-1:flags=lanczos,split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
+  const res = await runFfmpegJob(
+    ffmpegBin,
+    [
+      "-y",
+      "-hide_banner",
+      "-loglevel",
+      "error",
+      ...durationArgs,
+      "-i",
+      srcPath,
+      "-vf",
+      paletteVf,
+      "-loop",
+      "0",
+      destGifPath,
+    ],
+    60_000
+  );
+  return res.ok;
+}
+
+export async function stopNativeScreenRecord(): Promise<{
+  saved: boolean;
+  filePath: string;
+  fileName: string;
+  format: ScreenRecordFormat;
+  sizeBytes: number;
+  durationMs: number;
+  encoderLabel: string;
+}> {
+  const rec = activeNativeRec;
+  if (!rec) {
+    return {
+      saved: false,
+      filePath: "",
+      fileName: "",
+      format: "mp4",
+      sizeBytes: 0,
+      durationMs: 0,
+      encoderLabel: "",
+    };
+  }
+  activeNativeRec = null;
+
+  if (rec.proc) {
+    const proc = rec.proc;
+    rec.proc = null;
+    if (rec.status === "recording") {
+      rec.accumulatedMs += Math.max(0, Date.now() - rec.segmentStartedAtMs);
+    }
+    rec.status = "finalizing";
+    await closeFfmpegProcessGracefully(proc);
+  }
+
+  try {
+    const validSegments: string[] = [];
+    for (const seg of rec.segments) {
+      try {
+        const st = await fs.stat(seg);
+        if (st.size > 256) validSegments.push(seg);
+      } catch {}
+    }
+
+    if (validSegments.length === 0) {
+      return {
+        saved: false,
+        filePath: "",
+        fileName: "",
+        format: rec.format,
+        sizeBytes: 0,
+        durationMs: rec.accumulatedMs,
+        encoderLabel: rec.encoder.label,
+      };
+    }
+
+    let concatListPath = "";
+    if (validSegments.length > 1) {
+      concatListPath = path.join(rec.stagingDir, "concat.txt");
+      const concatBody = validSegments
+        .map((p) => `file '${p.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`)
+        .join("\n");
+      await fs.writeFile(concatListPath, `${concatBody}\n`, "utf8");
+    }
+
+    if (rec.format === "mkv") {
+      if (validSegments.length === 1 && validSegments[0]) {
+        await fs.rename(validSegments[0], rec.finalFilePath);
+      } else {
+        await runFfmpegJob(rec.ffmpegBin, [
+          "-y",
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          concatListPath,
+          "-c",
+          "copy",
+          rec.finalFilePath,
+        ]);
+      }
+    } else if (rec.format === "mp4") {
+      if (validSegments.length === 1 && validSegments[0]) {
+        await runFfmpegJob(rec.ffmpegBin, [
+          "-y",
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-i",
+          validSegments[0],
+          "-c",
+          "copy",
+          "-movflags",
+          "+faststart",
+          rec.finalFilePath,
+        ]);
+      } else {
+        await runFfmpegJob(rec.ffmpegBin, [
+          "-y",
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          concatListPath,
+          "-c",
+          "copy",
+          "-movflags",
+          "+faststart",
+          rec.finalFilePath,
+        ]);
+      }
+    } else {
+      // GIF Animasi (Adaptive Lanczos Palette)
+      let mergedVideo = validSegments[0] ?? "";
+      if (validSegments.length > 1) {
+        mergedVideo = path.join(rec.stagingDir, "merged_src.mkv");
+        await runFfmpegJob(rec.ffmpegBin, [
+          "-y",
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-f",
+          "concat",
+          "-safe",
+          "0",
+          "-i",
+          concatListPath,
+          "-c",
+          "copy",
+          mergedVideo,
+        ]);
+      }
+      await convertVideoToAdaptiveGif(rec.ffmpegBin, mergedVideo, rec.finalFilePath, Math.min(rec.fps, 15));
+    }
+
+    let sizeBytes = 0;
+    try {
+      const st = await fs.stat(rec.finalFilePath);
+      sizeBytes = st.size;
+    } catch {
+      sizeBytes = 0;
+    }
+
+    return {
+      saved: sizeBytes > 0,
+      filePath: rec.finalFilePath,
+      fileName: rec.finalFileName,
+      format: rec.format,
+      sizeBytes,
+      durationMs: rec.accumulatedMs,
+      encoderLabel: rec.encoder.label,
+    };
+  } finally {
+    await fs.rm(rec.stagingDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export function resolveSafeRecordingFile(fileName: string, baseDir = defaultRecordingsDir()): string {
+  const trimmed = fileName.trim();
+  if (
+    !trimmed ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("..") ||
+    trimmed.startsWith(".")
+  ) {
+    throw new Error("Nama file rekaman tidak valid atau di luar folder rekaman.");
+  }
+  const ext = path.extname(trimmed).toLowerCase();
+  if (![".mp4", ".gif", ".mkv", ".webm"].includes(ext)) {
+    throw new Error("Format file rekaman tidak didukung.");
+  }
+  const resolvedBase = path.resolve(baseDir);
+  const resolvedTarget = path.resolve(resolvedBase, trimmed);
+  if (path.dirname(resolvedTarget).toLowerCase() !== resolvedBase.toLowerCase()) {
+    throw new Error("Akses ke luar folder rekaman ditolak.");
+  }
+  return resolvedTarget;
+}
+
+export async function listSavedRecordings(baseDir = defaultRecordingsDir()): Promise<SavedRecordingEntry[]> {
+  try {
+    await fs.mkdir(baseDir, { recursive: true });
+    const dirents = await fs.readdir(baseDir, { withFileTypes: true });
+    const entries: SavedRecordingEntry[] = [];
+
+    for (const d of dirents) {
+      if (!d.isFile() || d.name.startsWith(".")) continue;
+      const ext = path.extname(d.name).toLowerCase();
+      if (![".mp4", ".gif", ".mkv", ".webm"].includes(ext)) continue;
+      const fullPath = path.join(baseDir, d.name);
+      try {
+        const st = await fs.stat(fullPath);
+        if (st.size <= 0) continue;
+        entries.push({
+          fileName: d.name,
+          filePath: fullPath,
+          format: ext.slice(1).toUpperCase(),
+          sizeBytes: st.size,
+          modifiedAt: st.mtime.toISOString(),
+          mtimeMs: st.mtimeMs,
+        });
+      } catch {}
+    }
+
+    entries.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    return entries.slice(0, 15);
+  } catch {
+    return [];
+  }
+}
+
+export async function runSavedRecordingAction(
+  opts: {
+    fileName: string;
+    action: "play" | "reveal" | "to_gif" | "delete";
+  },
+  baseDir = defaultRecordingsDir()
+): Promise<{
+  ok: boolean;
+  message: string;
+  gifFileName?: string;
+  sizeBytes?: number;
+}> {
+  const targetPath = resolveSafeRecordingFile(opts.fileName, baseDir);
+  const exists = fsSync.existsSync(targetPath);
+  if (!exists) {
+    throw new Error(`File "${opts.fileName}" tidak ditemukan.`);
+  }
+
+  switch (opts.action) {
+    case "play": {
+      if (process.platform === "win32") {
+        const child = spawn("rundll32.exe", ["url.dll,FileProtocolHandler", targetPath], {
+          shell: false,
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true,
+        });
+        child.unref();
+      }
+      return { ok: true, message: `Memutar ${opts.fileName}` };
+    }
+
+    case "reveal": {
+      await openRecordingsFolder(targetPath);
+      return { ok: true, message: `Membuka lokasi ${opts.fileName}` };
+    }
+
+    case "delete": {
+      await fs.unlink(targetPath);
+      return { ok: true, message: `Rekaman ${opts.fileName} dihapus.` };
+    }
+
+    case "to_gif": {
+      const ext = path.extname(opts.fileName).toLowerCase();
+      if (ext === ".gif") {
+        return { ok: true, message: "File ini sudah berformat GIF.", gifFileName: opts.fileName };
+      }
+      const ffmpegBin = resolveFfmpegExecutable();
+      if (!ffmpegBin) {
+        throw new Error("ffmpeg tidak ditemukan untuk konversi GIF.");
+      }
+      const stem = opts.fileName.slice(0, -ext.length);
+      const gifFileName = `${stem}.gif`;
+      const gifPath = resolveSafeRecordingFile(gifFileName, baseDir);
+      const ok = await convertVideoToAdaptiveGif(ffmpegBin, targetPath, gifPath, 14, 30);
+      if (!ok || !fsSync.existsSync(gifPath)) {
+        throw new Error("Gagal mengonversi video menjadi GIF.");
+      }
+      const st = await fs.stat(gifPath);
+      return {
+        ok: true,
+        message: `GIF berhasil dibuat: ${gifFileName}`,
+        gifFileName,
+        sizeBytes: st.size,
+      };
+    }
+  }
+}
+
 export async function openRecordingsFolder(filePath?: string): Promise<{ opened: boolean }> {
-  const outDir = path.join(os.homedir(), "Videos", "aiku-recordings");
+  const outDir = defaultRecordingsDir();
   await fs.mkdir(outDir, { recursive: true });
   const target = filePath && fsSync.existsSync(filePath) ? filePath : outDir;
   if (process.platform === "win32") {

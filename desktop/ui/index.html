@@ -47,6 +47,13 @@
               </div>
             </div>
 
+            <!-- Live Simple Controls (hanya muncul otomatis saat ada fitur aktif: Rekam Layar, Timer, Media, Suara AI, Keep Awake, dll.) -->
+            <div
+              id="idle-live-controls"
+              class="idle-live-controls hidden"
+              aria-label="Kontrol Cepat Fitur Aktif"
+            ></div>
+
             <!-- Hover Quick Access Bar (muncul otomatis saat kursor hover di kapsul atas) -->
             <div id="idle-hover-dock" class="idle-hover-dock">
               <div id="hover-shortcuts-list" class="hover-shortcuts-list"></div>
@@ -616,60 +623,175 @@
               </div>
             </div>
 
-            <!-- PANE: SCREEN RECORDER PRO (FPS, RESOLUSI, BITRATE, AUDIO, FULL SCREEN / WINDOW) -->
+            <!-- PANE: SCREEN RECORDER PRO (GPU AMF/NVENC, PAUSE/RESUME, REGION, GIF, STEALTH) -->
             <div id="ledge-pane-screen-rec" class="ledge-pane">
-              <div class="pt-card">
-                <div class="pt-action-bar" style="padding-top:0">
-                  <div class="field-group" style="flex:1;min-width:0">
-                    <label class="field-label mono" for="sr-target">Target Rekam (Full Screen / Jendela Aplikasi)</label>
-                    <select id="sr-target" class="full-select">
-                      <option value="__desktop__" selected>Seluruh Layar (Full Screen)</option>
-                    </select>
+              <div class="pt-card sr-studio-card">
+                <!-- Row 1: Capture Mode Switcher + GPU Badge + Library Drawer Toggle -->
+                <div class="sr-top-bar">
+                  <div id="sr-mode-pills" class="ls-seg-pills sr-mode-pills" role="tablist" aria-label="Mode Tangkap Layar">
+                    <button type="button" class="ls-pill active" data-sr-mode="desktop">Layar Penuh</button>
+                    <button type="button" class="ls-pill" data-sr-mode="region">Pilih Area</button>
+                    <button type="button" class="ls-pill" data-sr-mode="window">Jendela App</button>
                   </div>
-                  <button id="sr-btn-refresh-win" type="button" class="tr-swap-btn" style="margin-top:16px" title="Muat ulang daftar jendela aplikasi yang terbuka">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                  <div class="sr-top-right">
+                    <button
+                      id="sr-hw-badge"
+                      type="button"
+                      class="sr-hw-badge mono"
+                      data-tip="Klik untuk beralih antara Akselerasi GPU Otomatis (hemat CPU) dan CPU x264"
+                    >
+                      <span class="sr-hw-dot"></span>
+                      <span id="sr-hw-label">Auto GPU</span>
+                    </button>
+                    <button
+                      id="sr-btn-library"
+                      type="button"
+                      class="sr-lib-toggle mono"
+                      data-tip="Lihat daftar rekaman terbaru (Putar, Konversi GIF, Hapus)"
+                    >
+                      <span>Rekaman</span>
+                      <span id="sr-lib-count" class="sr-lib-badge">0</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Row 2A: Contextual Region Selector Bar (hanya muncul saat mode Pilih Area) -->
+                <div id="sr-region-bar" class="sr-context-bar hidden">
+                  <div class="sr-region-meta mono">
+                    <span class="sr-ctx-tag">AREA</span>
+                    <span id="sr-region-label">1280 × 720 px @ (0, 0)</span>
+                  </div>
+                  <div class="sr-region-actions">
+                    <button type="button" class="sr-preset-chip mono" data-rw="1280" data-rh="720">720p</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="1080" data-rh="1080">1:1</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="608" data-rh="1080">9:16</button>
+                    <button id="sr-btn-pick-region" type="button" class="island-chip sr-pick-btn">
+                      Tarik Area Layar
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Row 2B: Contextual Application Window Bar (hanya muncul saat mode Jendela App) -->
+                <div id="sr-window-bar" class="sr-context-bar hidden">
+                  <select id="sr-target" class="full-select sr-win-select">
+                    <option value="">Pilih jendela aplikasi yang terbuka...</option>
+                  </select>
+                  <button
+                    id="sr-btn-refresh-win"
+                    type="button"
+                    class="tr-swap-btn"
+                    title="Muat ulang daftar jendela aplikasi yang terbuka"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                      <polyline points="21 3 21 9 15 9" />
+                    </svg>
                   </button>
                 </div>
-                <div class="pt-grid-4">
+
+                <!-- Row 3: 5-Column Pro Encoding Parameters -->
+                <div class="sr-param-grid">
+                  <div class="field-group">
+                    <label class="field-label mono" for="sr-format">Format</label>
+                    <select id="sr-format" class="full-select">
+                      <option value="mp4" selected>MP4 (H.264)</option>
+                      <option value="gif">GIF Animasi</option>
+                      <option value="mkv">MKV (Aman)</option>
+                    </select>
+                  </div>
                   <div class="field-group">
                     <label class="field-label mono" for="sr-fps">FPS</label>
                     <select id="sr-fps" class="full-select">
-                      <option value="24">24 FPS (Hemat)</option>
+                      <option value="15">15 FPS (Hemat)</option>
+                      <option value="24">24 FPS (Sinema)</option>
                       <option value="30" selected>30 FPS (Standar)</option>
                       <option value="60">60 FPS (Mulus)</option>
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="field-label mono" for="sr-res">Kualitas Resolusi</label>
+                    <label class="field-label mono" for="sr-res">Resolusi</label>
                     <select id="sr-res" class="full-select">
                       <option value="720">HD 720p</option>
-                      <option value="1080" selected>Full HD 1080p</option>
-                      <option value="0">Asli Layar (Native)</option>
+                      <option value="1080" selected>FHD 1080p</option>
+                      <option value="0">Asli Layar</option>
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="field-label mono" for="sr-bitrate">Bitrate Video</label>
+                    <label class="field-label mono" for="sr-bitrate">Kualitas</label>
                     <select id="sr-bitrate" class="full-select">
-                      <option value="2500000">2.5 Mbps (Ringan)</option>
-                      <option value="6000000" selected>6 Mbps (Seimbang)</option>
+                      <option value="3000000">3 Mbps (Ringan)</option>
+                      <option value="6000000" selected>6 Mbps (Ideal)</option>
                       <option value="12000000">12 Mbps (Tajam)</option>
                       <option value="20000000">20 Mbps (Ultra)</option>
                     </select>
                   </div>
                   <div class="field-group">
-                    <label class="field-label mono" for="sr-audio">Sumber Suara</label>
+                    <label class="field-label mono" for="sr-audio">Suara</label>
                     <select id="sr-audio" class="full-select">
-                      <option value="mic" selected>Audio Mic (Otomatis)</option>
+                      <option value="mic" selected>Mic Otomatis</option>
                       <option value="none">Tanpa Suara</option>
                     </select>
                   </div>
                 </div>
-                <div class="pt-action-bar">
-                  <span id="sr-status-text" class="pt-muted mono">1-Klik rekam langsung ke MP4 (Videos\aiku-recordings)</span>
-                  <div class="header-right-group">
-                    <button id="sr-btn-folder" type="button" class="island-chip">Buka Folder</button>
-                    <button id="sr-btn-toggle" type="button" class="btn-apply">Mulai Rekam Layar</button>
+
+                <!-- Row 4: Pro Feature Toggle Chips -->
+                <div class="sr-chip-row">
+                  <button
+                    id="sr-opt-stealth"
+                    type="button"
+                    class="sr-toggle-chip active"
+                    data-tip="Sembunyikan kapsul aiKu dari hasil video rekaman (tetap tampil di layar Anda)"
+                  >
+                    <span class="sr-chip-dot"></span>
+                    <span>Stealth aiKu</span>
+                  </button>
+                  <button
+                    id="sr-opt-cursor"
+                    type="button"
+                    class="sr-toggle-chip active"
+                    data-tip="Tampilkan kursor mouse di dalam hasil rekaman"
+                  >
+                    <span class="sr-chip-dot"></span>
+                    <span>Kursor Mouse</span>
+                  </button>
+                  <button
+                    id="sr-opt-clarity"
+                    type="button"
+                    class="sr-toggle-chip active"
+                    data-tip="Filter penjernih vokal mikrofon (High-Pass + Noise Roll-Off)"
+                  >
+                    <span class="sr-chip-dot"></span>
+                    <span>Jernihkan Mic</span>
+                  </button>
+                  <button
+                    id="sr-opt-countdown"
+                    type="button"
+                    class="sr-toggle-chip"
+                    data-tip="Hitung mundur 3 detik sebelum mulai merekam"
+                  >
+                    <span class="sr-chip-dot"></span>
+                    <span>Countdown 3s</span>
+                  </button>
+                </div>
+
+                <!-- Row 5: Live Telemetry & Action Controls -->
+                <div class="pt-action-bar sr-live-bar">
+                  <div class="sr-status-wrap">
+                    <span id="sr-status-dot" class="sr-status-dot"></span>
+                    <span id="sr-status-text" class="pt-muted mono truncate">
+                      Siap merekam ringan • Videos\aiku-recordings
+                    </span>
                   </div>
+                  <div class="header-right-group sr-btn-group">
+                    <button id="sr-btn-folder" type="button" class="island-chip">Folder</button>
+                    <button id="sr-btn-pause" type="button" class="island-chip sr-pause-btn hidden">Jeda</button>
+                    <button id="sr-btn-toggle" type="button" class="btn-apply sr-rec-btn">Mulai Rekam</button>
+                  </div>
+                </div>
+
+                <!-- Row 6: Collapsible Recent Recordings Gallery -->
+                <div id="sr-library-drawer" class="sr-library-drawer hidden">
+                  <div id="sr-recent-list" class="sr-recent-list"></div>
                 </div>
               </div>
             </div>
@@ -717,24 +839,78 @@
               </div>
             </div>
 
-            <!-- PANE: LOCAL PDF MERGER / SPLITTER -->
+            <!-- PANE: DOCFORGE PDF (KONVERSI & OLAH PDF 100% LOKAL) -->
             <div id="ledge-pane-pdf-tools" class="ledge-pane">
-              <div class="pt-card">
-                <div class="pt-action-bar" style="padding-top:0">
-                  <div class="ls-seg-pills" id="pdf-mode-pills">
-                    <button type="button" class="ls-pill active" data-pdf-mode="merge">Gabung PDF</button>
-                    <button type="button" class="ls-pill" data-pdf-mode="split">Potong Halaman</button>
+              <div class="pt-card dfp-card">
+                <div class="dfp-head">
+                  <div id="dfp-cat-pills" class="ls-seg-pills">
+                    <button type="button" class="ls-pill active" data-dfp-cat="to-pdf">Ke PDF</button>
+                    <button type="button" class="ls-pill" data-dfp-cat="from-pdf">Dari PDF</button>
+                    <button type="button" class="ls-pill" data-dfp-cat="edit-pdf">Olah PDF</button>
                   </div>
-                  <button id="pdf-btn-pick" type="button" class="island-chip">+ Pilih File PDF</button>
-                  <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+                  <span class="dfp-brand-tag mono">DocForge • 100% Lokal</span>
                 </div>
-                <div id="pdf-files-info" class="pt-muted mono">Pilih minimal 2 file PDF untuk digabungkan secara lokal.</div>
-                <div id="pdf-split-row" class="hidden">
-                  <input id="pdf-range-input" type="text" class="full-input" placeholder="Rentang halaman yang diambil (contoh: 1-3, 5, 8-10)" />
+
+                <!-- Grid alat per kategori -->
+                <div id="dfp-tool-grid" class="dfp-tool-grid"></div>
+
+                <!-- Dropzone & Picker File -->
+                <div id="dfp-dropzone" class="pt-drop-row dfp-dropzone">
+                  <div class="dfp-drop-copy">
+                    <div id="dfp-active-name" class="dfp-active-name">JPG ke PDF</div>
+                    <div id="pdf-files-info" class="pt-muted mono truncate">
+                      Tarik file ke sini atau klik Pilih File
+                    </div>
+                  </div>
+                  <button id="pdf-btn-pick" type="button" class="island-chip">+ Pilih File</button>
+                  <input id="pdf-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" multiple class="hidden" />
                 </div>
+
+                <!-- Opsi Kontekstual per Alat -->
+                <div id="dfp-opt-range" class="dfp-opt-row hidden">
+                  <input
+                    id="pdf-range-input"
+                    type="text"
+                    class="full-input"
+                    placeholder="Rentang halaman (contoh: 1-3, 5 — kosongkan untuk semua)"
+                  />
+                </div>
+                <div id="dfp-opt-rotate" class="dfp-opt-row hidden">
+                  <select id="dfp-angle-sel" class="full-select">
+                    <option value="90" selected>Putar 90° Searah Jarum Jam</option>
+                    <option value="180">Putar 180° (Terbalik)</option>
+                    <option value="270">Putar 270° (90° Kiri)</option>
+                  </select>
+                </div>
+                <div id="dfp-opt-watermark" class="dfp-opt-row hidden">
+                  <input
+                    id="dfp-watermark-input"
+                    type="text"
+                    class="full-input"
+                    placeholder="Teks watermark (contoh: RAHASIA, DRAFT, DOKUMEN INTERNAL)"
+                    value="RAHASIA"
+                  />
+                </div>
+                <div id="dfp-opt-orient" class="dfp-opt-row hidden">
+                  <select id="dfp-orient-sel" class="full-select">
+                    <option value="auto" selected>Ukuran Halaman: Sesuai Gambar (Auto)</option>
+                    <option value="portrait">A4 Tegak (Portrait)</option>
+                    <option value="landscape">A4 Mendatar (Landscape)</option>
+                  </select>
+                </div>
+                <div id="dfp-opt-html" class="dfp-opt-row hidden">
+                  <textarea
+                    id="dfp-html-input"
+                    class="pt-textarea pt-textarea-sm mono"
+                    placeholder="Atau tempel kode HTML langsung di sini (mis. <h1>Laporan</h1><p>Isi...</p>)"
+                  ></textarea>
+                </div>
+
                 <div class="pt-action-bar">
-                  <span class="pt-muted">100% diproses lokal di laptop tanpa upload internet</span>
-                  <button id="pdf-btn-run" type="button" class="btn-apply">Proses &amp; Simpan PDF</button>
+                  <span id="dfp-status-text" class="pt-muted mono truncate">
+                    Siap memproses dokumen tanpa upload internet
+                  </span>
+                  <button id="pdf-btn-run" type="button" class="btn-apply">Konversi &amp; Unduh</button>
                 </div>
               </div>
             </div>
@@ -997,8 +1173,10 @@
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4" selected>4 (Standar)</option>
-                    <option value="6">6 (Cepat 3B)</option>
-                    <option value="8">8 (Turbo 3B)</option>
+                    <option value="6">6 (Cepat 3B/4B)</option>
+                    <option value="8">8 (Turbo 3B/4B)</option>
+                    <option value="10">10</option>
+                    <option value="12">12 (Maks)</option>
                   </select>
                 </div>
               </div>

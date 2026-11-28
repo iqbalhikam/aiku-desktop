@@ -644,6 +644,7 @@ function stopFocusTimer(silent = false) {
     timerInterval = null;
   }
   timerRemainingSec = 0;
+  window.aikuLiveControls?.remove("focus-timer");
   const idleLabel = document.getElementById("idle-label");
   if (idleLabel) idleLabel.textContent = "aiku";
   const pomoLabel = document.getElementById("chip-pomodoro-label");
@@ -662,6 +663,38 @@ function startFocusTimer(seconds, reminderText = "") {
     if (idleLabel) idleLabel.textContent = `${timerCustomLabel ? "Alarm" : "Fokus"} ${clock}`;
     const pomoLabel = document.getElementById("chip-pomodoro-label");
     if (pomoLabel) pomoLabel.textContent = `Stop ${clock}`;
+    window.aikuLiveControls?.upsert("focus-timer", {
+      priority: 82,
+      variant: "timer",
+      iconKey: timerCustomLabel ? "alarm-on" : "fokus-on",
+      iconHtml: HOVER_SVG_ICONS.clock,
+      title: timerCustomLabel ? "Pengingat" : "Fokus",
+      meta: clock,
+      tip: timerCustomLabel ? `Pengingat: ${timerCustomLabel}` : "Timer Fokus Aktif",
+      onOpen: () => {
+        setIslandState("palette");
+        ledgeHub?.switchTab("timer");
+      },
+      actions: [
+        {
+          id: "plus5",
+          label: "+5m",
+          tone: "default",
+          tip: "Tambah 5 menit",
+          onClick: () => {
+            timerRemainingSec += 300;
+            renderTick();
+          },
+        },
+        {
+          id: "stop",
+          label: "Selesai",
+          tone: "danger",
+          tip: "Hentikan timer fokus",
+          onClick: () => stopFocusTimer(false),
+        },
+      ],
+    });
   };
 
   renderTick();
@@ -714,8 +747,41 @@ let voiceRecordChunks = [];
 let voiceRecordCountdownTimer = null;
 let voiceRecordSecLeft = 0;
 
+const SVG_SPEAKER_LIVE =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" width="12" height="12"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+
+function syncAiSpeakingLiveControl(active) {
+  if (active) {
+    window.aikuLiveControls?.upsert("tts", {
+      priority: 92,
+      variant: "accent",
+      iconKey: "tts-on",
+      iconHtml: SVG_SPEAKER_LIVE,
+      title: "Suara AI",
+      meta: "Bicara",
+      tip: "AI sedang membacakan jawaban • Klik untuk buka percakapan",
+      onOpen: () => {
+        setIslandState("palette");
+        ledgeHub?.switchTab("ai");
+      },
+      actions: [
+        {
+          id: "mute",
+          label: "Diam",
+          tone: "danger",
+          tip: "Hentikan pembacaan suara AI sekarang",
+          onClick: () => stopActiveSpeech(),
+        },
+      ],
+    });
+  } else {
+    window.aikuLiveControls?.remove("tts");
+  }
+}
+
 function stopActiveSpeech() {
   activeSpeechSessionId += 1;
+  syncAiSpeakingLiveControl(false);
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
@@ -872,9 +938,11 @@ function createRealtimeVoiceSession(onAllDone = null) {
     if (sessionId !== activeSpeechSessionId) return;
     if (useOfflineWav) {
       if (streamFinished && !playingWav && wavQueue.length === 0) {
+        syncAiSpeakingLiveControl(false);
         if (onAllDone) onAllDone();
       }
     } else if (streamFinished && pendingWebUtterances <= 0) {
+      syncAiSpeakingLiveControl(false);
       if (onAllDone) onAllDone();
     }
   };
@@ -886,6 +954,7 @@ function createRealtimeVoiceSession(onAllDone = null) {
       return;
     }
     playingWav = true;
+    syncAiSpeakingLiveControl(true);
     const nextB64 = wavQueue.shift();
     const audio = new Audio(toPlayableAudioDataUri(nextB64));
     activeOfflineAudio = audio;
@@ -908,6 +977,7 @@ function createRealtimeVoiceSession(onAllDone = null) {
       .trim();
     if (!clean || !("speechSynthesis" in window) || sessionId !== activeSpeechSessionId) return;
     pendingWebUtterances += 1;
+    syncAiSpeakingLiveControl(true);
     const utt = new SpeechSynthesisUtterance(clean);
     utt.lang = "id-ID";
     utt.rate = speed;
@@ -987,11 +1057,16 @@ function speakText(text, onEnd, overrideOptions = null) {
   stopActiveSpeech();
   const sessionId = activeSpeechSessionId;
   const clauses = splitSpeechClausesClient(text);
-  if (clauses.length === 0) {
+  const finishSpeak = () => {
+    if (sessionId === activeSpeechSessionId) syncAiSpeakingLiveControl(false);
     if (onEnd) onEnd();
+  };
+  if (clauses.length === 0) {
+    finishSpeak();
     return;
   }
 
+  syncAiSpeakingLiveControl(true);
   const vStatus = latestStatusCache?.voiceStatus;
   const mode = overrideOptions?.mode || vStatus?.ttsMode || "ava_hd";
   const speed = Number(overrideOptions?.speed || vStatus?.speed || 1.03);
@@ -1007,7 +1082,7 @@ function speakText(text, onEnd, overrideOptions = null) {
       if (sessionId !== activeSpeechSessionId) return;
       if (playing) return;
       if (audioQueue.length === 0) {
-        if (synthDone && onEnd) onEnd();
+        if (synthDone) finishSpeak();
         return;
       }
       playing = true;
@@ -1044,14 +1119,14 @@ function speakText(text, onEnd, overrideOptions = null) {
         tryPlayNext();
       } catch {
         if (sessionId === activeSpeechSessionId) {
-          speakWithWebSpeech(clauses.join(" "), speed, onEnd, true);
+          speakWithWebSpeech(clauses.join(" "), speed, finishSpeak, true);
         }
       }
     })();
     return;
   }
 
-  speakWithWebSpeech(clauses.join(" "), speed, onEnd, mode !== "system");
+  speakWithWebSpeech(clauses.join(" "), speed, finishSpeak, mode !== "system");
 }
 
 function uint8ArrayToBase64(bytes) {
@@ -1754,7 +1829,9 @@ let isIdleHovered = false;
 let currentStretchDragging = false;
 let hitBoxTrackUntil = 0;
 let hitBoxAnimId = null;
+let lastHitBoxSampleMs = 0;
 let lastSentHitBox = "";
+let lastPaletteWarmupMs = 0;
 
 function cancelAutoHideTimer() {
   if (autoHideTimer) {
@@ -1899,8 +1976,10 @@ function pushHitBox(draggingOverride = null) {
     }
   } else {
     const rect = island.getBoundingClientRect();
-    // Saat elemen <select> native sedang dibuka di Settings, beri ruang ekstra ke bawah agar opsi dropdown leluasa diklik
-    const selectOpen = document.activeElement?.tagName === "SELECT" && island.dataset.state === "security";
+    // Saat elemen <select> native sedang dibuka di Settings atau Palette, beri ruang ekstra ke bawah agar opsi dropdown leluasa diklik
+    const selectOpen =
+      document.activeElement?.tagName === "SELECT" &&
+      (island.dataset.state === "security" || island.dataset.state === "palette");
     const padX = selectOpen ? 20 : 1;
     const padBottom = selectOpen ? 220 : 1;
 
@@ -1934,14 +2013,18 @@ function pushHitBox(draggingOverride = null) {
   }).catch(() => {});
 }
 
-function trackHitBoxForMs(durationMs = 420) {
+function trackHitBoxForMs(durationMs = 360) {
   if (typeof invoke !== "function") return;
   const now = performance.now();
   hitBoxTrackUntil = Math.max(hitBoxTrackUntil, now + durationMs);
   if (hitBoxAnimId !== null) return;
 
   const step = (ts) => {
-    pushHitBox();
+    // Throttle pembacaan getBoundingClientRect() ke ~30Hz selama transisi agar bebas layout thrashing
+    if (ts - lastHitBoxSampleMs >= 32) {
+      lastHitBoxSampleMs = ts;
+      pushHitBox();
+    }
     if (ts < hitBoxTrackUntil) {
       hitBoxAnimId = requestAnimationFrame(step);
     } else {
@@ -2005,7 +2088,9 @@ function setIslandState(state) {
 
   island.className = `island state-${state}${chatStyle === "gemini" ? " chat-gemini" : ""}${
     state === "idle" && isIdleHovered ? " is-hovered" : ""
-  }${state === "active" && activeNotifMode ? " is-notif" : ""}`;
+  }${state === "active" && activeNotifMode ? " is-notif" : ""}${
+    window.aikuLiveControls?.hasAny?.() ? " has-live-controls" : ""
+  }`;
   island.dataset.state = state;
   trackHitBoxForMs(420);
 
@@ -2017,8 +2102,12 @@ function setIslandState(state) {
     setBrowserSearchInputMode(false);
     updateWelcomeCard();
     syncWelcomeVisibility();
-    // Predictive Pre-Warm: mulai muat model diam-diam selagi user mengetik -> pesan PERTAMA langsung instan!
-    void rpc("warmupModel").catch(() => {});
+    // Predictive Pre-Warm ber-cooldown (30s) agar buka-tutup palette tidak memicu IPC berulang
+    const nowMs = Date.now();
+    if (nowMs - lastPaletteWarmupMs >= 30_000) {
+      lastPaletteWarmupMs = nowMs;
+      void rpc("warmupModel").catch(() => {});
+    }
     setTimeout(() => document.getElementById("palette-input")?.focus(), 70);
   }
 }
@@ -2039,9 +2128,10 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
   const currentState = island?.dataset.state || "idle";
   const variant = type === "err" ? "err" : type === "warn" ? "warn" : type === "info" ? "info" : "ok";
 
-  // Jika sedang di Fase 1 (Idle) atau dipaksa masuk Fase 2 (mis. timer selesai / file baru / tes notif)
-  // -> Dynamic Island membesar ke Fase 2 lalu mengecil otomatis ke Fase 1 setelah notifDurationSec!
-  if ((currentState === "idle" || forceFase2) && !liveVoiceActive) {
+  // Hanya notifikasi penting (forceFase2 = true: WhatsApp, Timer selesai, File baru, Tes Notif)
+  // yang mengambil alih Fase 2 Dynamic Island. Toast aksi biasa selalu tampil sebagai kapsul melayang di bawahnya
+  // agar tidak mengganggu kontrol aktif di Dynamic Island!
+  if (forceFase2 && !liveVoiceActive) {
     if (activeNotifTimer) {
       clearTimeout(activeNotifTimer);
       activeNotifTimer = null;
@@ -2106,7 +2196,7 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
     return;
   }
 
-  // Jika sedang membuka Fase 3/4/5 -> tampilkan Unified Obsidian Alert Banner selaras tema
+  // Tampilkan kapsul notifikasi melayang ringkas di bawah Dynamic Island
   const toast = document.getElementById("island-toast");
   const iconEl = document.getElementById("toast-icon");
   const titleEl = document.getElementById("toast-title");
@@ -2114,17 +2204,20 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
   const barEl = document.getElementById("toast-bar");
   if (!toast) return;
 
-  toast.className = `island-toast ${variant}`;
+  const toastDurationMs = Math.min(durationMs, variant === "err" ? 4000 : 2400);
+  const cleanSub = String(subtitle || "").trim();
+  toast.className = `island-toast ${variant}${cleanSub ? "" : " compact"}`;
   if (iconEl) iconEl.innerHTML = ALERT_SVG_ICONS[variant] || ALERT_SVG_ICONS.ok;
   if (titleEl) titleEl.textContent = title;
   if (subEl) {
-    subEl.textContent = subtitle || (variant === "err" ? "Peringatan Sistem" : "Status Sistem • aiKu");
+    subEl.textContent = cleanSub;
+    subEl.classList.toggle("hidden", !cleanSub);
   }
   if (barEl) {
     barEl.style.transition = "none";
     barEl.style.transform = "scaleX(1)";
     void barEl.offsetWidth;
-    barEl.style.transition = `transform ${durationMs}ms linear`;
+    barEl.style.transition = `transform ${toastDurationMs}ms linear`;
     barEl.style.transform = "scaleX(0)";
   }
 
@@ -2133,25 +2226,23 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
   toastTimer = setTimeout(() => {
     toast.classList.add("hidden");
     trackHitBoxForMs(150);
-  }, durationMs);
+  }, toastDurationMs);
 }
 
 function showToast(message, type = "ok", subtitle = "", forceFase2 = false) {
   showIslandNotification(message, subtitle, type, forceFase2);
 }
 
-let activeChunkHandler = null;
-let activeAudioChunkHandler = null;
+const activeStreamHandlers = new Map();
 
 async function rpcStream(method, params = {}, onChunk = null, onAudioChunk = null) {
   if (typeof invoke === "function") {
-    activeChunkHandler = onChunk;
-    activeAudioChunkHandler = onAudioChunk;
+    const reqId = rpcCounter++;
+    activeStreamHandlers.set(reqId, { onChunk, onAudioChunk });
     try {
-      return await invoke("rpc_call", { method, params });
+      return await invoke("rpc_call", { method, params, reqId });
     } finally {
-      activeChunkHandler = null;
-      activeAudioChunkHandler = null;
+      activeStreamHandlers.delete(reqId);
     }
   }
 
@@ -2694,6 +2785,7 @@ function startDownloadProgressPolling() {
       const fillEl = document.getElementById("dl-progress-fill");
 
       if (!dl) {
+        window.aikuLiveControls?.remove("model-dl");
         wrap?.classList.add("hidden");
         clearInterval(downloadPollTimer);
         downloadPollTimer = null;
@@ -2718,7 +2810,26 @@ function startDownloadProgressPolling() {
         if (idleLabel && timerRemainingSec === 0) {
           idleLabel.textContent = `DL ${Math.round(pctNum)}%`;
         }
+        window.aikuLiveControls?.upsert("model-dl", {
+          priority: 45,
+          variant: "neutral",
+          iconKey: "dl-on",
+          iconHtml: HOVER_SVG_ICONS.cpu,
+          title: "Unduh AI",
+          meta: `${Math.round(pctNum)}%`,
+          tip: `Mengunduh ${dl.fileName}`,
+          onOpen: () => void openSecurityDrawer("sandbox"),
+          actions: [
+            {
+              id: "open",
+              label: "Lihat",
+              tone: "default",
+              onClick: () => void openSecurityDrawer("sandbox"),
+            },
+          ],
+        });
       } else if (dl.status === "done") {
+        window.aikuLiveControls?.remove("model-dl");
         if (fillEl) fillEl.style.width = "100%";
         if (statsEl) statsEl.textContent = "100% • Selesai";
         setTimeout(() => wrap?.classList.add("hidden"), 2000);
@@ -2730,6 +2841,7 @@ function startDownloadProgressPolling() {
           await openSecurityDrawer("sandbox");
         }
       } else if (dl.status === "error") {
+        window.aikuLiveControls?.remove("model-dl");
         wrap?.classList.add("hidden");
         clearInterval(downloadPollTimer);
         downloadPollTimer = null;
@@ -3252,12 +3364,17 @@ async function handleChatPrompt(rawMessage) {
   let thinkEndMs = null;
   let thinkTickTimer = null;
   let userToggledThought = false;
-  let lastGraphSyncMs = 0;
+  let streamRafId = null;
+  let voicePastThink = false;
 
   const stopThinkTicker = () => {
     if (thinkTickTimer) {
       clearInterval(thinkTickTimer);
       thinkTickTimer = null;
+    }
+    if (streamRafId !== null) {
+      cancelAnimationFrame(streamRafId);
+      streamRafId = null;
     }
   };
 
@@ -3282,15 +3399,15 @@ async function handleChatPrompt(rawMessage) {
     liveBodyEl.appendChild(answerBodyEl);
   };
 
-  const onTokenChunk = (chunk) => {
+  const renderStreamFrame = () => {
+    streamRafId = null;
     ensureLiveContainers();
-    streamedText += chunk;
     const parsed = splitStreamedThinkAndAnswer(streamedText);
 
     if (parsed.hasThink) {
       if (!thoughtBoxEl) {
         thoughtBoxEl = createThoughtDetailsElement();
-        thoughtBoxEl.open = true; // Otomatis terbuka saat sedang berpikir (seperti screenshot)
+        thoughtBoxEl.open = true;
         thoughtBoxEl.querySelector(".ai-thought-summary")?.addEventListener("click", () => {
           userToggledThought = true;
         });
@@ -3298,7 +3415,10 @@ async function handleChatPrompt(rawMessage) {
         thinkStartMs = Date.now();
         thinkTickTimer = setInterval(() => {
           if (!thoughtBoxEl || !thoughtBoxEl.classList.contains("is-thinking")) {
-            stopThinkTicker();
+            if (thinkTickTimer) {
+              clearInterval(thinkTickTimer);
+              thinkTickTimer = null;
+            }
             return;
           }
           const lEl = thoughtBoxEl.querySelector(".ai-thought-label");
@@ -3315,9 +3435,12 @@ async function handleChatPrompt(rawMessage) {
       } else {
         if (!thinkEndMs) {
           thinkEndMs = Date.now();
-          stopThinkTicker();
+          if (thinkTickTimer) {
+            clearInterval(thinkTickTimer);
+            thinkTickTimer = null;
+          }
           if (!userToggledThought) {
-            thoughtBoxEl.open = false; // Otomatis menutup rapi begitu mulai menjawab
+            thoughtBoxEl.open = false;
           }
         }
         thoughtBoxEl.classList.remove("is-thinking");
@@ -3330,20 +3453,34 @@ async function handleChatPrompt(rawMessage) {
       }
     }
 
-    if (!parsed.inThink) {
-      voiceSession?.pushTextToken(chunk.replace(/<\/?think>/gi, ""));
-      if (answerBodyEl) {
-        answerBodyEl.innerHTML = parsed.answer
-          ? `${formatSimpleMarkdown(parsed.answer)}<span class="ai-caret"></span>`
-          : `<span class="ai-caret"></span>`;
-      }
-    }
-    const nowMs = Date.now();
-    if (nowMs - lastGraphSyncMs >= 320) {
-      lastGraphSyncMs = nowMs;
-      syncLiveReasoningGraph(message, parsed.thought, parsed.answer, true);
+    if (!parsed.inThink && answerBodyEl) {
+      answerBodyEl.innerHTML = parsed.answer
+        ? `${formatSimpleMarkdown(parsed.answer)}<span class="ai-caret"></span>`
+        : `<span class="ai-caret"></span>`;
     }
     if (stream) stream.scrollTop = stream.scrollHeight;
+  };
+
+  const onTokenChunk = (chunk) => {
+    streamedText += chunk;
+    if (voiceSession) {
+      if (!voicePastThink) {
+        if (!streamedText.includes("<think>")) {
+          voicePastThink = true;
+          voiceSession.pushTextToken(chunk);
+        } else if (streamedText.includes("</think>")) {
+          voicePastThink = true;
+          const afterClose = streamedText.split("</think>").pop() || "";
+          if (afterClose) voiceSession.pushTextToken(afterClose);
+        }
+      } else {
+        voiceSession.pushTextToken(chunk.replace(/<\/?think>/gi, ""));
+      }
+    }
+    // Gabungkan banyak token ke satu frame layar (maks 60fps) -> 0% DOM reflow lag!
+    if (streamRafId === null) {
+      streamRafId = requestAnimationFrame(renderStreamFrame);
+    }
   };
 
   try {
@@ -3360,6 +3497,9 @@ async function handleChatPrompt(rawMessage) {
       (wavB64) => voiceSession?.pushAudioBase64(wavB64)
     );
     stopThinkTicker();
+    if (streamedText && !liveBodyEl) {
+      renderStreamFrame();
+    }
     voiceSession?.finishStream();
     if (autoSpeakChat && !streamedText.trim() && res.reply) {
       speakText(res.reply);
@@ -3443,6 +3583,7 @@ async function handleChatPrompt(rawMessage) {
       appendPaletteMessage("assistant", res.reply, null, false);
     }
   } catch (err) {
+    stopThinkTicker();
     thinkingEl.remove();
     showToast(`Error: ${err}`, "err");
   }
@@ -3666,7 +3807,9 @@ function stopWakeWordListener() {
   }
 }
 
-function scheduleWakeWordRestart(delayMs = 500) {
+let wakeWordQuickFailCount = 0;
+
+function scheduleWakeWordRestart(delayMs = 650) {
   if (!wakeWordEnabled || wakeWordBlockedByPermission || liveVoiceActive || voiceRecorder) return;
   if (wakeWordRestartTimer) clearTimeout(wakeWordRestartTimer);
   wakeWordRestartTimer = setTimeout(() => {
@@ -3684,6 +3827,7 @@ function startWakeWordListener() {
 
   try {
     const rec = new SpeechRec();
+    const startedAtMs = Date.now();
     wakeWordRecognition = rec;
     rec.lang = "id-ID";
     rec.continuous = true;
@@ -3694,6 +3838,7 @@ function startWakeWordListener() {
     let pendingWakeCommand = "";
 
     const activateFromWakeWord = (cmd) => {
+      wakeWordQuickFailCount = 0;
       if (wakeDebounceTimer) {
         clearTimeout(wakeDebounceTimer);
         wakeDebounceTimer = null;
@@ -3709,6 +3854,7 @@ function startWakeWordListener() {
     };
 
     rec.onresult = (ev) => {
+      wakeWordQuickFailCount = 0;
       if (liveVoiceActive || activeOfflineAudio) return;
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const res = ev.results[i];
@@ -3721,7 +3867,6 @@ function startWakeWordListener() {
           return;
         }
 
-        // Jika masih berbicara kalimat setelah "Halo aiKu...", tunggu jeda 650ms agar perintahnya utuh
         pendingWakeCommand = matched.command;
         if (wakeDebounceTimer) clearTimeout(wakeDebounceTimer);
         wakeDebounceTimer = setTimeout(() => {
@@ -3731,7 +3876,11 @@ function startWakeWordListener() {
     };
 
     rec.onerror = (ev) => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+      if (
+        ev.error === "not-allowed" ||
+        ev.error === "service-not-allowed" ||
+        ev.error === "audio-capture"
+      ) {
         wakeWordBlockedByPermission = true;
         stopWakeWordListener();
       }
@@ -3742,7 +3891,18 @@ function startWakeWordListener() {
         wakeWordRecognition = null;
       }
       if (wakeWordEnabled && !wakeWordBlockedByPermission && !liveVoiceActive && !voiceRecorder) {
-        scheduleWakeWordRestart(450);
+        // Cegah loop restart cepat (audiodg.exe / WebView2 CPU spike) saat sedang offline atau STT memutus cepat
+        const livedMs = Date.now() - startedAtMs;
+        if (livedMs < 3500) {
+          wakeWordQuickFailCount = Math.min(6, wakeWordQuickFailCount + 1);
+        } else {
+          wakeWordQuickFailCount = 0;
+        }
+        const backoffMs =
+          wakeWordQuickFailCount === 0
+            ? 800
+            : Math.min(30_000, 1200 * Math.pow(2, wakeWordQuickFailCount - 1));
+        scheduleWakeWordRestart(backoffMs);
       }
     };
 
@@ -4067,6 +4227,32 @@ function initGraphViewPanel() {
     toggleBtn.dataset.tip = wallpaperGraphEnabled
       ? "Knowledge Graph Widget: AKTIF (Klik untuk tutup)"
       : "Knowledge Graph Widget: NONAKTIF (Klik untuk buka widget ringan)";
+    if (wallpaperGraphEnabled) {
+      window.aikuLiveControls?.upsert("graph-widget", {
+        priority: 56,
+        variant: "neutral",
+        iconKey: "graph-on",
+        iconHtml: HOVER_SVG_ICONS.spark,
+        title: "Graph Widget",
+        meta: "ON",
+        tip: "Widget Knowledge Graph aktif di desktop",
+        onOpen: () => {
+          setIslandState("palette");
+          ledgeHub?.switchTab("ai");
+        },
+        actions: [
+          {
+            id: "close",
+            label: "Tutup",
+            tone: "danger",
+            tip: "Tutup jendela Knowledge Graph Widget",
+            onClick: () => void applyWallpaperState(false, false),
+          },
+        ],
+      });
+    } else {
+      window.aikuLiveControls?.remove("graph-widget");
+    }
   };
 
   const applyWallpaperState = async (enable, silent = false) => {
@@ -4169,13 +4355,25 @@ document.addEventListener("DOMContentLoaded", () => {
       setIslandState("palette");
     });
     void listen("ai-chat-chunk", (ev) => {
-      if (typeof ev.payload === "string" && activeChunkHandler) {
-        activeChunkHandler(ev.payload);
+      const p = ev.payload;
+      if (p && typeof p === "object" && typeof p.chunk === "string") {
+        const entry = activeStreamHandlers.get(p.id);
+        entry?.onChunk?.(p.chunk);
+      } else if (typeof p === "string") {
+        for (const entry of activeStreamHandlers.values()) {
+          entry.onChunk?.(p);
+        }
       }
     });
     void listen("ai-audio-chunk", (ev) => {
-      if (typeof ev.payload === "string" && activeAudioChunkHandler) {
-        activeAudioChunkHandler(ev.payload);
+      const p = ev.payload;
+      if (p && typeof p === "object" && typeof p.audio === "string") {
+        const entry = activeStreamHandlers.get(p.id);
+        entry?.onAudioChunk?.(p.audio);
+      } else if (typeof p === "string") {
+        for (const entry of activeStreamHandlers.values()) {
+          entry.onAudioChunk?.(p);
+        }
       }
     });
   }
@@ -4250,7 +4448,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("view-idle").addEventListener("click", (e) => {
-    if (suppressNextClick || e.target.closest("#btn-idle-mic, #idle-hover-dock")) return;
+    if (suppressNextClick || e.target.closest("#btn-idle-mic, #idle-live-controls, #idle-hover-dock")) return;
     setIslandState("palette");
   });
   document.getElementById("btn-customize-hover")?.addEventListener("click", (e) => {
@@ -4519,19 +4717,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Poll ringan status Music Player (cache 0ms) & Notifikasi Windows/WhatsApp (lewati saat membuka Settings)
+  // Poll ringan status Music Player & Notifikasi Windows/WhatsApp (hemat 0% saat jendela tersembunyi/di Settings)
   void pollMediaPlayer("get");
   setInterval(() => {
-    if (document.getElementById("island")?.dataset.state !== "security") {
+    if (!document.hidden && document.getElementById("island")?.dataset.state !== "security") {
       void pollMediaPlayer("get");
     }
-  }, 8000);
+  }, 9000);
   void pollIncomingWindowsNotifications();
   setInterval(() => {
-    if (document.getElementById("island")?.dataset.state !== "security") {
+    if (!document.hidden && document.getElementById("island")?.dataset.state !== "security") {
       void pollIncomingWindowsNotifications();
     }
-  }, 4500);
+  }, 6000);
 
   document.getElementById("btn-inspector-gear").addEventListener("click", () => void openSecurityDrawer("sandbox"));
   document.getElementById("btn-inspector-undo").addEventListener("click", () => void openSecurityDrawer("history"));
@@ -5030,12 +5228,13 @@ function initModernHoverTooltips() {
   renderHoverShortcuts();
   setIslandState("idle");
   runBootWelcomeAnimation();
-  trackHitBoxForMs(3000);
+  trackHitBoxForMs(900);
   void refreshStatus();
-  // Pre-warm Qwen + preload System Prompt KV-Cache sejak awal agar chat pertama langsung responsif!
+  // Pre-warm Qwen + preload System Prompt KV-Cache di latar belakang tanpa memblokir antrean IPC!
   setTimeout(() => {
+    lastPaletteWarmupMs = Date.now();
     void rpc("warmupModel").catch(() => {});
-  }, 400);
+  }, 1100);
 
   // Mulai siaga Wake Word "Halo aiKu" otomatis (tanpa klik tombol mic!)
   if (wakeWordEnabled) {

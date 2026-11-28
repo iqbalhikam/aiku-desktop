@@ -55,9 +55,9 @@
       items: [
         {
           id: "screen-rec",
-          title: "Screen Recorder Pro",
-          desc: "Rekam layar & aplikasi dengan pilihan FPS (24/30/60), Resolusi, Bitrate & Audio",
-          keywords: "rekam layar screen recorder video fps bitrate",
+          title: "Screen Recorder Studio Pro",
+          desc: "Rekam layar, area kustom & jendela via GPU (AMF/NVENC) + Pause/Resume, GIF & Stealth aiKu",
+          keywords: "rekam layar screen recorder video gif gpu pause area stealth",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="14" height="14" rx="2.5"/><polygon points="22 7 16 12 22 17 22 7"/></svg>',
         },
         {
@@ -76,9 +76,9 @@
         },
         {
           id: "pdf-tools",
-          title: "Local PDF Merger & Splitter",
-          desc: "Gabungkan beberapa PDF jadi satu atau potong halaman tertentu 100% lokal",
-          keywords: "pdf gabung merge potong split halaman dokumen",
+          title: "DocForge PDF",
+          desc: "Konversi JPG/Word/PPT/Excel/HTML ↔ PDF, PDF/A, Gabung, Potong, Kompres, Putar & Watermark lokal",
+          keywords: "docforge pdf word docx excel xlsx powerpoint pptx jpg html pdfa gabung merge potong split kompres watermark putar",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg>',
         },
         {
@@ -423,19 +423,243 @@
     renderDrawer();
 
     // -------------------------------------------------------------------------
-    // 2. SCREEN RECORDER PRO (NATIVE 1-CLICK WINDOWS MP4 RECORDER — ZERO POPUP)
+    // 2. SCREEN RECORDER STUDIO PRO (GPU ENCODING, PAUSE/RESUME, REGION, GIF, STEALTH)
     // -------------------------------------------------------------------------
-    let isNativeRecording = false;
-    let lastSavedRecPath = "";
-    let recStartMs = 0;
-    let recTimer = null;
+    const tauriInvoke = window.__TAURI__?.core?.invoke;
+    let srTargetMode = "desktop"; // "desktop" | "region" | "window"
+    let srEncoderPref = "auto"; // "auto" | "cpu"
+    let srBestGpuLabel = "Auto GPU";
+    let srHasHardwareGpu = false;
+    let srSelectedRegion = { x: 120, y: 90, width: 1280, height: 720 };
+    let srStealthEnabled = true;
+    let srCursorEnabled = true;
+    let srClarityEnabled = true;
+    let srCountdownEnabled = false;
+    let srLibraryOpen = false;
 
-    const srBtn = document.getElementById("sr-btn-toggle");
-    const srFolderBtn = document.getElementById("sr-btn-folder");
+    let isNativeRecording = false;
+    let isNativePaused = false;
+    let isStoppingRec = false;
+    let lastSavedRecPath = "";
+    let recBaseElapsedMs = 0;
+    let recResumedAtMs = 0;
+    let recLiveBytes = 0;
+    let recActiveEncoderLabel = "";
+    let recActiveFormat = "mp4";
+    let recTimer = null;
+    let recStatusTick = 0;
+    let countdownCancel = false;
+
+    const srModePills = document.getElementById("sr-mode-pills");
+    const srRegionBar = document.getElementById("sr-region-bar");
+    const srRegionLabel = document.getElementById("sr-region-label");
+    const srPickRegionBtn = document.getElementById("sr-btn-pick-region");
+    const srWindowBar = document.getElementById("sr-window-bar");
     const srTargetSel = document.getElementById("sr-target");
     const srRefreshWinBtn = document.getElementById("sr-btn-refresh-win");
+    const srHwBadge = document.getElementById("sr-hw-badge");
+    const srHwLabel = document.getElementById("sr-hw-label");
+    const srLibBtn = document.getElementById("sr-btn-library");
+    const srLibCount = document.getElementById("sr-lib-count");
+    const srLibDrawer = document.getElementById("sr-library-drawer");
+    const srRecentList = document.getElementById("sr-recent-list");
+
+    const srFormatSel = document.getElementById("sr-format");
+    const srFpsSel = document.getElementById("sr-fps");
+    const srResSel = document.getElementById("sr-res");
+    const srBitrateSel = document.getElementById("sr-bitrate");
+    const srAudioSel = document.getElementById("sr-audio");
+
+    const srOptStealth = document.getElementById("sr-opt-stealth");
+    const srOptCursor = document.getElementById("sr-opt-cursor");
+    const srOptClarity = document.getElementById("sr-opt-clarity");
+    const srOptCountdown = document.getElementById("sr-opt-countdown");
+
+    const srBtn = document.getElementById("sr-btn-toggle");
+    const srPauseBtn = document.getElementById("sr-btn-pause");
+    const srFolderBtn = document.getElementById("sr-btn-folder");
     const srStatus = document.getElementById("sr-status-text");
+    const srStatusDot = document.getElementById("sr-status-dot");
     const idleTimerPill = document.getElementById("idle-timer-pill");
+
+    function formatDurationMmSs(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+      const ss = String(sec % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    }
+
+    function updateRegionLabelUi() {
+      if (!srRegionLabel) return;
+      srRegionLabel.textContent = `${srSelectedRegion.width} × ${srSelectedRegion.height} px @ (${srSelectedRegion.x}, ${srSelectedRegion.y})`;
+    }
+
+    function applyCenteredRegionPreset(w, h) {
+      const dpr = window.devicePixelRatio || 1;
+      const screenW = Math.round((window.screen?.width || 1920) * (typeof tauriInvoke === "function" ? dpr : 1));
+      const screenH = Math.round((window.screen?.height || 1080) * (typeof tauriInvoke === "function" ? dpr : 1));
+      const evenW = Math.max(64, Math.floor(Math.min(w, screenW) / 2) * 2);
+      const evenH = Math.max(64, Math.floor(Math.min(h, screenH) / 2) * 2);
+      srSelectedRegion = {
+        x: Math.max(0, Math.round((screenW - evenW) / 2)),
+        y: Math.max(0, Math.round((screenH - evenH) / 2)),
+        width: evenW,
+        height: evenH,
+      };
+      updateRegionLabelUi();
+    }
+
+    function syncCaptureStealth(enabled) {
+      if (typeof tauriInvoke === "function") {
+        void tauriInvoke("set_capture_stealth", { enabled: Boolean(enabled) }).catch(() => {});
+      }
+    }
+
+    function syncHwBadgeUi() {
+      if (!srHwBadge || !srHwLabel) return;
+      const useGpu = srEncoderPref !== "cpu" && srHasHardwareGpu;
+      srHwBadge.classList.toggle("gpu-on", useGpu);
+      srHwLabel.textContent = srEncoderPref === "cpu" ? "CPU x264" : srBestGpuLabel;
+    }
+
+    function setCaptureModeUi(nextMode) {
+      srTargetMode = nextMode;
+      srModePills?.querySelectorAll(".ls-pill").forEach((b) => {
+        b.classList.toggle("active", b.dataset.srMode === nextMode);
+      });
+      srRegionBar?.classList.toggle("hidden", nextMode !== "region");
+      srWindowBar?.classList.toggle("hidden", nextMode !== "window");
+      if (srResSel) {
+        srResSel.disabled = nextMode === "region";
+      }
+      if (nextMode === "window") {
+        void refreshRecordableWindows();
+      }
+      bridge.trackHitBox(280);
+    }
+
+    srModePills?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".ls-pill");
+      if (!btn?.dataset.srMode || isNativeRecording) return;
+      setCaptureModeUi(btn.dataset.srMode);
+    });
+
+    srHwBadge?.addEventListener("click", () => {
+      if (isNativeRecording) return;
+      srEncoderPref = srEncoderPref === "auto" ? "cpu" : "auto";
+      syncHwBadgeUi();
+      bridge.showToast(
+        srEncoderPref === "auto"
+          ? `Akselerasi Hardware diaktifkan (${srBestGpuLabel}).`
+          : "Encoder dikunci ke CPU UltraFast (x264).",
+        "info"
+      );
+    });
+
+    srRegionBar?.addEventListener("click", (e) => {
+      const chip = e.target?.closest?.(".sr-preset-chip");
+      if (!chip || isNativeRecording) return;
+      const rw = Number(chip.dataset.rw) || 1280;
+      const rh = Number(chip.dataset.rh) || 720;
+      applyCenteredRegionPreset(rw, rh);
+      bridge.showToast(`Preset area tengah ${srSelectedRegion.width}×${srSelectedRegion.height} dipilih.`, "info");
+    });
+
+    srPickRegionBtn?.addEventListener("click", async () => {
+      if (isNativeRecording) return;
+      if (typeof tauriInvoke === "function") {
+        try {
+          const picked = await tauriInvoke("pick_screen_region");
+          if (picked && typeof picked.width === "number" && typeof picked.height === "number") {
+            srSelectedRegion = picked;
+            updateRegionLabelUi();
+            bridge.showToast(`Area ${picked.width}×${picked.height} px berhasil dikunci!`, "ok");
+          }
+        } catch (err) {
+          bridge.showToast(`Gagal membuka pemilih area: ${err}`, "err");
+        }
+      } else {
+        // Fallback interaktif untuk mode web preview
+        applyCenteredRegionPreset(1280, 720);
+        bridge.showToast("Mode Web: Preset area tengah 1280×720 dipilih (gunakan aplikasi Tauri untuk crosshair bebas).", "info");
+      }
+    });
+
+    srFormatSel?.addEventListener("change", () => {
+      const fmt = srFormatSel.value;
+      if (fmt === "gif") {
+        if (srFpsSel && Number(srFpsSel.value) > 24) srFpsSel.value = "15";
+        if (srAudioSel) srAudioSel.disabled = true;
+      } else if (srAudioSel) {
+        srAudioSel.disabled = false;
+      }
+    });
+
+    function wireToggleChip(el, getter, setter, onChange) {
+      el?.addEventListener("click", () => {
+        const next = !getter();
+        setter(next);
+        el.classList.toggle("active", next);
+        onChange?.(next);
+      });
+    }
+
+    wireToggleChip(
+      srOptStealth,
+      () => srStealthEnabled,
+      (v) => {
+        srStealthEnabled = v;
+      },
+      (v) => {
+        if (isNativeRecording) syncCaptureStealth(v);
+      }
+    );
+    wireToggleChip(
+      srOptCursor,
+      () => srCursorEnabled,
+      (v) => {
+        srCursorEnabled = v;
+      }
+    );
+    wireToggleChip(
+      srOptClarity,
+      () => srClarityEnabled,
+      (v) => {
+        srClarityEnabled = v;
+      }
+    );
+    wireToggleChip(
+      srOptCountdown,
+      () => srCountdownEnabled,
+      (v) => {
+        srCountdownEnabled = v;
+      }
+    );
+
+    async function refreshScreenRecCapabilities() {
+      try {
+        const caps = await bridge.rpc("screenRecCapabilities");
+        if (caps?.bestEncoder) {
+          srHasHardwareGpu = Boolean(caps.bestEncoder.isHardware);
+          srBestGpuLabel = caps.bestEncoder.label.replace(/\s*\((GPU|HW)\)/i, "");
+          syncHwBadgeUi();
+        }
+        if (srAudioSel && Array.isArray(caps?.audioDevices)) {
+          const prev = srAudioSel.value;
+          srAudioSel.innerHTML =
+            '<option value="mic">Mic Otomatis</option><option value="none">Tanpa Suara</option>';
+          caps.audioDevices.forEach((devName) => {
+            const opt = document.createElement("option");
+            opt.value = `dev:${devName}`;
+            opt.textContent = devName.length > 28 ? `🎙 ${devName.slice(0, 28)}…` : `🎙 ${devName}`;
+            srAudioSel.appendChild(opt);
+          });
+          if (Array.from(srAudioSel.options).some((o) => o.value === prev)) {
+            srAudioSel.value = prev;
+          }
+        }
+      } catch {}
+    }
 
     async function refreshRecordableWindows() {
       if (!srTargetSel) return;
@@ -443,34 +667,273 @@
       try {
         const res = await bridge.rpc("screenRecListWindows");
         const list = Array.isArray(res?.windows) ? res.windows : [];
-        srTargetSel.innerHTML = '<option value="__desktop__">Seluruh Layar (Full Screen)</option>';
+        srTargetSel.innerHTML = "";
+        if (list.length === 0) {
+          srTargetSel.innerHTML = '<option value="">Tidak ada jendela aplikasi lain yang terbuka</option>';
+          return;
+        }
         list.forEach((w) => {
           const opt = document.createElement("option");
           opt.value = w.title;
-          const shortTitle = w.title.length > 56 ? `${w.title.slice(0, 56)}…` : w.title;
-          opt.textContent = `Jendela: ${w.processName} — ${shortTitle}`;
+          const shortTitle = w.title.length > 54 ? `${w.title.slice(0, 54)}…` : w.title;
+          opt.textContent = `${w.processName} — ${shortTitle}`;
           srTargetSel.appendChild(opt);
         });
         if (prevVal && Array.from(srTargetSel.options).some((o) => o.value === prevVal)) {
           srTargetSel.value = prevVal;
         }
-      } catch {
-        // Pertahankan pilihan Full Screen bila gagal membaca jendela
-      }
+      } catch {}
     }
+
+    async function refreshRecentRecordings() {
+      try {
+        const res = await bridge.rpc("screenRecListFiles");
+        const files = Array.isArray(res?.files) ? res.files : [];
+        if (srLibCount) srLibCount.textContent = String(files.length);
+        if (!srRecentList) return;
+        srRecentList.innerHTML = "";
+
+        if (files.length === 0) {
+          srRecentList.innerHTML =
+            '<div class="sr-empty-row mono">Belum ada rekaman tersimpan di Videos\\aiku-recordings.</div>';
+          return;
+        }
+
+        files.forEach((f) => {
+          const row = document.createElement("div");
+          row.className = "sr-file-row";
+          const canToGif = f.format !== "GIF";
+          row.innerHTML = `
+            <div class="sr-file-left">
+              <span class="sr-fmt-tag fmt-${f.format.toLowerCase()} mono">${f.format}</span>
+              <span class="sr-file-name truncate" title="${f.fileName}">${f.fileName}</span>
+              <span class="sr-file-size mono">${formatSize(f.sizeBytes || 0)}</span>
+            </div>
+            <div class="sr-file-actions">
+              <button type="button" class="sr-act-btn mono" data-act="play" data-tip="Putar rekaman">▶ Putar</button>
+              ${canToGif ? '<button type="button" class="sr-act-btn mono" data-act="to_gif" data-tip="Konversi ke GIF Animasi ringan">GIF</button>' : ""}
+              <button type="button" class="sr-act-btn mono" data-act="reveal" data-tip="Tampilkan di Windows Explorer">Folder</button>
+              <button type="button" class="sr-act-btn danger mono" data-act="delete" data-tip="Hapus rekaman">×</button>
+            </div>
+          `;
+
+          row.querySelectorAll(".sr-act-btn").forEach((btn) => {
+            btn.addEventListener("click", async (ev) => {
+              ev.stopPropagation();
+              const action = btn.dataset.act;
+              if (!action) return;
+              if (action === "to_gif") {
+                btn.disabled = true;
+                btn.textContent = "...";
+              }
+              try {
+                const actRes = await bridge.rpc("screenRecFileAction", {
+                  fileName: f.fileName,
+                  action,
+                });
+                if (action === "to_gif" || action === "delete") {
+                  bridge.showToast(actRes?.message || "Selesai", "ok");
+                  await refreshRecentRecordings();
+                }
+              } catch (err) {
+                bridge.showToast(`Gagal: ${err}`, "err");
+                if (action === "to_gif") {
+                  btn.disabled = false;
+                  btn.textContent = "GIF";
+                }
+              }
+            });
+          });
+
+          srRecentList.appendChild(row);
+        });
+        bridge.trackHitBox(300);
+      } catch {}
+    }
+
+    srLibBtn?.addEventListener("click", () => {
+      srLibraryOpen = !srLibraryOpen;
+      srLibBtn.classList.toggle("active", srLibraryOpen);
+      srLibDrawer?.classList.toggle("hidden", !srLibraryOpen);
+      if (srLibraryOpen) void refreshRecentRecordings();
+      bridge.trackHitBox(300);
+    });
 
     srRefreshWinBtn?.addEventListener("click", async () => {
       await refreshRecordableWindows();
       bridge.showToast("Daftar jendela aplikasi diperbarui.", "info");
     });
 
+    // Klik badge REC di kapsul atas langsung membuka kontrol Screen Recorder Pro
+    idleTimerPill?.addEventListener("click", (ev) => {
+      if (!isNativeRecording) return;
+      ev.stopPropagation();
+      bridge.setIslandState("palette");
+      bridge.switchTab("screen-rec");
+    });
+
+    const SVG_REC_PAUSE_BTN =
+      '<svg viewBox="0 0 24 24" fill="currentColor" width="10" height="10"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+    const SVG_REC_PLAY_BTN =
+      '<svg viewBox="0 0 24 24" fill="currentColor" width="10" height="10"><path d="M8 5v14l11-7z"/></svg>';
+    const SVG_REC_STOP_BTN =
+      '<svg viewBox="0 0 24 24" fill="currentColor" width="9.5" height="9.5"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
+
     function clearRecTimerUi() {
       if (recTimer) {
         clearInterval(recTimer);
         recTimer = null;
       }
-      if (idleTimerPill && idleTimerPill.textContent?.startsWith("REC")) {
-        idleTimerPill.classList.add("hidden");
+      isStoppingRec = false;
+      window.aikuLiveControls?.remove("screen-rec");
+      srStatusDot?.classList.remove("live", "paused");
+      srBtn?.classList.remove("is-recording");
+      srPauseBtn?.classList.add("hidden");
+      if (idleTimerPill) {
+        idleTimerPill.classList.remove("is-rec", "is-rec-paused");
+        if (idleTimerPill.textContent?.includes("REC") || idleTimerPill.textContent?.includes("JEDA")) {
+          idleTimerPill.classList.add("hidden");
+        }
+      }
+    }
+
+    async function togglePauseScreenRec() {
+      if (!isNativeRecording || isStoppingRec) return;
+      if (srPauseBtn) srPauseBtn.disabled = true;
+      try {
+        if (!isNativePaused) {
+          const res = await bridge.rpc("screenRecPause");
+          isNativePaused = true;
+          recBaseElapsedMs = Number(res?.elapsedMs ?? recBaseElapsedMs);
+          if (srPauseBtn) srPauseBtn.textContent = "Lanjut";
+          renderLiveRecordingHud();
+        } else {
+          const res = await bridge.rpc("screenRecResume");
+          isNativePaused = false;
+          recBaseElapsedMs = Number(res?.elapsedMs ?? recBaseElapsedMs);
+          recResumedAtMs = Date.now();
+          if (srPauseBtn) srPauseBtn.textContent = "Jeda";
+          renderLiveRecordingHud();
+        }
+      } catch (err) {
+        bridge.showToast(`Gagal mengubah status jeda: ${err}`, "err");
+      } finally {
+        if (srPauseBtn) srPauseBtn.disabled = false;
+      }
+    }
+
+    async function stopAndSaveScreenRec() {
+      if (!isNativeRecording || isStoppingRec) return;
+      isStoppingRec = true;
+      if (srBtn) {
+        srBtn.disabled = true;
+        srBtn.textContent = recActiveFormat === "gif" ? "Merender GIF..." : "Menyimpan...";
+      }
+      if (srPauseBtn) srPauseBtn.disabled = true;
+      renderLiveRecordingHud();
+
+      try {
+        const res = await bridge.rpc("screenRecStop");
+        isNativeRecording = false;
+        isNativePaused = false;
+        syncCaptureStealth(false);
+        clearRecTimerUi();
+        if (srBtn) srBtn.textContent = "Mulai Rekam";
+        if (res?.saved) {
+          lastSavedRecPath = res.filePath || "";
+          if (srStatus) {
+            srStatus.textContent = `Tersimpan: ${res.fileName} (${formatSize(res.sizeBytes || 0)})`;
+          }
+          bridge.showToast(
+            `Rekaman ${(res.format || "mp4").toUpperCase()} tersimpan (${formatSize(res.sizeBytes || 0)})!`,
+            "ok"
+          );
+          void refreshRecentRecordings();
+        } else if (srStatus) {
+          srStatus.textContent = "Rekaman dihentikan.";
+        }
+      } catch (err) {
+        isNativeRecording = false;
+        isNativePaused = false;
+        syncCaptureStealth(false);
+        clearRecTimerUi();
+        if (srBtn) srBtn.textContent = "Mulai Rekam";
+        bridge.showToast(`Gagal menyimpan rekaman: ${err}`, "err");
+      } finally {
+        if (srBtn) srBtn.disabled = false;
+        if (srPauseBtn) srPauseBtn.disabled = false;
+      }
+    }
+
+    function renderLiveRecordingHud() {
+      const liveMs = isNativePaused
+        ? recBaseElapsedMs
+        : recBaseElapsedMs + Math.max(0, Date.now() - recResumedAtMs);
+      const clock = formatDurationMmSs(liveMs);
+      const sizeStr = recLiveBytes > 0 ? ` • ${formatSize(recLiveBytes)}` : "";
+      const encShort = recActiveEncoderLabel ? ` • ${recActiveEncoderLabel}` : "";
+
+      if (srStatusDot) {
+        srStatusDot.classList.toggle("live", !isNativePaused);
+        srStatusDot.classList.toggle("paused", isNativePaused);
+      }
+      if (srStatus) {
+        srStatus.textContent = isNativePaused
+          ? `JEDA ${clock}${sizeStr} • 0% CPU (Klik Lanjut / Simpan)`
+          : `REC ${recActiveFormat.toUpperCase()} ${clock}${sizeStr}${encShort}`;
+      }
+      if (idleTimerPill) {
+        idleTimerPill.classList.remove("hidden");
+        idleTimerPill.classList.toggle("is-rec", !isNativePaused);
+        idleTimerPill.classList.toggle("is-rec-paused", isNativePaused);
+        idleTimerPill.textContent = isNativePaused ? `❚❚ JEDA ${clock}` : `● REC ${clock}`;
+      }
+
+      if (isNativeRecording) {
+        window.aikuLiveControls?.upsert("screen-rec", {
+          priority: 100,
+          variant: isNativePaused ? "paused" : "rec",
+          iconKey: isStoppingRec ? "rec-saving" : isNativePaused ? "rec-paused" : "rec-live",
+          iconHtml: `<span class="ilc-dot ${isNativePaused ? "paused" : "live"}"></span>`,
+          title: isStoppingRec
+            ? "Menyimpan..."
+            : isNativePaused
+              ? "Jeda Rekam"
+              : `Rekam ${recActiveFormat.toUpperCase()}`,
+          meta: clock,
+          tip: "Klik untuk membuka Screen Recorder Studio Pro",
+          onOpen: () => {
+            bridge.setIslandState("palette");
+            bridge.switchTab("screen-rec");
+          },
+          actions: isStoppingRec
+            ? [
+                {
+                  id: "saving",
+                  label: "Proses...",
+                  tone: "default",
+                  disabled: true,
+                },
+              ]
+            : [
+                {
+                  id: isNativePaused ? "resume" : "pause",
+                  label: isNativePaused ? "Lanjut" : "Jeda",
+                  tone: isNativePaused ? "ok" : "amber",
+                  iconHtml: isNativePaused ? SVG_REC_PLAY_BTN : SVG_REC_PAUSE_BTN,
+                  tip: isNativePaused ? "Lanjutkan rekaman layar" : "Jeda rekaman (0% CPU)",
+                  onClick: () => void togglePauseScreenRec(),
+                },
+                {
+                  id: "finish",
+                  label: "Selesai",
+                  tone: "danger",
+                  iconHtml: SVG_REC_STOP_BTN,
+                  tip: "Hentikan & simpan hasil rekaman",
+                  onClick: () => void stopAndSaveScreenRec(),
+                },
+              ],
+        });
       }
     }
 
@@ -482,83 +945,111 @@
       }
     });
 
+    srPauseBtn?.addEventListener("click", () => {
+      void togglePauseScreenRec();
+    });
+
     srBtn?.addEventListener("click", async () => {
+      if (countdownCancel) return;
+
       if (isNativeRecording) {
-        srBtn.disabled = true;
-        srBtn.textContent = "Menyimpan MP4...";
-        try {
-          const res = await bridge.rpc("screenRecStop");
-          isNativeRecording = false;
-          clearRecTimerUi();
-          srBtn.textContent = "Mulai Rekam Layar";
-          if (res?.saved) {
-            lastSavedRecPath = res.filePath || "";
-            if (srStatus) srStatus.textContent = `Tersimpan: ${res.fileName} (${formatSize(res.sizeBytes || 0)})`;
-            bridge.showToast(`Rekaman MP4 tersimpan (${formatSize(res.sizeBytes || 0)})!`, "ok");
-          } else {
-            if (srStatus) srStatus.textContent = "Rekaman dihentikan.";
-          }
-        } catch (err) {
-          isNativeRecording = false;
-          clearRecTimerUi();
-          srBtn.textContent = "Mulai Rekam Layar";
-          bridge.showToast(`Gagal menyimpan rekaman: ${err}`, "err");
-        } finally {
-          srBtn.disabled = false;
-        }
+        await stopAndSaveScreenRec();
         return;
       }
 
-      const fps = Number(document.getElementById("sr-fps")?.value) || 30;
-      const height = Number(document.getElementById("sr-res")?.value) || 0;
-      const bitrate = Number(document.getElementById("sr-bitrate")?.value) || 6000000;
-      const audioMode = document.getElementById("sr-audio")?.value || "mic";
-      const targetVal = srTargetSel?.value || "__desktop__";
-      const targetMode = targetVal === "__desktop__" ? "desktop" : "window";
+      const format = srFormatSel?.value || "mp4";
+      const fps = Number(srFpsSel?.value) || (format === "gif" ? 15 : 30);
+      const height = Number(srResSel?.value ?? 1080);
+      const bitrate = Number(srBitrateSel?.value) || 6000000;
+      const rawAudio = srAudioSel?.value || "mic";
+      const audioMode = rawAudio === "none" || format === "gif" ? "none" : "mic";
+      const audioDevice = rawAudio.startsWith("dev:") ? rawAudio.slice(4) : undefined;
+      const windowTitle = (srTargetSel?.value || "").trim();
+
+      if (srTargetMode === "window" && !windowTitle) {
+        bridge.showToast("Pilih jendela aplikasi terlebih dahulu.", "warn");
+        return;
+      }
 
       srBtn.disabled = true;
-      srBtn.textContent = "Memulai...";
+      if (srCountdownEnabled) {
+        for (let c = 3; c >= 1; c--) {
+          srBtn.textContent = `Mulai ${c}...`;
+          if (srStatus) srStatus.textContent = `Bersiap merekam dalam ${c} detik...`;
+          await new Promise((r) => setTimeout(r, 900));
+        }
+      } else {
+        srBtn.textContent = "Memulai...";
+      }
+
+      if (srStealthEnabled) {
+        syncCaptureStealth(true);
+      }
+
       try {
         const res = await bridge.rpc("screenRecStart", {
           fps,
           height,
           bitrate,
           audioMode,
-          targetMode,
-          ...(targetMode === "window" ? { windowTitle: targetVal } : {}),
+          ...(audioDevice ? { audioDevice } : {}),
+          voiceClarity: srClarityEnabled,
+          drawMouse: srCursorEnabled,
+          format,
+          encoderPreference: srEncoderPref,
+          targetMode: srTargetMode,
+          ...(srTargetMode === "window" ? { windowTitle } : {}),
+          ...(srTargetMode === "region" ? { region: srSelectedRegion } : {}),
         });
-        isNativeRecording = Boolean(res?.recording);
-        lastSavedRecPath = res?.filePath || "";
-        recStartMs = Date.now();
-        srBtn.textContent = "Hentikan & Simpan";
-        const audioTag = res?.audioAttached ? " • Mic" : "";
 
-        const updateRecElapsed = () => {
-          const sec = Math.floor((Date.now() - recStartMs) / 1000);
-          const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-          const ss = String(sec % 60).padStart(2, "0");
-          if (srStatus) {
-            srStatus.textContent = `Merekam MP4 (${fps}fps • ${(bitrate / 1e6).toFixed(1)}Mbps${audioTag}) — ${mm}:${ss}`;
+        isNativeRecording = Boolean(res?.recording);
+        isNativePaused = false;
+        lastSavedRecPath = res?.filePath || "";
+        recActiveFormat = res?.format || format;
+        recActiveEncoderLabel = (res?.encoderLabel || srBestGpuLabel).replace(/\s*\((GPU|HW|x264)\)/i, "");
+        recBaseElapsedMs = 0;
+        recResumedAtMs = Date.now();
+        recLiveBytes = 0;
+        recStatusTick = 0;
+
+        srBtn.classList.add("is-recording");
+        srBtn.textContent = "Simpan";
+        if (srPauseBtn) {
+          srPauseBtn.textContent = "Jeda";
+          srPauseBtn.classList.remove("hidden");
+        }
+
+        renderLiveRecordingHud();
+        recTimer = setInterval(async () => {
+          recStatusTick++;
+          if (recStatusTick % 2 === 0) {
+            try {
+              const st = await bridge.rpc("screenRecStatus");
+              if (st?.active) {
+                recLiveBytes = Number(st.sizeBytes || 0);
+              }
+            } catch {}
           }
-          if (idleTimerPill) {
-            idleTimerPill.classList.remove("hidden");
-            idleTimerPill.textContent = `REC ${mm}:${ss}`;
-          }
-        };
-        updateRecElapsed();
-        recTimer = setInterval(updateRecElapsed, 1000);
-        bridge.showToast("Rekaman layar dimulai! Klik lagi di Dynamic Island untuk stop.", "ok");
+          renderLiveRecordingHud();
+        }, 1000);
+
+        const stealthHint = srStealthEnabled && typeof tauriInvoke === "function" ? " • Mode Stealth aktif" : "";
+        bridge.showToast(`Merekam via ${res?.encoderLabel || "Hardware"}${stealthHint}!`, "ok");
         bridge.setIslandState("idle");
       } catch (err) {
         isNativeRecording = false;
+        isNativePaused = false;
+        syncCaptureStealth(false);
         clearRecTimerUi();
-        srBtn.textContent = "Mulai Rekam Layar";
+        srBtn.textContent = "Mulai Rekam";
         if (srStatus) srStatus.textContent = `Gagal merekam: ${err}`;
         bridge.showToast(`Gagal memulai rekaman: ${err}`, "err");
       } finally {
         srBtn.disabled = false;
       }
     });
+
+    updateRegionLabelUi();
 
     // -------------------------------------------------------------------------
     // 3. OFFLINE WINDOWS OCR (PASTE CTRL+V / DROP / PICK)
@@ -670,73 +1161,227 @@
     });
 
     // -------------------------------------------------------------------------
-    // 5. LOCAL PDF MERGER & PAGE SPLITTER
+    // 5. DOCFORGE PDF — 17-IN-1 LOCAL PDF CONVERTER & EDITOR SUITE
     // -------------------------------------------------------------------------
-    let pdfMode = "merge";
-    let selectedPdfs = [];
-    const pdfInfo = document.getElementById("pdf-files-info");
-    const pdfSplitRow = document.getElementById("pdf-split-row");
+    const DOCFORGE_TOOLS = [
+      // KE PDF
+      { id: "jpg_to_pdf", cat: "to-pdf", label: "JPG ke PDF", badge: "JPG", tone: "amber", accept: ".jpg,.jpeg,.png,.webp,image/*", multiple: true, hint: "Pilih 1 atau banyak gambar (JPG/PNG/WEBP)" },
+      { id: "word_to_pdf", cat: "to-pdf", label: "Word ke PDF", badge: "W", tone: "blue", accept: ".docx,.doc,.rtf", multiple: false, hint: "Pilih file Word (.docx / .doc)" },
+      { id: "ppt_to_pdf", cat: "to-pdf", label: "PPT ke PDF", badge: "P", tone: "coral", accept: ".pptx,.ppt", multiple: false, hint: "Pilih file PowerPoint (.pptx / .ppt)" },
+      { id: "excel_to_pdf", cat: "to-pdf", label: "Excel ke PDF", badge: "X", tone: "green", accept: ".xlsx,.xls,.csv", multiple: false, hint: "Pilih file Excel (.xlsx / .xls / .csv)" },
+      { id: "html_to_pdf", cat: "to-pdf", label: "HTML ke PDF", badge: "</>", tone: "amber", accept: ".html,.htm", multiple: false, hint: "Pilih file .html atau tempel kode HTML di bawah" },
+      // DARI PDF
+      { id: "pdf_to_jpg", cat: "from-pdf", label: "PDF ke JPG", badge: "JPG", tone: "amber", accept: ".pdf,application/pdf", multiple: false, hint: "Ubah setiap halaman PDF menjadi gambar JPG (atau .zip)" },
+      { id: "pdf_to_word", cat: "from-pdf", label: "PDF ke Word", badge: "W", tone: "blue", accept: ".pdf,application/pdf", multiple: false, hint: "Konversi teks & halaman PDF menjadi dokumen .docx" },
+      { id: "pdf_to_ppt", cat: "from-pdf", label: "PDF ke PPT", badge: "P", tone: "coral", accept: ".pdf,application/pdf", multiple: false, hint: "Konversi setiap halaman PDF menjadi slide .pptx" },
+      { id: "pdf_to_excel", cat: "from-pdf", label: "PDF ke Excel", badge: "X", tone: "green", accept: ".pdf,application/pdf", multiple: false, hint: "Ekstrak tabel & baris data PDF menjadi .xlsx" },
+      { id: "pdf_to_pdfa", cat: "from-pdf", label: "PDF ke PDF/A", badge: "/A", tone: "slate", accept: ".pdf,application/pdf", multiple: false, hint: "Konversi ke standar arsip jangka panjang PDF/A-1b" },
+      // OLAH PDF
+      { id: "merge", cat: "edit-pdf", label: "Gabung PDF", badge: "+", tone: "red", accept: ".pdf,application/pdf", multiple: true, hint: "Pilih minimal 2 file PDF untuk digabungkan" },
+      { id: "split", cat: "edit-pdf", label: "Potong PDF", badge: "✂", tone: "red", accept: ".pdf,application/pdf", multiple: false, hint: "Ambil halaman tertentu (contoh: 1-3, 5)" },
+      { id: "compress", cat: "edit-pdf", label: "Kompres PDF", badge: "↓", tone: "green", accept: ".pdf,application/pdf", multiple: false, hint: "Kecilkan ukuran & optimalkan struktur file PDF" },
+      { id: "rotate", cat: "edit-pdf", label: "Putar Hal.", badge: "↻", tone: "blue", accept: ".pdf,application/pdf", multiple: false, hint: "Putar semua atau sebagian halaman 90° / 180° / 270°" },
+      { id: "watermark", cat: "edit-pdf", label: "Watermark", badge: "W", tone: "slate", accept: ".pdf,application/pdf", multiple: false, hint: "Tambahkan cap watermark transparan di setiap halaman" },
+      { id: "page_numbers", cat: "edit-pdf", label: "No. Halaman", badge: "#", tone: "slate", accept: ".pdf,application/pdf", multiple: false, hint: "Tambahkan nomor halaman (1 / N) di bagian bawah" },
+      { id: "remove_pages", cat: "edit-pdf", label: "Hapus Hal.", badge: "×", tone: "coral", accept: ".pdf,application/pdf", multiple: false, hint: "Hapus halaman tertentu dari dokumen PDF" },
+    ];
 
-    document.getElementById("pdf-mode-pills")?.addEventListener("click", (e) => {
+    let dfpCat = "to-pdf";
+    let dfpActiveTool = DOCFORGE_TOOLS[0];
+    let selectedDocForgeFiles = [];
+
+    const dfpCatPills = document.getElementById("dfp-cat-pills");
+    const dfpToolGrid = document.getElementById("dfp-tool-grid");
+    const dfpActiveName = document.getElementById("dfp-active-name");
+    const pdfInfo = document.getElementById("pdf-files-info");
+    const dfpDropzone = document.getElementById("dfp-dropzone");
+    const pdfFileInput = document.getElementById("pdf-file-input");
+    const dfpStatusText = document.getElementById("dfp-status-text");
+    const dfpRunBtn = document.getElementById("pdf-btn-run");
+
+    const dfpOptRange = document.getElementById("dfp-opt-range");
+    const dfpOptRotate = document.getElementById("dfp-opt-rotate");
+    const dfpOptWatermark = document.getElementById("dfp-opt-watermark");
+    const dfpOptOrient = document.getElementById("dfp-opt-orient");
+    const dfpOptHtml = document.getElementById("dfp-opt-html");
+
+    async function normalizeImageFileToBase64(file) {
+      if (file.type === "image/webp" || /\.webp$/i.test(file.name)) {
+        const bmp = await createImageBitmap(file);
+        const cvs = document.createElement("canvas");
+        cvs.width = bmp.width;
+        cvs.height = bmp.height;
+        const c2d = cvs.getContext("2d");
+        c2d.fillStyle = "#ffffff";
+        c2d.fillRect(0, 0, cvs.width, cvs.height);
+        c2d.drawImage(bmp, 0, 0);
+        bmp.close?.();
+        return cvs.toDataURL("image/jpeg", 0.92);
+      }
+      return fileToBase64(file);
+    }
+
+    function selectDocForgeTool(tool) {
+      dfpActiveTool = tool;
+      selectedDocForgeFiles = [];
+      if (dfpActiveName) dfpActiveName.textContent = tool.label;
+      if (pdfInfo) pdfInfo.textContent = tool.hint;
+      if (pdfFileInput) {
+        pdfFileInput.accept = tool.accept;
+        pdfFileInput.multiple = Boolean(tool.multiple);
+      }
+      dfpOptRange?.classList.toggle("hidden", !["split", "remove_pages", "rotate"].includes(tool.id));
+      dfpOptRotate?.classList.toggle("hidden", tool.id !== "rotate");
+      dfpOptWatermark?.classList.toggle("hidden", tool.id !== "watermark");
+      dfpOptOrient?.classList.toggle("hidden", tool.id !== "jpg_to_pdf");
+      dfpOptHtml?.classList.toggle("hidden", tool.id !== "html_to_pdf");
+
+      const rangeInp = document.getElementById("pdf-range-input");
+      if (rangeInp) {
+        rangeInp.placeholder =
+          tool.id === "remove_pages"
+            ? "Nomor halaman yang dihapus (contoh: 2, 4-5)"
+            : tool.id === "rotate"
+              ? "Halaman yang diputar (kosongkan = semua halaman)"
+              : "Rentang halaman yang diambil (contoh: 1-3, 5, 8-10)";
+      }
+
+      dfpToolGrid?.querySelectorAll(".dfp-tool-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.toolId === tool.id);
+      });
+      bridge.trackHitBox(280);
+    }
+
+    function renderDocForgeToolsGrid() {
+      if (!dfpToolGrid) return;
+      const list = DOCFORGE_TOOLS.filter((t) => t.cat === dfpCat);
+      dfpToolGrid.innerHTML = "";
+      list.forEach((tool) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `dfp-tool-btn${dfpActiveTool?.id === tool.id ? " active" : ""}`;
+        btn.dataset.toolId = tool.id;
+        btn.dataset.tip = `${tool.label} — ${tool.hint}`;
+        btn.innerHTML = `
+          <span class="dfp-badge tone-${tool.tone} mono">${tool.badge}</span>
+          <span class="dfp-tool-label truncate">${tool.label}</span>
+        `;
+        btn.addEventListener("click", () => selectDocForgeTool(tool));
+        dfpToolGrid.appendChild(btn);
+      });
+      if (!list.some((t) => t.id === dfpActiveTool?.id) && list[0]) {
+        selectDocForgeTool(list[0]);
+      }
+    }
+
+    dfpCatPills?.addEventListener("click", (e) => {
       const btn = e.target?.closest?.(".ls-pill");
-      if (!btn?.dataset.pdfMode) return;
-      pdfMode = btn.dataset.pdfMode;
-      document.querySelectorAll("#pdf-mode-pills .ls-pill").forEach((b) => b.classList.toggle("active", b === btn));
-      pdfSplitRow?.classList.toggle("hidden", pdfMode !== "split");
-      selectedPdfs = [];
+      if (!btn?.dataset.dfpCat) return;
+      dfpCat = btn.dataset.dfpCat;
+      dfpCatPills.querySelectorAll(".ls-pill").forEach((b) => b.classList.toggle("active", b === btn));
+      renderDocForgeToolsGrid();
+    });
+
+    function acceptDocForgeFiles(fileList) {
+      const arr = Array.from(fileList || []);
+      if (arr.length === 0) return;
+      selectedDocForgeFiles = dfpActiveTool.multiple ? arr : [arr[0]];
       if (pdfInfo) {
-        pdfInfo.textContent =
-          pdfMode === "merge"
-            ? "Pilih minimal 2 file PDF untuk digabungkan."
-            : "Pilih 1 file PDF lalu isi nomor halaman yang ingin diambil.";
+        const totalBytes = selectedDocForgeFiles.reduce((acc, f) => acc + (f.size || 0), 0);
+        pdfInfo.textContent = `${selectedDocForgeFiles.length} file (${formatSize(totalBytes)}): ${selectedDocForgeFiles
+          .map((f) => f.name)
+          .join(", ")}`;
       }
-      bridge.trackHitBox(260);
-    });
+    }
+
     document.getElementById("pdf-btn-pick")?.addEventListener("click", () => {
-      const inp = document.getElementById("pdf-file-input");
-      if (!inp) return;
-      inp.multiple = pdfMode === "merge";
-      inp.click();
+      pdfFileInput?.click();
     });
-    document.getElementById("pdf-file-input")?.addEventListener("change", (e) => {
-      selectedPdfs = Array.from(e.target.files || []);
-      if (pdfInfo && selectedPdfs.length > 0) {
-        pdfInfo.textContent = `${selectedPdfs.length} file siap: ${selectedPdfs.map((f) => f.name).join(", ")}`;
-      }
+    pdfFileInput?.addEventListener("change", (e) => {
+      acceptDocForgeFiles(e.target.files);
       e.target.value = "";
     });
-    document.getElementById("pdf-btn-run")?.addEventListener("click", async () => {
+    dfpDropzone?.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dfpDropzone.classList.add("drag-over");
+    });
+    dfpDropzone?.addEventListener("dragleave", () => dfpDropzone.classList.remove("drag-over"));
+    dfpDropzone?.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dfpDropzone.classList.remove("drag-over");
+      acceptDocForgeFiles(e.dataTransfer?.files);
+    });
+
+    dfpRunBtn?.addEventListener("click", async () => {
+      const tool = dfpActiveTool;
+      if (!tool) return;
+      const htmlContent = (document.getElementById("dfp-html-input")?.value || "").trim();
+
+      if (tool.id === "merge" && selectedDocForgeFiles.length < 2) {
+        bridge.showToast("Pilih minimal 2 file PDF untuk digabungkan.", "warn");
+        return;
+      }
+      if (tool.id === "html_to_pdf" && selectedDocForgeFiles.length === 0 && !htmlContent) {
+        bridge.showToast("Pilih file .html atau tempel kode HTML dulu.", "warn");
+        return;
+      }
+      if (tool.id !== "html_to_pdf" && selectedDocForgeFiles.length === 0) {
+        bridge.showToast(`Pilih file terlebih dahulu (${tool.label}).`, "warn");
+        return;
+      }
+
+      const rangeSpec = (document.getElementById("pdf-range-input")?.value || "").trim();
+      if ((tool.id === "split" || tool.id === "remove_pages") && !rangeSpec) {
+        bridge.showToast("Isi nomor / rentang halaman dulu (mis. 1-3, 5).", "warn");
+        return;
+      }
+
+      dfpRunBtn.disabled = true;
+      dfpRunBtn.textContent = "Memproses...";
+      if (dfpStatusText) dfpStatusText.textContent = `Menjalankan ${tool.label} secara lokal...`;
+
       try {
-        if (pdfMode === "merge") {
-          if (selectedPdfs.length < 2) {
-            bridge.showToast("Pilih minimal 2 file PDF dulu.", "err");
-            return;
-          }
-          const b64List = await Promise.all(selectedPdfs.map(fileToBase64));
-          const res = await bridge.rpc("pdfMerge", { filesBase64: b64List });
-          const bytes = Uint8Array.from(atob(res.pdfBase64), (c) => c.charCodeAt(0));
-          triggerDownloadBlob(new Blob([bytes], { type: "application/pdf" }), "aiku-merged.pdf");
-          bridge.showToast(`PDF berhasil digabung (${res.totalPages} halaman)!`, "ok");
-        } else {
-          if (selectedPdfs.length < 1) {
-            bridge.showToast("Pilih 1 file PDF dulu.", "err");
-            return;
-          }
-          const rangeSpec = (document.getElementById("pdf-range-input")?.value || "").trim();
-          if (!rangeSpec) {
-            bridge.showToast("Isi rentang halaman dulu (mis. 1-3, 5).", "err");
-            return;
-          }
-          const b64 = await fileToBase64(selectedPdfs[0]);
-          const res = await bridge.rpc("pdfSplit", { pdfBase64: b64, rangeSpec });
-          const bytes = Uint8Array.from(atob(res.pdfBase64), (c) => c.charCodeAt(0));
-          triggerDownloadBlob(new Blob([bytes], { type: "application/pdf" }), "aiku-split.pdf");
-          bridge.showToast(`Berhasil mengambil ${res.extractedPages} halaman!`, "ok");
+        const filesPayload = await Promise.all(
+          selectedDocForgeFiles.map(async (f) => ({
+            name: f.name,
+            base64: tool.id === "jpg_to_pdf" ? await normalizeImageFileToBase64(f) : await fileToBase64(f),
+          }))
+        );
+
+        const angle = Number(document.getElementById("dfp-angle-sel")?.value || 90);
+        const watermarkText = (document.getElementById("dfp-watermark-input")?.value || "").trim();
+        const pageOrientation = document.getElementById("dfp-orient-sel")?.value || "auto";
+
+        const res = await bridge.rpc("docForgePdf", {
+          action: tool.id,
+          files: filesPayload,
+          ...(rangeSpec ? { rangeSpec } : {}),
+          ...(tool.id === "rotate" ? { angle } : {}),
+          ...(tool.id === "watermark" && watermarkText ? { watermarkText } : {}),
+          ...(tool.id === "jpg_to_pdf" ? { pageOrientation } : {}),
+          ...(tool.id === "html_to_pdf" && htmlContent ? { htmlContent } : {}),
+        });
+
+        const binStr = atob(res.fileBase64);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        triggerDownloadBlob(new Blob([bytes], { type: res.mimeType || "application/octet-stream" }), res.fileName);
+
+        if (dfpStatusText) {
+          dfpStatusText.textContent = `${res.summary} • ${formatSize(res.outputBytes || bytes.length)}`;
         }
+        bridge.showToast(`${res.summary}!`, "ok");
       } catch (err) {
-        bridge.showToast(`Gagal memproses PDF: ${err}`, "err");
+        if (dfpStatusText) dfpStatusText.textContent = `Gagal: ${err}`;
+        bridge.showToast(`DocForge gagal: ${err}`, "err");
+      } finally {
+        dfpRunBtn.disabled = false;
+        dfpRunBtn.textContent = "Konversi & Unduh";
       }
     });
+
+    renderDocForgeToolsGrid();
+    selectDocForgeTool(DOCFORGE_TOOLS[0]);
 
     // -------------------------------------------------------------------------
     // 6. QUICK TRANSLATE & PARAPHRASE (REAL-TIME AUTO STREAMING + DUAL COPY)
@@ -1116,8 +1761,11 @@
     window.aikuOnSubtoolOpened = (tabId) => {
       if (tabId === "ports") void refreshPorts();
       else if (tabId === "net-diag") void runNetDiag();
-      else if (tabId === "screen-rec") void refreshRecordableWindows();
-      else if (tabId === "all-features") renderDrawer();
+      else if (tabId === "screen-rec") {
+        void refreshScreenRecCapabilities();
+        void refreshRecentRecordings();
+        if (srTargetMode === "window") void refreshRecordableWindows();
+      } else if (tabId === "all-features") renderDrawer();
     };
   }
 

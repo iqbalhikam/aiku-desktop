@@ -20,17 +20,24 @@ import { buildWorkspaceGraph } from "../core/graph/workspace-graph.js";
 import { AiMemoryHub } from "../core/graph/ai-memory-hub.js";
 import { LedgeControlActionSchema, WindowsTelemetryService } from "../modules/ledge-system/win-telemetry.js";
 import {
+  getNativeScreenRecordStatus,
+  getScreenRecordCapabilities,
   killDevPortProcess,
   listListeningDevPorts,
   listRecordableWindows,
+  listSavedRecordings,
   mergeLocalPdfs,
   openRecordingsFolder,
+  pauseNativeScreenRecord,
+  resumeNativeScreenRecord,
   runNetworkDiagnostics,
+  runSavedRecordingAction,
   runWindowsOfflineOcr,
   splitLocalPdf,
   startNativeScreenRecord,
   stopNativeScreenRecord,
 } from "../modules/ledge-system/power-tools.js";
+import { runDocForgePdf } from "../modules/ledge-system/docforge-pdf.js";
 import {
   OfflineVoiceCloneEngine,
   StreamingSpeechClauseAccumulator,
@@ -124,11 +131,18 @@ const RpcRequestSchema = z
       "netDiagnostics",
       "pdfMerge",
       "pdfSplit",
+      "docForgePdf",
       "quickTranslate",
+      "screenRecCapabilities",
       "screenRecStart",
+      "screenRecPause",
+      "screenRecResume",
       "screenRecStop",
+      "screenRecStatus",
       "screenRecOpenFolder",
       "screenRecListWindows",
+      "screenRecListFiles",
+      "screenRecFileAction",
     ]),
     params: z.record(z.unknown()).default({}),
   })
@@ -179,6 +193,46 @@ const PdfSplitParamsSchema = z
   })
   .strict();
 
+const DocForgePdfParamsSchema = z
+  .object({
+    action: z.enum([
+      "merge",
+      "split",
+      "compress",
+      "rotate",
+      "watermark",
+      "page_numbers",
+      "remove_pages",
+      "jpg_to_pdf",
+      "word_to_pdf",
+      "ppt_to_pdf",
+      "excel_to_pdf",
+      "html_to_pdf",
+      "pdf_to_jpg",
+      "pdf_to_word",
+      "pdf_to_ppt",
+      "pdf_to_excel",
+      "pdf_to_pdfa",
+    ]),
+    files: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(240),
+            base64: z.string().min(8),
+          })
+          .strict()
+      )
+      .max(40)
+      .default([]),
+    rangeSpec: z.string().max(160).optional(),
+    angle: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
+    watermarkText: z.string().max(80).optional(),
+    pageOrientation: z.enum(["auto", "portrait", "landscape"]).optional(),
+    htmlContent: z.string().max(500_000).optional(),
+  })
+  .strict();
+
 const QuickTranslateParamsSchema = z
   .object({
     text: z.string().min(1).max(3000),
@@ -189,18 +243,39 @@ const QuickTranslateParamsSchema = z
 
 const ScreenRecStartParamsSchema = z
   .object({
-    fps: z.number().int().min(15).max(60).default(30),
+    fps: z.number().int().min(12).max(60).default(30),
     height: z.number().int().min(0).max(2160).default(1080),
-    bitrate: z.number().int().min(1000000).max(25000000).default(6000000),
+    bitrate: z.number().int().min(1000000).max(30000000).default(6000000),
     audioMode: z.enum(["mic", "system", "both", "none"]).default("mic"),
-    targetMode: z.enum(["desktop", "window"]).default("desktop"),
+    audioDevice: z.string().max(260).optional(),
+    voiceClarity: z.boolean().default(true),
+    drawMouse: z.boolean().default(true),
+    format: z.enum(["mp4", "gif", "mkv"]).default("mp4"),
+    encoderPreference: z.enum(["auto", "gpu", "cpu"]).default("auto"),
+    targetMode: z.enum(["desktop", "window", "region"]).default("desktop"),
     windowTitle: z.string().max(300).optional(),
+    region: z
+      .object({
+        x: z.number().int().min(0).max(7600),
+        y: z.number().int().min(0).max(4300),
+        width: z.number().int().min(64).max(7680),
+        height: z.number().int().min(64).max(4320),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
 const ScreenRecOpenFolderParamsSchema = z
   .object({
     filePath: z.string().max(400).optional(),
+  })
+  .strict();
+
+const ScreenRecFileActionParamsSchema = z
+  .object({
+    fileName: z.string().min(1).max(220),
+    action: z.enum(["play", "reveal", "to_gif", "delete"]),
   })
   .strict();
 
@@ -331,7 +406,7 @@ const UpdateConfigParamsSchema = z
     notifDurationSec: z.number().int().min(1).max(30).optional(),
     autoStartOnBoot: z.boolean().optional(),
     hotkey: z.string().trim().min(1).max(40).optional(),
-    threads: z.number().int().min(1).max(8).optional(),
+    threads: z.number().int().min(1).max(12).optional(),
     modelFileName: z.string().min(1).max(180).optional(),
     aiMode: z.enum(["offline", "hybrid"]).optional(),
     geminiApiKey: z.string().max(256).optional(),
@@ -772,12 +847,20 @@ export class AiKuRpcWorker {
       }
 
       case "warmupModel": {
+        if (this.llmEngine.isLoaded()) {
+          await this.llmEngine.warmupModel();
+          return { warmed: true };
+        }
+        const warmed = await this.llmEngine.warmupModel();
         void getSandboxOverviewCached(
           this.config.allowedDirectories,
           this.safeExecutor.getPathGuard()
         ).catch(() => {});
-        void this.voiceEngine.warmupEngine(this.config.voice.activeProfileId).catch(() => {});
-        const warmed = await this.llmEngine.warmupModel();
+        if (this.config.voice.ttsMode === "clone" || this.config.voice.ttsMode === "piper") {
+          void this.voiceEngine
+            .warmupEngine(this.config.voice.activeProfileId, this.config.voice.ttsMode)
+            .catch(() => {});
+        }
         return { warmed };
       }
 
@@ -973,7 +1056,7 @@ export class AiKuRpcWorker {
       }
 
       case "syncAntigravityMemory": {
-        const added = this.memoryHub.syncAntigravityBrain();
+        const added = await this.memoryHub.syncAntigravityBrainAsync();
         return { added, graph: this.memoryHub.getSnapshot() };
       }
 
@@ -1015,6 +1098,19 @@ export class AiKuRpcWorker {
         return splitLocalPdf(parsed.pdfBase64, parsed.rangeSpec);
       }
 
+      case "docForgePdf": {
+        const parsed = DocForgePdfParamsSchema.parse(params);
+        return runDocForgePdf({
+          action: parsed.action,
+          files: parsed.files,
+          ...(parsed.rangeSpec !== undefined ? { rangeSpec: parsed.rangeSpec } : {}),
+          ...(parsed.angle !== undefined ? { angle: parsed.angle } : {}),
+          ...(parsed.watermarkText !== undefined ? { watermarkText: parsed.watermarkText } : {}),
+          ...(parsed.pageOrientation !== undefined ? { pageOrientation: parsed.pageOrientation } : {}),
+          ...(parsed.htmlContent !== undefined ? { htmlContent: parsed.htmlContent } : {}),
+        });
+      }
+
       case "quickTranslate": {
         const parsed = QuickTranslateParamsSchema.parse(params);
         const langName = parsed.targetLang === "id" ? "Bahasa Indonesia" : "English";
@@ -1040,6 +1136,10 @@ export class AiKuRpcWorker {
         return { result: reply.trim(), aborted: reply.length === 0 };
       }
 
+      case "screenRecCapabilities": {
+        return getScreenRecordCapabilities();
+      }
+
       case "screenRecStart": {
         const parsed = ScreenRecStartParamsSchema.parse(params);
         return startNativeScreenRecord({
@@ -1047,13 +1147,31 @@ export class AiKuRpcWorker {
           height: parsed.height,
           bitrate: parsed.bitrate,
           audioMode: parsed.audioMode,
+          voiceClarity: parsed.voiceClarity,
+          drawMouse: parsed.drawMouse,
+          format: parsed.format,
+          encoderPreference: parsed.encoderPreference,
           targetMode: parsed.targetMode,
+          ...(parsed.audioDevice !== undefined ? { audioDevice: parsed.audioDevice } : {}),
           ...(parsed.windowTitle !== undefined ? { windowTitle: parsed.windowTitle } : {}),
+          ...(parsed.region !== undefined ? { region: parsed.region } : {}),
         });
+      }
+
+      case "screenRecPause": {
+        return pauseNativeScreenRecord();
+      }
+
+      case "screenRecResume": {
+        return resumeNativeScreenRecord();
       }
 
       case "screenRecStop": {
         return stopNativeScreenRecord();
+      }
+
+      case "screenRecStatus": {
+        return getNativeScreenRecordStatus();
       }
 
       case "screenRecOpenFolder": {
@@ -1064,6 +1182,16 @@ export class AiKuRpcWorker {
       case "screenRecListWindows": {
         const windows = await listRecordableWindows();
         return { windows };
+      }
+
+      case "screenRecListFiles": {
+        const files = await listSavedRecordings();
+        return { files };
+      }
+
+      case "screenRecFileAction": {
+        const parsed = ScreenRecFileActionParamsSchema.parse(params);
+        return runSavedRecordingAction(parsed);
       }
     }
   }
@@ -1835,7 +1963,7 @@ export class AiKuRpcWorker {
 
     // 2. CPU Threads (Non-Sensitif)
     if (/\b(thread|threads|cpu\s+thread)\b/.test(lower)) {
-      const m = lower.match(/\b([1-4])\b/);
+      const m = lower.match(/\b(1[0-2]|[1-9])\b/);
       if (m?.[1]) {
         const th = Number.parseInt(m[1], 10);
         await this.dispatch("updateConfig", { threads: th });
@@ -2173,6 +2301,15 @@ export class AiKuRpcWorker {
 }
 
 async function runStdioServer(): Promise<void> {
+  // Turunkan prioritas OS worker ke BELOW_NORMAL agar inferensi AVX2 100% kencang tanpa pernah membuat UI Windows/Tauri lag!
+  if (process.platform === "win32") {
+    try {
+      os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {
+      // Abaikan jika OS menolak perubahan prioritas
+    }
+  }
+
   // Redirect console.log/info/warn ke stderr agar stdout 100% steril hanya untuk NDJSON JSON-RPC
   const rawStdoutWrite = stdout.write.bind(stdout);
   const redirectToStderr = (...args: unknown[]): void => {

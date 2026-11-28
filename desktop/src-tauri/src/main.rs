@@ -2,13 +2,18 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    Emitter, LogicalPosition, LogicalSize, Manager, RunEvent, State, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent,
+};
+use tokio::sync::oneshot;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
@@ -24,109 +29,39 @@ struct WinPoint {
 }
 
 #[cfg(target_os = "windows")]
+#[repr(C)]
+struct WinRect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+#[cfg(target_os = "windows")]
 type Hwnd = *mut std::ffi::c_void;
 
 #[cfg(target_os = "windows")]
 extern "system" {
     fn GetAsyncKeyState(vkey: i32) -> i16;
     fn GetCursorPos(lp_point: *mut WinPoint) -> i32;
-    fn FindWindowW(lp_class_name: *const u16, lp_window_name: *const u16) -> Hwnd;
-    fn FindWindowExW(
-        hwnd_parent: Hwnd,
-        hwnd_child_after: Hwnd,
-        lpsz_class: *const u16,
-        lpsz_window: *const u16,
-    ) -> Hwnd;
-    fn SendMessageTimeoutW(
-        hwnd: Hwnd,
-        msg: u32,
-        wparam: usize,
-        lparam: isize,
-        fu_flags: u32,
-        u_timeout: u32,
-        lpdw_result: *mut usize,
-    ) -> isize;
-    fn EnumWindows(
-        lp_enum_func: extern "system" fn(Hwnd, isize) -> i32,
-        lparam: isize,
-    ) -> i32;
-    fn SetParent(hwnd_child: Hwnd, hwnd_new_parent: Hwnd) -> Hwnd;
-    fn SetWindowPos(
-        hwnd: Hwnd,
-        hwnd_insert_after: Hwnd,
-        x: i32,
-        y: i32,
-        cx: i32,
-        cy: i32,
-        u_flags: u32,
-    ) -> i32;
     fn GetSystemMetrics(n_index: i32) -> i32;
+    fn IsWindowVisible(hwnd: Hwnd) -> i32;
+    fn GetWindowRect(hwnd: Hwnd, lp_rect: *mut WinRect) -> i32;
+    fn GetDpiForWindow(hwnd: Hwnd) -> u32;
+    fn SetWindowDisplayAffinity(hwnd: Hwnd, dw_affinity: u32) -> i32;
 }
 
 #[cfg(target_os = "windows")]
-fn to_wide_null(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
+const WDA_NONE: u32 = 0x0000_0000;
 #[cfg(target_os = "windows")]
-extern "system" fn enum_find_workerw(top_handle: Hwnd, lparam: isize) -> i32 {
-    unsafe {
-        let def_view_cls = to_wide_null("SHELLDLL_DefView");
-        let shell_view = FindWindowExW(top_handle, std::ptr::null_mut(), def_view_cls.as_ptr(), std::ptr::null());
-        if !shell_view.is_null() {
-            let workerw_cls = to_wide_null("WorkerW");
-            let workerw = FindWindowExW(std::ptr::null_mut(), top_handle, workerw_cls.as_ptr(), std::ptr::null());
-            if !workerw.is_null() {
-                let out_ptr = lparam as *mut Hwnd;
-                *out_ptr = workerw;
-                return 0;
-            }
-        }
-        1
-    }
-}
+const WDA_EXCLUDEFROMCAPTURE: u32 = 0x0000_0011;
 
-#[cfg(target_os = "windows")]
-fn attach_hwnd_to_desktop_wallpaper(target_hwnd: Hwnd) -> Result<(), String> {
-    unsafe {
-        let progman_cls = to_wide_null("Progman");
-        let progman = FindWindowW(progman_cls.as_ptr(), std::ptr::null());
-        if progman.is_null() {
-            return Err("Progman tidak ditemukan di Windows Desktop.".to_string());
-        }
-
-        // Spawn WorkerW di belakang ikon desktop (teknik standar Windows 10/11)
-        let mut _result: usize = 0;
-        SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, 0x0000, 1000, &mut _result);
-
-        let mut workerw: Hwnd = std::ptr::null_mut();
-        EnumWindows(enum_find_workerw, (&mut workerw as *mut Hwnd) as isize);
-
-        // Fallback untuk Windows 11 24H2 di mana WorkerW bisa menjadi child langsung Progman
-        if workerw.is_null() {
-            let workerw_cls = to_wide_null("WorkerW");
-            workerw = FindWindowExW(progman, std::ptr::null_mut(), workerw_cls.as_ptr(), std::ptr::null());
-        }
-        if workerw.is_null() {
-            workerw = progman;
-        }
-
-        let screen_w = GetSystemMetrics(0).max(1280);
-        let screen_h = GetSystemMetrics(1).max(720);
-
-        SetParent(target_hwnd, workerw);
-        // SWP_NOZORDER (0x0004) | SWP_NOACTIVATE (0x0010) | SWP_SHOWWINDOW (0x0040)
-        SetWindowPos(
-            target_hwnd,
-            std::ptr::null_mut(),
-            0,
-            0,
-            screen_w,
-            screen_h,
-            0x0004 | 0x0010 | 0x0040,
-        );
-    }
-    Ok(())
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+struct ScreenRegion {
+    x: i32,
+    y: i32,
+    width: i32,
+    height: i32,
 }
 
 const CANVAS_WIDTH: f64 = 1200.0;
@@ -149,7 +84,6 @@ struct HitBox {
 impl Default for HitBox {
     fn default() -> Self {
         Self {
-            // Default tepat seukuran Idle Pill (220x38) di tengah kanvas 960px
             left: (CANVAS_WIDTH - 220.0) / 2.0,
             top: 0.0,
             right: (CANVAS_WIDTH + 220.0) / 2.0,
@@ -171,21 +105,146 @@ struct RpcRequest<'a> {
     params: Value,
 }
 
-#[derive(Deserialize)]
-struct RpcResponse {
-    ok: bool,
-    result: Option<Value>,
-    error: Option<String>,
+#[derive(Clone, Serialize)]
+struct StreamChunkEvent {
+    id: u64,
+    chunk: String,
 }
 
-struct NodeRpcClient {
+#[derive(Clone, Serialize)]
+struct AudioChunkEvent {
+    id: u64,
+    audio: String,
+}
+
+type PendingRpcMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
+
+struct NodeRpcProcess {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
 }
 
-impl NodeRpcClient {
-    fn spawn() -> Result<Self, String> {
+impl NodeRpcProcess {
+    fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn kill_now(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Drop for NodeRpcProcess {
+    fn drop(&mut self) {
+        self.kill_now();
+    }
+}
+
+struct NodeRpcBridge {
+    proc: Mutex<Option<NodeRpcProcess>>,
+    pending: PendingRpcMap,
+}
+
+impl NodeRpcBridge {
+    fn new() -> Self {
+        Self {
+            proc: Mutex::new(None),
+            pending: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    fn spawn_reader_thread(
+        stdout: ChildStdout,
+        pending: PendingRpcMap,
+        app_handle: tauri::AppHandle,
+    ) {
+        let _ = std::thread::Builder::new()
+            .name("aiku-rpc-reader".into())
+            .spawn(move || {
+                let mut reader = BufReader::with_capacity(64 * 1024, stdout);
+                let mut line = String::with_capacity(4096);
+
+                loop {
+                    line.clear();
+                    let bytes = match reader.read_line(&mut line) {
+                        Ok(n) => n,
+                        Err(_) => 0,
+                    };
+                    if bytes == 0 {
+                        break;
+                    }
+
+                    let trimmed = line.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+
+                    let raw_val: Value = match serde_json::from_str(trimmed) {
+                        Ok(v) => v,
+                        Err(_) => continue,
+                    };
+
+                    let req_id = raw_val.get("id").and_then(|v| v.as_u64()).unwrap_or(0);
+
+                    if let Some(chunk) = raw_val.get("stream").and_then(|v| v.as_str()) {
+                        let _ = app_handle.emit(
+                            "ai-chat-chunk",
+                            StreamChunkEvent {
+                                id: req_id,
+                                chunk: chunk.to_string(),
+                            },
+                        );
+                        continue;
+                    }
+
+                    if let Some(audio_b64) = raw_val.get("audio").and_then(|v| v.as_str()) {
+                        let _ = app_handle.emit(
+                            "ai-audio-chunk",
+                            AudioChunkEvent {
+                                id: req_id,
+                                audio: audio_b64.to_string(),
+                            },
+                        );
+                        continue;
+                    }
+
+                    if req_id == 0 {
+                        continue;
+                    }
+
+                    let waiter = pending.lock().ok().and_then(|mut map| map.remove(&req_id));
+                    if let Some(tx) = waiter {
+                        let ok = raw_val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                        if ok {
+                            let res = raw_val.get("result").cloned().unwrap_or(Value::Null);
+                            let _ = tx.send(Ok(res));
+                        } else {
+                            let err_msg = raw_val
+                                .get("error")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("Terjadi kesalahan tidak diketahui pada runtime.")
+                                .to_string();
+                            let _ = tx.send(Err(err_msg));
+                        }
+                    }
+                }
+
+                // Jika proses sidecar mati/tertutup, lepaskan seluruh request yang sedang menunggu
+                if let Ok(mut map) = pending.lock() {
+                    for (_, tx) in map.drain() {
+                        let _ = tx.send(Err(
+                            "Node.js sidecar menutup koneksi secara tak terduga.".to_string()
+                        ));
+                    }
+                }
+            });
+    }
+
+    fn spawn_worker_process(
+        app_handle: &tauri::AppHandle,
+        pending: &PendingRpcMap,
+    ) -> Result<NodeRpcProcess, String> {
         let project_root = resolve_project_root()?;
         let worker_script = project_root.join("dist").join("rpc").join("worker.js");
 
@@ -223,92 +282,118 @@ impl NodeRpcClient {
             .take()
             .ok_or_else(|| "Gagal membuka stdout Node.js sidecar".to_string())?;
 
-        Ok(Self {
-            child,
-            stdin,
-            stdout: BufReader::new(stdout),
-        })
+        Self::spawn_reader_thread(stdout, Arc::clone(pending), app_handle.clone());
+
+        Ok(NodeRpcProcess { child, stdin })
     }
 
-    fn is_alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
+    fn ensure_started(&self, app_handle: &tauri::AppHandle) -> Result<(), String> {
+        let mut guard = self
+            .proc
+            .lock()
+            .map_err(|_| "Gagal mengunci state Node.js sidecar.".to_string())?;
+
+        let needs_spawn = match guard.as_mut() {
+            Some(p) => !p.is_alive(),
+            None => true,
+        };
+
+        if needs_spawn {
+            *guard = Some(Self::spawn_worker_process(app_handle, &self.pending)?);
+        }
+        Ok(())
     }
 
-    fn call(
-        &mut self,
+    async fn call(
+        &self,
         id: u64,
         method: &str,
         params: Value,
         app_handle: &tauri::AppHandle,
     ) -> Result<Value, String> {
         let req = RpcRequest { id, method, params };
-        let mut line = serde_json::to_string(&req)
-            .map_err(|e| format!("Gagal serialisasi JSON-RPC: {e}"))?;
+        let mut line =
+            serde_json::to_string(&req).map_err(|e| format!("Gagal serialisasi JSON-RPC: {e}"))?;
         line.push('\n');
 
-        self.stdin
-            .write_all(line.as_bytes())
-            .map_err(|e| format!("Gagal mengirim request ke Node.js sidecar: {e}"))?;
-        self.stdin
-            .flush()
-            .map_err(|e| format!("Gagal flush stdin Node.js sidecar: {e}"))?;
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut map = self
+                .pending
+                .lock()
+                .map_err(|_| "Gagal mengunci antrean RPC.".to_string())?;
+            map.insert(id, tx);
+        }
 
-        loop {
-            let mut response_line = String::new();
-            let bytes = self
-                .stdout
-                .read_line(&mut response_line)
-                .map_err(|e| format!("Gagal membaca respons dari Node.js sidecar: {e}"))?;
+        let write_res = {
+            let mut guard = match self.proc.lock() {
+                Ok(g) => g,
+                Err(_) => {
+                    if let Ok(mut map) = self.pending.lock() {
+                        map.remove(&id);
+                    }
+                    return Err("Gagal mengunci stdin Node.js sidecar.".to_string());
+                }
+            };
 
-            if bytes == 0 {
-                return Err("Node.js sidecar menutup koneksi secara tak terduga.".to_string());
+            let needs_spawn = match guard.as_mut() {
+                Some(p) => !p.is_alive(),
+                None => true,
+            };
+
+            if needs_spawn {
+                match Self::spawn_worker_process(app_handle, &self.pending) {
+                    Ok(proc) => *guard = Some(proc),
+                    Err(err) => {
+                        if let Ok(mut map) = self.pending.lock() {
+                            map.remove(&id);
+                        }
+                        return Err(err);
+                    }
+                }
             }
 
-            let trimmed = response_line.trim();
-            if trimmed.is_empty() {
-                continue;
+            let proc = match guard.as_mut() {
+                Some(p) => p,
+                None => {
+                    if let Ok(mut map) = self.pending.lock() {
+                        map.remove(&id);
+                    }
+                    return Err("Node.js sidecar tidak tersedia.".to_string());
+                }
+            };
+
+            proc.stdin
+                .write_all(line.as_bytes())
+                .and_then(|_| proc.stdin.flush())
+                .map_err(|e| format!("Gagal mengirim request ke Node.js sidecar: {e}"))
+        };
+
+        if let Err(err) = write_res {
+            if let Ok(mut map) = self.pending.lock() {
+                map.remove(&id);
             }
+            return Err(err);
+        }
 
-            let raw_val: Value = serde_json::from_str(trimmed)
-                .map_err(|e| format!("Respons JSON-RPC tidak valid: {e}"))?;
+        rx.await
+            .map_err(|_| "Koneksi RPC terputus sebelum respons diterima.".to_string())?
+    }
 
-            // Jika baris ini adalah chunk token streaming real-time, langsung pancarkan ke UI!
-            if let Some(chunk) = raw_val.get("stream").and_then(|v| v.as_str()) {
-                let _ = app_handle.emit("ai-chat-chunk", chunk.to_string());
-                continue;
-            }
-
-            // Jika baris ini adalah potongan audio WAV real-time per-kalimat, langsung putar di UI tanpa menunggu chat selesai!
-            if let Some(audio_b64) = raw_val.get("audio").and_then(|v| v.as_str()) {
-                let _ = app_handle.emit("ai-audio-chunk", audio_b64.to_string());
-                continue;
-            }
-
-            let parsed: RpcResponse = serde_json::from_value(raw_val)
-                .map_err(|e| format!("Struktur respons JSON-RPC tidak valid: {e}"))?;
-
-            if parsed.ok {
-                return Ok(parsed.result.unwrap_or(Value::Null));
-            } else {
-                return Err(parsed.error.unwrap_or_else(|| {
-                    "Terjadi kesalahan tidak diketahui pada runtime.".to_string()
-                }));
+    fn shutdown(&self) {
+        if let Ok(mut guard) = self.proc.lock() {
+            if let Some(mut p) = guard.take() {
+                p.kill_now();
             }
         }
     }
 }
 
-impl Drop for NodeRpcClient {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
 struct AppState {
-    worker: Arc<Mutex<Option<NodeRpcClient>>>,
+    bridge: Arc<NodeRpcBridge>,
     hotkey_vks: Arc<Mutex<Vec<i32>>>,
     hit_box: Arc<Mutex<HitBox>>,
+    region_waiter: Mutex<Option<oneshot::Sender<Option<ScreenRegion>>>>,
     next_id: AtomicU64,
 }
 
@@ -436,131 +521,179 @@ fn load_initial_hotkey_vks() -> Vec<i32> {
             }
         }
     }
-    // Default aman & ergonomis: Alt+Space
     vec![0x12, 0x20]
 }
 
-/// Global Custom Hotkey + Pixel-Exact Click-Through Hit-Testing Daemon (~0% CPU).
-/// Memastikan HANYA area hitam Dynamic Island (dan toast aktif) yang menerima sentuhan/klik mouse,
-/// sedangkan seluruh ruang transparan di sekelilingnya 100% tembus klik ke aplikasi di bawahnya!
+/// Global Custom Hotkey + Zero-Marshal Direct Win32 Hit-Testing Daemon.
+/// Membaca posisi HWND & DPI langsung via Win32 kernel/user32 tanpa me-marshal ke UI thread utama,
+/// serta menurunkan frekuensi tidur secara adaptif saat kursor jauh dari Dynamic Island.
 #[cfg(target_os = "windows")]
 fn spawn_island_daemon(
     app_handle: tauri::AppHandle,
+    main_hwnd_raw: usize,
     hotkey_vks: Arc<Mutex<Vec<i32>>>,
     hit_box: Arc<Mutex<HitBox>>,
 ) {
-    std::thread::spawn(move || {
-        const MODIFIERS: [i32; 3] = [0x11, 0x12, 0x10]; // Ctrl, Alt, Shift
-        let mut was_triggered = false;
-        let mut last_ignore_cursor: Option<bool> = None;
-        let mut last_in_island = false;
-        let mut prev_mouse_down = false;
+    let _ = std::thread::Builder::new()
+        .name("aiku-island-daemon".into())
+        .spawn(move || {
+            const MODIFIERS: [i32; 3] = [0x11, 0x12, 0x10]; // Ctrl, Alt, Shift
+            let mut was_triggered = false;
+            let mut last_ignore_cursor: Option<bool> = None;
+            let mut last_in_island = false;
+            let mut prev_mouse_down = false;
+            let mut sleep_ms: u64 = 32;
 
-        loop {
-            std::thread::sleep(Duration::from_millis(16));
+            loop {
+                std::thread::sleep(Duration::from_millis(sleep_ms));
 
-            // 1. Cek Global Custom Hotkey (1-3 tombol)
-            let current_vks: Vec<i32> = match hotkey_vks.lock() {
-                Ok(guard) => guard.clone(),
-                Err(_) => Vec::new(),
-            };
-
-            if !current_vks.is_empty() {
-                let all_pressed = current_vks
-                    .iter()
-                    .all(|&vk| unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 });
-
-                let extra_mod_down = MODIFIERS.iter().any(|&m| {
-                    !current_vks.contains(&m)
-                        && unsafe { (GetAsyncKeyState(m) as u16 & 0x8000) != 0 }
-                });
-
-                if all_pressed && !extra_mod_down {
-                    if !was_triggered {
-                        was_triggered = true;
-                        if let Some(window) = app_handle.get_webview_window("main") {
-                            let is_visible = window.is_visible().unwrap_or(false);
-                            if !is_visible {
-                                center_top_window(&window, CANVAS_WIDTH, CANVAS_HEIGHT);
-                                let _ = window.show();
+                // 1. Cek Global Custom Hotkey (1-3 tombol) tanpa alokasi Vec bila tidak ditekan
+                let hotkey_fired = if let Ok(guard) = hotkey_vks.lock() {
+                    if guard.is_empty() {
+                        was_triggered = false;
+                        false
+                    } else {
+                        let all_pressed = guard
+                            .iter()
+                            .all(|&vk| unsafe { (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 });
+                        let extra_mod_down = all_pressed
+                            && MODIFIERS.iter().any(|&m| {
+                                !guard.contains(&m)
+                                    && unsafe { (GetAsyncKeyState(m) as u16 & 0x8000) != 0 }
+                            });
+                        if all_pressed && !extra_mod_down {
+                            if !was_triggered {
+                                was_triggered = true;
+                                true
+                            } else {
+                                false
                             }
-                            let _ = window.emit("island-toggle-auto-hide", ());
+                        } else {
+                            was_triggered = false;
+                            false
                         }
                     }
                 } else {
-                    was_triggered = false;
-                }
-            } else {
-                was_triggered = false;
-            }
+                    false
+                };
 
-            // 2. Pixel-Exact Hit-Testing terhadap batas nyata Dynamic Island
-            if let Some(window) = app_handle.get_webview_window("main") {
-                if !window.is_visible().unwrap_or(false) {
+                if hotkey_fired {
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let hwnd = main_hwnd_raw as Hwnd;
+                        let is_vis = if !hwnd.is_null() {
+                            unsafe { IsWindowVisible(hwnd) != 0 }
+                        } else {
+                            window.is_visible().unwrap_or(false)
+                        };
+                        if !is_vis {
+                            center_top_window(&window, CANVAS_WIDTH, CANVAS_HEIGHT);
+                            let _ = window.show();
+                        }
+                        let _ = window.emit("island-toggle-auto-hide", ());
+                    }
+                }
+
+                // 2. Zero-Marshal Pixel-Exact Hit-Testing via Direct Win32 HWND
+                let hwnd = main_hwnd_raw as Hwnd;
+                if hwnd.is_null() {
+                    sleep_ms = 50;
+                    continue;
+                }
+
+                if unsafe { IsWindowVisible(hwnd) } == 0 {
                     last_ignore_cursor = None;
                     last_in_island = false;
+                    sleep_ms = 48;
                     continue;
                 }
 
                 let mut pt = WinPoint { x: 0, y: 0 };
-                if unsafe { GetCursorPos(&mut pt) } != 0 {
-                    if let Ok(win_pos) = window.outer_position() {
-                        let scale = window.scale_factor().unwrap_or(1.0);
-                        let rel_x = (pt.x - win_pos.x) as f64 / scale;
-                        let rel_y = (pt.y - win_pos.y) as f64 / scale;
+                let mut rect = WinRect {
+                    left: 0,
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                };
+                if unsafe { GetCursorPos(&mut pt) } == 0
+                    || unsafe { GetWindowRect(hwnd, &mut rect) } == 0
+                {
+                    sleep_ms = 40;
+                    continue;
+                }
 
-                        let hb = hit_box.lock().map(|g| *g).unwrap_or_default();
+                let dpi = unsafe { GetDpiForWindow(hwnd) };
+                let scale = if dpi > 0 { dpi as f64 / 96.0 } else { 1.0 };
 
-                        // Di tepi atas (y <= 15px), sertakan kuping cekung (14px kiri & kanan)
-                        let ear_pad = if (0.0..=15.0).contains(&rel_y) {
-                            14.0
+                let rel_x = (pt.x - rect.left) as f64 / scale;
+                let rel_y = (pt.y - rect.top) as f64 / scale;
+
+                let hb = hit_box.lock().map(|g| *g).unwrap_or_default();
+
+                let ear_pad = if (0.0..=15.0).contains(&rel_y) {
+                    14.0
+                } else {
+                    0.0
+                };
+
+                let in_island = rel_x >= (hb.left - ear_pad)
+                    && rel_x <= (hb.right + ear_pad)
+                    && rel_y >= hb.top.min(0.0)
+                    && rel_y <= hb.bottom;
+
+                let in_toast = hb.has_toast
+                    && rel_x >= hb.toast_left
+                    && rel_x <= hb.toast_right
+                    && rel_y >= hb.toast_top
+                    && rel_y <= hb.toast_bottom;
+
+                if in_island != last_in_island {
+                    last_in_island = in_island;
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        if in_island {
+                            let _ = window.emit("island-cursor-enter", ());
                         } else {
-                            0.0
-                        };
-
-                        let in_island = rel_x >= (hb.left - ear_pad)
-                            && rel_x <= (hb.right + ear_pad)
-                            && rel_y >= hb.top.min(0.0)
-                            && rel_y <= hb.bottom;
-
-                        let in_toast = hb.has_toast
-                            && rel_x >= hb.toast_left
-                            && rel_x <= hb.toast_right
-                            && rel_y >= hb.toast_top
-                            && rel_y <= hb.toast_bottom;
-
-                        if in_island != last_in_island {
-                            last_in_island = in_island;
-                            if in_island {
-                                let _ = window.emit("island-cursor-enter", ());
-                            } else {
-                                let _ = window.emit("island-cursor-leave", ());
-                            }
+                            let _ = window.emit("island-cursor-leave", ());
                         }
-
-                        let interactive = hb.dragging || in_island || in_toast;
-                        let should_ignore = !interactive;
-
-                        if last_ignore_cursor != Some(should_ignore) {
-                            if window.set_ignore_cursor_events(should_ignore).is_ok() {
-                                last_ignore_cursor = Some(should_ignore);
-                            }
-                        }
-
-                        // Klik di luar batas Dynamic Island -> tembus ke app di bawahnya & langsung lipat ke Fase 1!
-                        let mouse_down = unsafe {
-                            ((GetAsyncKeyState(0x01) as u16 & 0x8000) != 0)
-                                || ((GetAsyncKeyState(0x02) as u16 & 0x8000) != 0)
-                        };
-                        if mouse_down && !prev_mouse_down && !interactive {
-                            let _ = window.emit("island-blur", ());
-                        }
-                        prev_mouse_down = mouse_down;
                     }
                 }
+
+                let interactive = hb.dragging || in_island || in_toast;
+                let should_ignore = !interactive;
+
+                if last_ignore_cursor != Some(should_ignore) {
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        if window.set_ignore_cursor_events(should_ignore).is_ok() {
+                            last_ignore_cursor = Some(should_ignore);
+                        }
+                    }
+                }
+
+                let mouse_down = unsafe {
+                    ((GetAsyncKeyState(0x01) as u16 & 0x8000) != 0)
+                        || ((GetAsyncKeyState(0x02) as u16 & 0x8000) != 0)
+                };
+                if mouse_down && !prev_mouse_down && !interactive {
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let _ = window.emit("island-blur", ());
+                    }
+                }
+                prev_mouse_down = mouse_down;
+
+                // Frekuensi adaptif: 16ms (60Hz) hanya saat kursor dekat/di dalam Dynamic Island;
+                // 40ms (~25Hz) saat kursor sedang bekerja jauh di bawah pada aplikasi lain.
+                let max_active_bottom = if hb.has_toast {
+                    hb.bottom.max(hb.toast_bottom)
+                } else {
+                    hb.bottom
+                };
+                let near_island = interactive
+                    || (rel_y >= -24.0
+                        && rel_y <= max_active_bottom + 84.0
+                        && rel_x >= hb.left - 90.0
+                        && rel_x <= hb.right + 90.0);
+                sleep_ms = if near_island { 16 } else { 40 };
             }
-        }
-    });
+        });
 }
 
 #[tauri::command]
@@ -569,33 +702,13 @@ async fn rpc_call(
     state: State<'_, AppState>,
     method: String,
     params: Option<Value>,
+    req_id: Option<u64>,
 ) -> Result<Value, String> {
-    let worker_arc = Arc::clone(&state.worker);
-    let id = state.next_id.fetch_add(1, Ordering::Relaxed);
+    let id = req_id
+        .filter(|&x| x > 0)
+        .unwrap_or_else(|| state.next_id.fetch_add(1, Ordering::Relaxed));
     let payload_params = params.unwrap_or_else(|| Value::Object(Default::default()));
-
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut guard = worker_arc
-            .lock()
-            .map_err(|_| "Gagal mengunci state Node.js sidecar.".to_string())?;
-
-        let needs_spawn = match guard.as_mut() {
-            Some(client) => !client.is_alive(),
-            None => true,
-        };
-
-        if needs_spawn {
-            *guard = Some(NodeRpcClient::spawn()?);
-        }
-
-        let client = guard
-            .as_mut()
-            .ok_or_else(|| "Node.js sidecar tidak tersedia.".to_string())?;
-
-        client.call(id, &method, payload_params, &app)
-    })
-    .await
-    .map_err(|e| format!("Task RPC gagal dijalankan: {e}"))?
+    state.bridge.call(id, &method, payload_params, &app).await
 }
 
 #[tauri::command]
@@ -606,9 +719,7 @@ fn hide_island(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn resize_island(_app: tauri::AppHandle, _width: f64, _height: f64) {
-    // Kanvas kini tetap 960x620 dengan click-through presisi per piksel (update_hit_box) -> zero clipping & zero HWND flicker
-}
+fn resize_island(_app: tauri::AppHandle, _width: f64, _height: f64) {}
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -669,7 +780,6 @@ fn set_wallpaper_graph_enabled(app: tauri::AppHandle, enabled: bool) -> Result<b
         return Ok(true);
     }
 
-    // Floating Desktop Widget ringan (420x320) di pojok kanan bawah — TIDAK membajak WorkerW/fokus layar!
     let widget_w: f64 = 420.0;
     let widget_h: f64 = 320.0;
     let (pos_x, pos_y) = {
@@ -677,7 +787,10 @@ fn set_wallpaper_graph_enabled(app: tauri::AppHandle, enabled: bool) -> Result<b
         unsafe {
             let sw = GetSystemMetrics(0).max(1280) as f64;
             let sh = GetSystemMetrics(1).max(720) as f64;
-            ((sw - widget_w - 24.0).max(20.0), (sh - widget_h - 68.0).max(40.0))
+            (
+                (sw - widget_w - 24.0).max(20.0),
+                (sh - widget_h - 68.0).max(40.0),
+            )
         }
         #[cfg(not(target_os = "windows"))]
         {
@@ -685,22 +798,19 @@ fn set_wallpaper_graph_enabled(app: tauri::AppHandle, enabled: bool) -> Result<b
         }
     };
 
-    let _win = WebviewWindowBuilder::new(
-        &app,
-        "wallpaper",
-        WebviewUrl::App("wallpaper.html".into()),
-    )
-    .title("aiku Knowledge Widget")
-    .inner_size(widget_w, widget_h)
-    .position(pos_x, pos_y)
-    .decorations(false)
-    .resizable(true)
-    .skip_taskbar(true)
-    .always_on_top(false)
-    .focused(false)
-    .shadow(true)
-    .build()
-    .map_err(|e| format!("Gagal membuat jendela Knowledge Widget: {e}"))?;
+    let _win =
+        WebviewWindowBuilder::new(&app, "wallpaper", WebviewUrl::App("wallpaper.html".into()))
+            .title("aiku Knowledge Widget")
+            .inner_size(widget_w, widget_h)
+            .position(pos_x, pos_y)
+            .decorations(false)
+            .resizable(true)
+            .skip_taskbar(true)
+            .always_on_top(false)
+            .focused(false)
+            .shadow(true)
+            .build()
+            .map_err(|e| format!("Gagal membuat jendela Knowledge Widget: {e}"))?;
 
     Ok(true)
 }
@@ -711,7 +821,116 @@ fn get_wallpaper_graph_status(app: tauri::AppHandle) -> bool {
 }
 
 #[tauri::command]
-fn quit_app(app: tauri::AppHandle) {
+fn set_capture_stealth(app: tauri::AppHandle, enabled: bool) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        let affinity = if enabled {
+            WDA_EXCLUDEFROMCAPTURE
+        } else {
+            WDA_NONE
+        };
+        for label in ["main", "wallpaper"] {
+            if let Some(win) = app.get_webview_window(label) {
+                if let Ok(hwnd) = win.hwnd() {
+                    unsafe {
+                        let _ = SetWindowDisplayAffinity(hwnd.0, affinity);
+                    }
+                }
+            }
+        }
+        true
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, enabled);
+        false
+    }
+}
+
+#[tauri::command]
+async fn pick_screen_region(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<ScreenRegion>, String> {
+    if let Some(existing) = app.get_webview_window("region-picker") {
+        let _ = existing.close();
+    }
+
+    let (tx, rx) = oneshot::channel();
+    {
+        let mut guard = state
+            .region_waiter
+            .lock()
+            .map_err(|_| "Gagal menyiapkan state pemilih area layar.".to_string())?;
+        *guard = Some(tx);
+    }
+
+    let (screen_w, screen_h) = if let Some(main_win) = app.get_webview_window("main") {
+        if let Ok(Some(mon)) = main_win.current_monitor() {
+            let scale = mon.scale_factor();
+            (
+                (mon.size().width as f64 / scale).max(640.0),
+                (mon.size().height as f64 / scale).max(480.0),
+            )
+        } else {
+            (1920.0, 1080.0)
+        }
+    } else {
+        (1920.0, 1080.0)
+    };
+
+    let picker = WebviewWindowBuilder::new(
+        &app,
+        "region-picker",
+        WebviewUrl::App("region-picker.html".into()),
+    )
+    .title("Pilih Area Rekam")
+    .inner_size(screen_w, screen_h)
+    .position(0.0, 0.0)
+    .decorations(false)
+    .transparent(true)
+    .resizable(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(true)
+    .shadow(false)
+    .build()
+    .map_err(|e| format!("Gagal membuka overlay pemilih area: {e}"))?;
+
+    let app_for_close = app.clone();
+    picker.on_window_event(move |ev| {
+        if let WindowEvent::Destroyed = ev {
+            if let Some(st) = app_for_close.try_state::<AppState>() {
+                let maybe_tx = st.region_waiter.lock().ok().and_then(|mut g| g.take());
+                if let Some(waiter) = maybe_tx {
+                    let _ = waiter.send(None);
+                }
+            }
+        }
+    });
+
+    Ok(rx.await.unwrap_or(None))
+}
+
+#[tauri::command]
+fn complete_screen_region(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    region: Option<ScreenRegion>,
+) {
+    if let Ok(mut guard) = state.region_waiter.lock() {
+        if let Some(tx) = guard.take() {
+            let _ = tx.send(region);
+        }
+    }
+    if let Some(win) = app.get_webview_window("region-picker") {
+        let _ = win.close();
+    }
+}
+
+#[tauri::command]
+fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
+    state.bridge.shutdown();
     app.exit(0);
 }
 
@@ -720,21 +939,29 @@ fn main() {
     let hotkey_vks_for_thread = Arc::clone(&hotkey_vks);
     let hit_box = Arc::new(Mutex::new(HitBox::default()));
     let hit_box_for_thread = Arc::clone(&hit_box);
+    let bridge = Arc::new(NodeRpcBridge::new());
+    let bridge_for_setup = Arc::clone(&bridge);
+    let bridge_for_exit = Arc::clone(&bridge);
 
     let app_state = AppState {
-        worker: Arc::new(Mutex::new(None)),
+        bridge,
         hotkey_vks,
         hit_box,
-        next_id: AtomicU64::new(1),
+        region_waiter: Mutex::new(None),
+        next_id: AtomicU64::new(1_000_000),
     };
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(app_state)
         .setup(move |app| {
+            let mut main_hwnd_raw: usize = 0;
             if let Some(window) = app.get_webview_window("main") {
                 center_top_window(&window, CANVAS_WIDTH, CANVAS_HEIGHT);
-                // Aktifkan click-through sejak awal; daemon 60Hz otomatis membuka interaksi tepat saat kursor menyentuh Dynamic Island
                 let _ = window.set_ignore_cursor_events(true);
+                #[cfg(target_os = "windows")]
+                if let Ok(hwnd) = window.hwnd() {
+                    main_hwnd_raw = hwnd.0 as usize;
+                }
                 let win_clone = window.clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::Focused(false) = event {
@@ -743,8 +970,19 @@ fn main() {
                 });
             }
 
+            // Eager-start Node.js sidecar secara paralel selagi WebView2 melakukan inisialisasi
+            let app_handle_for_worker = app.handle().clone();
+            std::thread::spawn(move || {
+                let _ = bridge_for_setup.ensure_started(&app_handle_for_worker);
+            });
+
             #[cfg(target_os = "windows")]
-            spawn_island_daemon(app.handle().clone(), hotkey_vks_for_thread, hit_box_for_thread);
+            spawn_island_daemon(
+                app.handle().clone(),
+                main_hwnd_raw,
+                hotkey_vks_for_thread,
+                hit_box_for_thread,
+            );
 
             Ok(())
         })
@@ -756,8 +994,40 @@ fn main() {
             set_global_hotkey,
             set_wallpaper_graph_enabled,
             get_wallpaper_graph_status,
+            set_capture_stealth,
+            pick_screen_region,
+            complete_screen_region,
             quit_app
         ])
-        .run(tauri::generate_context!())
-        .expect("Gagal menjalankan aplikasi desktop aiKu");
+        .build(tauri::generate_context!())
+        .expect("Gagal membangun aplikasi desktop aiKu");
+
+    app.run(move |_app_handle, event| {
+        if let RunEvent::Exit = event {
+            bridge_for_exit.shutdown();
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_hotkey_combinations_uniquely_up_to_three_keys() {
+        assert_eq!(parse_hotkey_to_vks("Alt+Space"), vec![0x12, 0x20]);
+        assert_eq!(
+            parse_hotkey_to_vks("Ctrl+Shift+A+B"),
+            vec![0x11, 0x10, b'A' as i32]
+        );
+        assert_eq!(parse_hotkey_to_vks("Alt+Alt+F9"), vec![0x12, 0x78]);
+    }
+
+    #[test]
+    fn default_hitbox_centers_idle_pill() {
+        let hb = HitBox::default();
+        assert_eq!(hb.right - hb.left, 220.0);
+        assert_eq!(hb.bottom, 38.0);
+        assert!(!hb.dragging);
+    }
 }

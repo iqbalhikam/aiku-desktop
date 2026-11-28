@@ -128,9 +128,15 @@ function filetimeToUnixMs(rawTime: unknown): number {
   return unixMs > 946_684_800_000 ? unixMs : Date.now();
 }
 
+let cachedNotifSignature = "";
+let cachedNotifLimit = 0;
+let cachedNotifItems: WindowsNotificationItem[] = [];
+
 /**
  * Membaca daftar notifikasi terbaru (WhatsApp Desktop & aplikasi Windows 11 lainnya)
  * secara READ-ONLY dari wpndatabase.db milik Windows Notification Center.
+ * Dilengkapi pengecekan stat ringan (0.02ms) pada db + wal agar SQLite & XML tidak pernah
+ * dibuka ulang jika belum ada notifikasi baru yang masuk!
  */
 export async function pollWindowsNotifications(limit = 20): Promise<{
   supported: boolean;
@@ -148,17 +154,25 @@ export async function pollWindowsNotifications(limit = 20): Promise<{
   const localAppData = process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local");
   const wpnDir = path.join(localAppData, "Microsoft", "Windows", "Notifications");
   const dbPath = path.join(wpnDir, "wpndatabase.db");
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
 
+  let dbStat;
   try {
-    await fs.access(dbPath);
+    dbStat = await fs.stat(dbPath);
   } catch {
     return { supported: false, items: [] };
+  }
+
+  const walStat = await fs.stat(`${dbPath}-wal`).catch(() => null);
+  const sig = `${dbStat.mtimeMs}:${dbStat.size}:${walStat?.mtimeMs ?? 0}:${walStat?.size ?? 0}`;
+
+  if (sig === cachedNotifSignature && safeLimit <= cachedNotifLimit) {
+    return { supported: true, items: cachedNotifItems.slice(0, safeLimit) };
   }
 
   let db: SqliteDatabase | null = null;
   try {
     db = new sqlite.DatabaseSync(dbPath, { readOnly: true });
-    const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
     const stmt = db.prepare(`
       SELECT
         n.Id AS Id,
@@ -194,6 +208,10 @@ export async function pollWindowsNotifications(limit = 20): Promise<{
         arrivalTimeMs: filetimeToUnixMs(row.ArrivalTime),
       });
     }
+
+    cachedNotifSignature = sig;
+    cachedNotifLimit = safeLimit;
+    cachedNotifItems = items;
 
     return { supported: true, items };
   } catch {

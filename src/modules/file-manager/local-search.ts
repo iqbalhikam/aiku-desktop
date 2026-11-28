@@ -176,10 +176,19 @@ const IGNORED_HEAVY_DIRS = new Set<string>([
   ".venv",
   "venv",
   "_ai_karantina",
+  "models",
+  "espeak-ng-data",
+  "piper",
+  "openvoice",
+  "logs",
+  ".vs",
+  ".idea",
+  "coverage",
 ]);
 
 const MAX_INDEXED_FILES = 5000;
-const INDEX_CACHE_TTL_MS = 20_000;
+const INDEX_CACHE_TTL_MS = 45_000;
+const STAT_BATCH_SIZE = 32;
 
 interface CachedFileIndex {
   dirsKey: string;
@@ -189,15 +198,17 @@ interface CachedFileIndex {
 }
 
 let cachedFileIndex: CachedFileIndex | null = null;
+let inFlightIndexPromise: Promise<CachedFileIndex> | null = null;
+let inFlightDirsKey = "";
 
 export function invalidateLocalSearchCache(): void {
   cachedFileIndex = null;
 }
 
 /**
- * Penelusuran Breadth-First (BFS) per level kedalaman:
+ * Penelusuran Breadth-First (BFS) per level kedalaman dengan fs.stat paralel ter-batch:
  * Memastikan 100% file & folder utama di root Desktop (depth 0 & depth 1) selalu terindeks
- * lebih dulu dan tidak pernah tertelan oleh subfolder dalam (seperti folder recovery ribuan file).
+ * lebih dulu dan tidak pernah tertelan oleh subfolder dalam maupun tertahan syscall sekuensial.
  */
 async function indexDirectoryBreadthFirst(
   rootDir: string,
@@ -219,8 +230,10 @@ async function indexDirectoryBreadthFirst(
       continue;
     }
 
+    const fileCandidates: Array<{ fullPath: string; name: string }> = [];
+
     for (const entry of dirEntries) {
-      if (collector.length >= MAX_INDEXED_FILES) break;
+      if (collector.length + fileCandidates.length >= MAX_INDEXED_FILES) break;
       if (entry.isSymbolicLink()) continue;
 
       const lowerName = entry.name.toLowerCase();
@@ -244,39 +257,43 @@ async function indexDirectoryBreadthFirst(
         if (lowerName === "desktop.ini" || lowerName === "thumbs.db") {
           continue;
         }
-        try {
-          const stat = await fs.stat(fullPath);
-          collector.push({
-            fullPath,
-            relativePath: path.relative(rootDir, fullPath),
-            fileName: entry.name,
-            extension: path.extname(entry.name).toLowerCase(),
-            sizeBytes: stat.size,
-            modifiedAt: stat.mtime,
-            depth: current.depth,
-          });
-        } catch {
-          // Abaikan file yang terkunci sementara
-        }
+        fileCandidates.push({ fullPath, name: entry.name });
+      }
+    }
+
+    for (let i = 0; i < fileCandidates.length && collector.length < MAX_INDEXED_FILES; i += STAT_BATCH_SIZE) {
+      const batch = fileCandidates.slice(i, i + STAT_BATCH_SIZE);
+      const stats = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const stat = await fs.stat(item.fullPath);
+            return { item, stat };
+          } catch {
+            return null;
+          }
+        })
+      );
+      for (const row of stats) {
+        if (!row || collector.length >= MAX_INDEXED_FILES) continue;
+        collector.push({
+          fullPath: row.item.fullPath,
+          relativePath: path.relative(rootDir, row.item.fullPath),
+          fileName: row.item.name,
+          extension: path.extname(row.item.name).toLowerCase(),
+          sizeBytes: row.stat.size,
+          modifiedAt: row.stat.mtime,
+          depth: current.depth,
+        });
       }
     }
   }
 }
 
-async function ensureIndexCache(
+async function rebuildIndexSnapshot(
   allowedDirectories: readonly string[],
+  dirsKey: string,
   pathGuard: PathGuard
 ): Promise<CachedFileIndex> {
-  const dirsKey = allowedDirectories.join("|").toLowerCase();
-  const nowMs = Date.now();
-  if (
-    cachedFileIndex !== null &&
-    cachedFileIndex.dirsKey === dirsKey &&
-    nowMs - cachedFileIndex.timestampMs < INDEX_CACHE_TTL_MS
-  ) {
-    return cachedFileIndex;
-  }
-
   const allEntries: IndexedFileEntry[] = [];
   const topFolders: string[] = [];
 
@@ -299,13 +316,47 @@ async function ensureIndexCache(
     return b.modifiedAt.getTime() - a.modifiedAt.getTime();
   });
 
-  cachedFileIndex = {
+  const snapshot: CachedFileIndex = {
     dirsKey,
-    timestampMs: nowMs,
+    timestampMs: Date.now(),
     entries: allEntries,
     topFolders,
   };
-  return cachedFileIndex;
+  cachedFileIndex = snapshot;
+  return snapshot;
+}
+
+function triggerSingleflightRebuild(
+  allowedDirectories: readonly string[],
+  dirsKey: string,
+  pathGuard: PathGuard
+): Promise<CachedFileIndex> {
+  if (inFlightIndexPromise !== null && inFlightDirsKey === dirsKey) {
+    return inFlightIndexPromise;
+  }
+  inFlightDirsKey = dirsKey;
+  inFlightIndexPromise = rebuildIndexSnapshot(allowedDirectories, dirsKey, pathGuard).finally(() => {
+    inFlightIndexPromise = null;
+    inFlightDirsKey = "";
+  });
+  return inFlightIndexPromise;
+}
+
+async function ensureIndexCache(
+  allowedDirectories: readonly string[],
+  pathGuard: PathGuard
+): Promise<CachedFileIndex> {
+  const dirsKey = allowedDirectories.join("|").toLowerCase();
+  const nowMs = Date.now();
+  if (cachedFileIndex !== null && cachedFileIndex.dirsKey === dirsKey) {
+    // Stale-While-Revalidate: kembalikan cache instan (0ms) dan segarkan diam-diam di latar belakang jika lewat TTL
+    if (nowMs - cachedFileIndex.timestampMs >= INDEX_CACHE_TTL_MS) {
+      void triggerSingleflightRebuild(allowedDirectories, dirsKey, pathGuard).catch(() => {});
+    }
+    return cachedFileIndex;
+  }
+
+  return triggerSingleflightRebuild(allowedDirectories, dirsKey, pathGuard);
 }
 
 export async function getIndexedEntriesCached(

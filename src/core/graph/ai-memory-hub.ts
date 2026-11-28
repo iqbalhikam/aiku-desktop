@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -340,6 +341,9 @@ export class AiMemoryHub {
   private cachedSnapshot: UnifiedGraphSnapshot;
   private server: http.Server | null = null;
   private syncTimer: NodeJS.Timeout | null = null;
+  private bootSyncTimer: NodeJS.Timeout | null = null;
+  private syncingBrain = false;
+  private readonly syncedTranscriptMeta = new Map<string, { mtimeMs: number; size: number }>();
 
   public constructor(baseDir: string) {
     this.storePath = path.join(baseDir, "data", "ai-memory-graph.json");
@@ -485,6 +489,190 @@ export class AiMemoryHub {
     return this.cachedSnapshot;
   }
 
+  private async saveToDiskAsync(): Promise<void> {
+    try {
+      await fsp.mkdir(path.dirname(this.storePath), { recursive: true });
+      const payload = JSON.stringify(
+        {
+          entries: this.entries.slice(-MAX_MEMORY_ENTRIES),
+          customNodes: this.customNodes.slice(-80),
+        },
+        null,
+        2
+      );
+      await fsp.writeFile(this.storePath, payload, "utf8");
+    } catch {
+      // Ignore disk persistence error
+    }
+  }
+
+  private upsertEntryInMemory(input: {
+    id?: string;
+    source: AiMemorySource;
+    title?: string;
+    prompt: string;
+    answer?: string;
+    timestamp?: string;
+  }): boolean {
+    const prompt = input.prompt.trim().slice(0, 2400);
+    if (!prompt) return false;
+    const answer = input.answer ? input.answer.trim().slice(0, 2400) : undefined;
+    const id = input.id || `${input.source}:${Date.now()}:${Math.random().toString(36).slice(2, 7)}`;
+
+    const existingIdx = this.entries.findIndex((e) => e.id === id);
+    const record: AiMemoryEntry = {
+      id,
+      source: input.source,
+      prompt,
+      timestamp: input.timestamp || new Date().toISOString(),
+      ...(input.title ? { title: input.title.trim().slice(0, 120) } : {}),
+      ...(answer ? { answer } : {}),
+    };
+
+    if (existingIdx !== -1) {
+      this.entries[existingIdx] = record;
+    } else {
+      this.entries.push(record);
+      if (this.entries.length > MAX_MEMORY_ENTRIES) {
+        this.entries = this.entries.slice(-MAX_MEMORY_ENTRIES);
+      }
+    }
+    return true;
+  }
+
+  private extractUserPromptsFromJsonlChunk(raw: string): string[] {
+    const lines = raw.split("\n");
+    const userPrompts: string[] = [];
+    for (const line of lines) {
+      if (!line.includes("USER_INPUT")) continue;
+      try {
+        const obj = JSON.parse(line) as { type?: string; content?: string };
+        if (obj.type === "USER_INPUT" && typeof obj.content === "string") {
+          const reqMatch = obj.content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+          const rawText = reqMatch?.[1] ?? obj.content;
+          const clean = rawText
+            .replace(/<[^>]+>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim();
+          if (clean.length >= 6) {
+            userPrompts.push(clean.slice(0, 260));
+          }
+        }
+      } catch {
+        // Skip malformed or partial boundary line
+      }
+    }
+    return userPrompts;
+  }
+
+  /**
+   * Non-blocking async tail-reader untuk ~/.gemini/antigravity/brain:
+   * - Melewati file transcript.jsonl yang mtimeMs & ukurannya tidak berubah (0 disk read!).
+   * - Hanya membaca maksimal 256 KB terakhir (bukan 24 MB penuh) karena kita hanya mengambil 14 prompt terbaru.
+   * - Melakukan rebuild graf dan penulisan disk HANYA SEKALI di akhir batch!
+   */
+  public async syncAntigravityBrainAsync(customBrainDir?: string): Promise<number> {
+    if (this.syncingBrain) return 0;
+    this.syncingBrain = true;
+
+    const brainRoot = customBrainDir || path.join(os.homedir(), ".gemini", "antigravity", "brain");
+    let added = 0;
+
+    try {
+      const dirEntries = await fsp.readdir(brainRoot, { withFileTypes: true }).catch(() => null);
+      if (!dirEntries) return 0;
+
+      const convCandidates = await Promise.all(
+        dirEntries
+          .filter((d) => d.isDirectory() && !d.name.startsWith("."))
+          .map(async (d) => {
+            const full = path.join(brainRoot, d.name);
+            try {
+              const st = await fsp.stat(full);
+              return { name: d.name, full, mtimeMs: st.mtimeMs };
+            } catch {
+              return null;
+            }
+          })
+      );
+
+      const convDirs = convCandidates
+        .filter((x): x is { name: string; full: string; mtimeMs: number } => x !== null)
+        .sort((a, b) => b.mtimeMs - a.mtimeMs)
+        .slice(0, 24);
+
+      const MAX_TAIL_BYTES = 256 * 1024;
+
+      for (const conv of convDirs) {
+        const transcriptPath = path.join(conv.full, ".system_generated", "logs", "transcript.jsonl");
+        let stat;
+        try {
+          stat = await fsp.stat(transcriptPath);
+        } catch {
+          continue;
+        }
+        if (stat.size === 0 || stat.size > 48 * 1024 * 1024) continue;
+
+        const prevMeta = this.syncedTranscriptMeta.get(conv.name);
+        if (prevMeta && prevMeta.mtimeMs === stat.mtimeMs && prevMeta.size === stat.size) {
+          continue;
+        }
+
+        try {
+          let rawChunk = "";
+          if (stat.size <= MAX_TAIL_BYTES) {
+            rawChunk = await fsp.readFile(transcriptPath, "utf8");
+          } else {
+            const fh = await fsp.open(transcriptPath, "r");
+            try {
+              const buf = Buffer.allocUnsafe(MAX_TAIL_BYTES);
+              const offset = Math.max(0, stat.size - MAX_TAIL_BYTES);
+              const { bytesRead } = await fh.read(buf, 0, MAX_TAIL_BYTES, offset);
+              rawChunk = buf.subarray(0, bytesRead).toString("utf8");
+              const firstNewline = rawChunk.indexOf("\n");
+              if (firstNewline !== -1) {
+                rawChunk = rawChunk.slice(firstNewline + 1);
+              }
+            } finally {
+              await fh.close();
+            }
+          }
+
+          this.syncedTranscriptMeta.set(conv.name, { mtimeMs: stat.mtimeMs, size: stat.size });
+          const userPrompts = this.extractUserPromptsFromJsonlChunk(rawChunk);
+          if (userPrompts.length === 0) continue;
+
+          const entryId = `antigravity:${conv.name}`;
+          const combinedPrompt = userPrompts.slice(-14).join(" . ");
+          const prev = this.entries.find((e) => e.id === entryId);
+          if (prev && prev.prompt === combinedPrompt) continue;
+
+          const changed = this.upsertEntryInMemory({
+            id: entryId,
+            source: "antigravity",
+            title: userPrompts[0]?.slice(0, 64) || "Antigravity Session",
+            prompt: combinedPrompt,
+            timestamp: new Date(stat.mtimeMs).toISOString(),
+          });
+          if (changed) added += 1;
+        } catch {
+          // Skip unreadable conversation
+        }
+      }
+
+      if (added > 0) {
+        this.rebuild();
+        await this.saveToDiskAsync();
+      }
+    } catch {
+      // Ignore fs error
+    } finally {
+      this.syncingBrain = false;
+    }
+
+    return added;
+  }
+
   /**
    * Read-only scanner for local Antigravity brain directory (~/.gemini/antigravity/brain)
    * Pulls user prompts & conversation topics into the unified wallpaper knowledge graph.
@@ -516,47 +704,38 @@ export class AiMemoryHub {
         try {
           const stat = fs.statSync(transcriptPath);
           if (stat.size === 0 || stat.size > 24 * 1024 * 1024) continue;
-          const raw = fs.readFileSync(transcriptPath, "utf8");
-          const lines = raw.split("\n");
-          const userPrompts: string[] = [];
-
-          for (const line of lines) {
-            if (!line.includes("USER_INPUT")) continue;
-            try {
-              const obj = JSON.parse(line) as { type?: string; content?: string };
-              if (obj.type === "USER_INPUT" && typeof obj.content === "string") {
-                const reqMatch = obj.content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
-                const rawText = reqMatch?.[1] ?? obj.content;
-                const clean = rawText
-                  .replace(/<[^>]+>/g, " ")
-                  .replace(/\s+/g, " ")
-                  .trim();
-                if (clean.length >= 6) {
-                  userPrompts.push(clean.slice(0, 260));
-                }
-              }
-            } catch {
-              // Skip malformed line
-            }
+          const prevMeta = this.syncedTranscriptMeta.get(conv.name);
+          if (prevMeta && prevMeta.mtimeMs === stat.mtimeMs && prevMeta.size === stat.size) {
+            continue;
           }
-
+          const raw = fs.readFileSync(transcriptPath, "utf8");
+          this.syncedTranscriptMeta.set(conv.name, { mtimeMs: stat.mtimeMs, size: stat.size });
+          const userPrompts = this.extractUserPromptsFromJsonlChunk(raw);
           if (userPrompts.length === 0) continue;
           const entryId = `antigravity:${conv.name}`;
           const combinedPrompt = userPrompts.slice(-14).join(" . ");
           const prev = this.entries.find((e) => e.id === entryId);
           if (prev && prev.prompt === combinedPrompt) continue;
 
-          this.ingest({
-            id: entryId,
-            source: "antigravity",
-            title: userPrompts[0]?.slice(0, 64) || "Antigravity Session",
-            prompt: combinedPrompt,
-            timestamp: new Date(stat.mtimeMs).toISOString(),
-          });
-          added += 1;
+          if (
+            this.upsertEntryInMemory({
+              id: entryId,
+              source: "antigravity",
+              title: userPrompts[0]?.slice(0, 64) || "Antigravity Session",
+              prompt: combinedPrompt,
+              timestamp: new Date(stat.mtimeMs).toISOString(),
+            })
+          ) {
+            added += 1;
+          }
         } catch {
           // Skip unreadable conversation
         }
+      }
+
+      if (added > 0) {
+        this.saveToDisk();
+        this.rebuild();
       }
     } catch {
       // Ignore fs error
@@ -568,11 +747,16 @@ export class AiMemoryHub {
   public startLocalServer(port: number = AI_MEMORY_HUB_PORT): void {
     if (this.server) return;
 
-    // Initial read-only sync of Antigravity brain + periodic background sync every 2 minutes
-    this.syncAntigravityBrain();
+    // Tunda sinkronisasi awal 3.5 detik secara async non-blocking agar startup Dynamic Island 0ms instan!
+    this.bootSyncTimer = setTimeout(() => {
+      this.bootSyncTimer = null;
+      void this.syncAntigravityBrainAsync();
+    }, 3500);
+    this.bootSyncTimer.unref?.();
+
     this.syncTimer = setInterval(() => {
-      this.syncAntigravityBrain();
-    }, 120_000);
+      void this.syncAntigravityBrainAsync();
+    }, 180_000);
     this.syncTimer.unref?.();
 
     const server = http.createServer((req, res) => {
@@ -606,14 +790,20 @@ export class AiMemoryHub {
         const uiDir = path.resolve(path.dirname(path.dirname(this.storePath)), "desktop", "ui");
         const targetName = urlPath === "/wallpaper.js" ? "wallpaper.js" : "wallpaper.html";
         const filePath = path.join(uiDir, targetName);
-        if (fs.existsSync(filePath)) {
-          const ct = targetName.endsWith(".js")
-            ? "application/javascript; charset=utf-8"
-            : "text/html; charset=utf-8";
-          res.writeHead(200, { "Content-Type": ct, "Cache-Control": "no-store" });
-          res.end(fs.readFileSync(filePath, "utf8"));
-          return;
-        }
+        void fsp
+          .readFile(filePath, "utf8")
+          .then((content) => {
+            const ct = targetName.endsWith(".js")
+              ? "application/javascript; charset=utf-8"
+              : "text/html; charset=utf-8";
+            res.writeHead(200, { "Content-Type": ct, "Cache-Control": "no-store" });
+            res.end(content);
+          })
+          .catch(() => {
+            res.writeHead(404, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: "Not found" }));
+          });
+        return;
       }
 
       if (req.method === "GET" && urlPath === "/health") {
@@ -629,9 +819,10 @@ export class AiMemoryHub {
       }
 
       if (req.method === "POST" && urlPath === "/sync-antigravity") {
-        const added = this.syncAntigravityBrain();
-        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-        res.end(JSON.stringify({ ok: true, added, version: this.version }));
+        void this.syncAntigravityBrainAsync().then((added) => {
+          res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+          res.end(JSON.stringify({ ok: true, added, version: this.version }));
+        });
         return;
       }
 
@@ -743,6 +934,10 @@ export class AiMemoryHub {
   }
 
   public stopLocalServer(): void {
+    if (this.bootSyncTimer) {
+      clearTimeout(this.bootSyncTimer);
+      this.bootSyncTimer = null;
+    }
     if (this.syncTimer) {
       clearInterval(this.syncTimer);
       this.syncTimer = null;

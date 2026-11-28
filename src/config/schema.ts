@@ -11,7 +11,7 @@ export const LlmConfigSchema = z
       .default(
         "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
       ),
-    threads: z.number().int().min(1).max(8).default(4),
+    threads: z.number().int().min(1).max(12).default(4),
     contextSize: z.number().int().min(512).max(4096).default(2048),
     aiMode: z.enum(["offline", "hybrid"]).default("hybrid"),
     geminiApiKey: z.string().max(256).optional(),

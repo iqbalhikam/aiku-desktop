@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { loadOrCreateConfig } from "../config/loader.js";
 import { AiKuRpcWorker } from "../rpc/worker.js";
@@ -61,6 +62,11 @@ async function readRequestBody(req: http.IncomingMessage): Promise<string> {
 }
 
 async function startDesktopServer(): Promise<void> {
+  if (process.platform === "win32") {
+    try {
+      os.setPriority(process.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {}
+  }
   const noOpen = process.argv.includes("--no-open");
   const { config, configPath } = await loadOrCreateConfig();
   const worker = new AiKuRpcWorker(config, configPath);

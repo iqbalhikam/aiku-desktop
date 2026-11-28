@@ -244,12 +244,12 @@ export class OfflineVoiceCloneEngine {
 
   constructor(options: { modelsDir: string; threads?: number }) {
     this.modelsDir = path.resolve(options.modelsDir);
-    this.threads = Math.min(8, Math.max(4, options.threads ?? 6));
+    this.threads = Math.min(4, Math.max(2, options.threads ?? 4));
   }
 
   public updateOptions(options: { modelsDir: string; threads: number }): void {
     const nextDir = path.resolve(options.modelsDir);
-    const nextThreads = Math.min(8, Math.max(4, options.threads));
+    const nextThreads = Math.min(4, Math.max(2, options.threads));
     if (nextDir !== this.modelsDir || nextThreads !== this.threads) {
       this.modelsDir = nextDir;
       this.threads = nextThreads;
@@ -274,7 +274,11 @@ export class OfflineVoiceCloneEngine {
     }
   }
 
-  public async warmupEngine(activeProfileId?: string): Promise<void> {
+  public async warmupEngine(activeProfileId?: string, ttsMode?: TtsModeOption): Promise<void> {
+    // Jangan membebani RAM (~210 MB) & CPU dengan Piper/ONNX jika mode suara sedang memakai Manusia HD atau Sistem!
+    if (ttsMode && ttsMode !== "clone" && ttsMode !== "piper") {
+      return;
+    }
     if (this.warmupPromise) return this.warmupPromise;
 
     this.warmupPromise = (async () => {
@@ -284,7 +288,7 @@ export class OfflineVoiceCloneEngine {
 
         const warmBuf = await this.synthesizeBasePiperWav("siap", 1.03);
 
-        if (installed.openVoiceReady) {
+        if ((!ttsMode || ttsMode === "clone") && installed.openVoiceReady) {
           const session = await this.ensureColorSession();
           const decoded = decodeWavBuffer(warmBuf);
           const samples22k = resampleAudio(decoded.samples, decoded.sampleRate, OPENVOICE_SAMPLE_RATE);

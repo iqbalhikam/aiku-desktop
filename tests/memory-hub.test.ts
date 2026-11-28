@@ -59,4 +59,26 @@ describe("AiMemoryHub (Unified Cross-AI Graph & Custom Nodes)", () => {
     expect(afterDel.nodes.some((n) => n.isCustom && n.label === "Proyek aiku")).toBe(false);
     expect(afterDel.sourceCounts.custom).toBe(0);
   });
+
+  it("incrementally syncs Antigravity brain transcripts asynchronously and skips unchanged files", async () => {
+    const base = makeTempBase();
+    const brainDir = makeTempBase();
+    const convLogDir = path.join(brainDir, "conv-1", ".system_generated", "logs");
+    fs.mkdirSync(convLogDir, { recursive: true });
+    const transcriptPath = path.join(convLogDir, "transcript.jsonl");
+    fs.writeFileSync(
+      transcriptPath,
+      `${JSON.stringify({ type: "USER_INPUT", content: "<USER_REQUEST>Optimasi Tauri Rust desktop tanpa lag</USER_REQUEST>" })}\n`,
+      "utf8"
+    );
+
+    const hub = new AiMemoryHub(base);
+    const firstAdded = await hub.syncAntigravityBrainAsync(brainDir);
+    expect(firstAdded).toBe(1);
+    expect(hub.getSnapshot().sourceCounts.antigravity).toBe(1);
+
+    // Second run with identical mtime & size should skip reading and add 0
+    const secondAdded = await hub.syncAntigravityBrainAsync(brainDir);
+    expect(secondAdded).toBe(0);
+  });
 });

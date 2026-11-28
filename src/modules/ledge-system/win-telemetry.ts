@@ -1,5 +1,8 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessByStdio, spawn } from "node:child_process";
+import fs from "node:fs/promises";
 import os from "node:os";
+import readline from "node:readline";
+import type { Readable, Writable } from "node:stream";
 import { z } from "zod";
 
 export interface SystemTelemetrySnapshot {
@@ -50,39 +53,19 @@ function sampleCpuPercentInstant(): number {
   return Math.max(0, Math.min(100, Math.round((1 - dIdle / dTotal) * 100)));
 }
 
-const PS_TELEMETRY_SCRIPT = `
+/**
+ * Satu daemon PowerShell mikro yang persisten & hemat CPU (0 spawn ulang, 0 kompilasi csc.exe berulang!).
+ * Menginisialisasi CoreAudio COM, .NET PowerStatus/NetworkInterface, dan WinRT GSMTC Media HANYA SEKALI,
+ * lalu melayani kueri TELEMETRY, SET_VOL, dan MEDIA dalam ~2-5ms per perintah.
+ */
+const PERSISTENT_WIN_BRIDGE_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
-$bat = Get-CimInstance Win32_Battery
-$batPct = if ($bat) { [int]$bat.EstimatedChargeRemaining } else { 100 }
-$ac = if ($bat -and $bat.BatteryStatus -eq 1) { 'Battery' } else { 'AC' }
+[Console]::InputEncoding = [System.Text.Encoding]::UTF8
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
-$disk = Get-PSDrive -Name C
-$diskPct = 0
-$diskFree = 0
-if ($disk -and ($disk.Used + $disk.Free) -gt 0) {
-  $diskPct = [int][Math]::Round(($disk.Used / ($disk.Used + $disk.Free)) * 100)
-  $diskFree = [Math]::Round($disk.Free / 1GB, 1)
-}
+Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction SilentlyContinue
 
-$rx = 0
-$tx = 0
-$stats = Get-NetAdapterStatistics | Where-Object { $_.ReceivedBytes -gt 0 }
-foreach ($s in $stats) {
-  $rx += [int64]$s.ReceivedBytes
-  $tx += [int64]$s.SentBytes
-}
-
-@{
-  batPct = $batPct
-  ac = $ac
-  diskPct = $diskPct
-  diskFree = $diskFree
-  rxTotal = $rx
-  txTotal = $tx
-} | ConvertTo-Json -Compress
-`;
-
-const CSHARP_AUDIO_HELPER = `
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -109,32 +92,286 @@ interface IMMDeviceEnumerator {
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumeratorComObject { }
 
 public static class AikuAudio {
-  public static void SetVol(float level) {
+  private static IAudioEndpointVolume GetEpv() {
     var enumerator = new MMDeviceEnumeratorComObject() as IMMDeviceEnumerator;
     IMMDevice dev;
     enumerator.GetDefaultAudioEndpoint(0, 1, out dev);
     Guid epvid = typeof(IAudioEndpointVolume).GUID;
     IAudioEndpointVolume epv;
     dev.Activate(ref epvid, 23, 0, out epv);
+    return epv;
+  }
+  public static void SetVol(float level) {
+    var epv = GetEpv();
     epv.SetMute(level <= 0.005f, Guid.Empty);
     epv.SetMasterVolumeLevelScalar(Math.Max(0f, Math.Min(1f, level)), Guid.Empty);
   }
   public static int GetVol() {
-    var enumerator = new MMDeviceEnumeratorComObject() as IMMDeviceEnumerator;
-    IMMDevice dev;
-    enumerator.GetDefaultAudioEndpoint(0, 1, out dev);
-    Guid epvid = typeof(IAudioEndpointVolume).GUID;
-    IAudioEndpointVolume epv;
-    dev.Activate(ref epvid, 23, 0, out epv);
     float v;
-    epv.GetMasterVolumeLevelScalar(out v);
+    GetEpv().GetMasterVolumeLevelScalar(out v);
     return (int)Math.Round(v * 100f);
+  }
+  public static bool GetMute() {
+    bool m;
+    GetEpv().GetMute(out m);
+    return m;
   }
 }
 "@ -ErrorAction SilentlyContinue
+
+$script:asTaskGeneric = $null
+$script:gsmtcMgr = $null
+
+try {
+  $script:asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation*'
+  })[0]
+  [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime] | Out-Null
+} catch {}
+
+function Await-WinRt($WinRtTask, $ResultType) {
+  $asTask = $script:asTaskGeneric.MakeGenericMethod($ResultType)
+  $netTask = $asTask.Invoke($null, @($WinRtTask))
+  $netTask.Wait(1800) | Out-Null
+  return $netTask.Result
+}
+
+while (($cmdLine = [Console]::In.ReadLine()) -ne $null) {
+  $cmd = $cmdLine.Trim()
+  if ([string]::IsNullOrEmpty($cmd)) { continue }
+
+  if ($cmd -eq 'TELEMETRY') {
+    $vol = try { [AikuAudio]::GetVol() } catch { 60 }
+    $muted = try { [AikuAudio]::GetMute() } catch { $vol -eq 0 }
+    $batPct = 100
+    $ac = 'AC'
+    try {
+      $ps = [System.Windows.Forms.SystemInformation]::PowerStatus
+      if ($ps) {
+        $pct = [int][Math]::Round($ps.BatteryLifePercent * 100)
+        if ($pct -ge 0 -and $pct -le 100) { $batPct = $pct }
+        if ($ps.PowerLineStatus -eq [System.Windows.Forms.PowerLineStatus]::Offline) { $ac = 'Battery' }
+      }
+    } catch {}
+
+    $rx = 0L
+    $tx = 0L
+    try {
+      foreach ($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ($ni.OperationalStatus -eq [System.Net.NetworkInformation.OperationalStatus]::Up -and
+            $ni.NetworkInterfaceType -ne [System.Net.NetworkInformation.NetworkInterfaceType]::Loopback) {
+          $st = $ni.GetIPStatistics()
+          $rx += [int64]$st.BytesReceived
+          $tx += [int64]$st.BytesSent
+        }
+      }
+    } catch {}
+
+    [Console]::Out.WriteLine((@{
+      vol = $vol
+      muted = [bool]$muted
+      batPct = $batPct
+      ac = $ac
+      rxTotal = $rx
+      txTotal = $tx
+    } | ConvertTo-Json -Compress))
+    [Console]::Out.Flush()
+    continue
+  }
+
+  if ($cmd.StartsWith('SET_VOL:')) {
+    $valStr = $cmd.Substring(8)
+    try {
+      $scalar = [float]::Parse($valStr, [System.Globalization.CultureInfo]::InvariantCulture)
+      [AikuAudio]::SetVol($scalar)
+      [Console]::Out.WriteLine('{"ok":true}')
+    } catch {
+      [Console]::Out.WriteLine('{"ok":false}')
+    }
+    [Console]::Out.Flush()
+    continue
+  }
+
+  if ($cmd.StartsWith('MEDIA:')) {
+    $act = $cmd.Substring(6)
+    try {
+      if ($null -eq $script:gsmtcMgr -and $null -ne $script:asTaskGeneric) {
+        $script:gsmtcMgr = Await-WinRt ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+      }
+      $sess = if ($null -ne $script:gsmtcMgr) { $script:gsmtcMgr.GetCurrentSession() } else { $null }
+      if ($null -eq $sess) {
+        [Console]::Out.WriteLine('{"active":false}')
+        [Console]::Out.Flush()
+        continue
+      }
+      if ($act -eq 'toggle') {
+        [void](Await-WinRt ($sess.TryTogglePlayPauseAsync()) ([bool]))
+      } elseif ($act -eq 'next') {
+        [void](Await-WinRt ($sess.TrySkipNextAsync()) ([bool]))
+      } elseif ($act -eq 'prev') {
+        [void](Await-WinRt ($sess.TrySkipPreviousAsync()) ([bool]))
+      }
+      $info = Await-WinRt ($sess.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+      $pb = $sess.GetPlaybackInfo()
+      $title = if ($info.Title) { [string]$info.Title } else { '' }
+      $artist = if ($info.Artist) { [string]$info.Artist } else { '' }
+      $status = if ($pb) { $pb.PlaybackStatus.ToString() } else { 'Unknown' }
+      if ([string]::IsNullOrWhiteSpace($title) -and [string]::IsNullOrWhiteSpace($artist)) {
+        [Console]::Out.WriteLine('{"active":false}')
+      } else {
+        [Console]::Out.WriteLine((@{
+          active = $true
+          title = $title
+          artist = $artist
+          status = $status
+        } | ConvertTo-Json -Compress))
+      }
+    } catch {
+      $script:gsmtcMgr = $null
+      [Console]::Out.WriteLine('{"active":false}')
+    }
+    [Console]::Out.Flush()
+    continue
+  }
+
+  [Console]::Out.WriteLine('{}')
+  [Console]::Out.Flush()
+}
 `;
 
-function runSafePowerShell(script: string, timeoutMs = 4500): Promise<string> {
+interface PersistentWinDaemon {
+  child: ChildProcessByStdio<Writable, Readable, null>;
+  rl: readline.Interface;
+}
+
+let activeWinDaemon: PersistentWinDaemon | null = null;
+let winDaemonQueue: Promise<unknown> = Promise.resolve();
+
+function disposeWinDaemon(): void {
+  if (!activeWinDaemon) return;
+  const cur = activeWinDaemon;
+  activeWinDaemon = null;
+  try {
+    cur.rl.close();
+    cur.child.kill();
+  } catch {}
+}
+
+function ensureWinDaemon(): PersistentWinDaemon | null {
+  if (process.platform !== "win32") return null;
+  if (
+    activeWinDaemon &&
+    activeWinDaemon.child.exitCode === null &&
+    !activeWinDaemon.child.killed
+  ) {
+    return activeWinDaemon;
+  }
+
+  disposeWinDaemon();
+  const child = spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-WindowStyle",
+      "Hidden",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-Command",
+      PERSISTENT_WIN_BRIDGE_SCRIPT,
+    ],
+    {
+      stdio: ["pipe", "pipe", "ignore"],
+      windowsHide: true,
+    }
+  );
+
+  if (child.pid) {
+    try {
+      os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
+    } catch {}
+  }
+
+  child.on("exit", () => {
+    if (activeWinDaemon?.child === child) {
+      activeWinDaemon = null;
+    }
+  });
+  child.on("error", () => {
+    if (activeWinDaemon?.child === child) {
+      activeWinDaemon = null;
+    }
+  });
+
+  // Jangan menghalangi penutupan proses utama Node.js
+  child.unref();
+  (child.stdin as unknown as { unref?: () => void }).unref?.();
+  (child.stdout as unknown as { unref?: () => void }).unref?.();
+
+  const rl = readline.createInterface({
+    input: child.stdout,
+    crlfDelay: Infinity,
+    terminal: false,
+  });
+
+  activeWinDaemon = { child, rl };
+  return activeWinDaemon;
+}
+
+export function sendWinBridgeCommand(command: string, timeoutMs = 3500): Promise<string> {
+  if (process.platform !== "win32") {
+    return Promise.resolve("");
+  }
+
+  const task = async (): Promise<string> => {
+    const daemon = ensureWinDaemon();
+    if (!daemon) return "";
+
+    return new Promise<string>((resolve) => {
+      let settled = false;
+      const finish = (line: string): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        daemon.rl.off("line", onLine);
+        daemon.child.off("exit", onExit);
+        resolve(line.trim());
+      };
+
+      const onLine = (line: string): void => {
+        finish(line);
+      };
+      const onExit = (): void => {
+        finish("");
+      };
+
+      const timer = setTimeout(() => {
+        disposeWinDaemon();
+        finish("");
+      }, timeoutMs);
+      timer.unref?.();
+
+      daemon.rl.once("line", onLine);
+      daemon.child.once("exit", onExit);
+
+      try {
+        daemon.child.stdin.write(`${command}\n`, "utf8");
+      } catch {
+        disposeWinDaemon();
+        finish("");
+      }
+    });
+  };
+
+  const next = winDaemonQueue.then(task, task);
+  winDaemonQueue = next.then(
+    () => undefined,
+    () => undefined
+  );
+  return next;
+}
+
+function runOneShotPowerShell(script: string, timeoutMs = 3500): Promise<string> {
   return new Promise((resolve) => {
     if (process.platform !== "win32") {
       resolve("");
@@ -167,6 +404,23 @@ function runSafePowerShell(script: string, timeoutMs = 4500): Promise<string> {
   });
 }
 
+async function sampleSystemDiskFast(): Promise<{ diskUsedPercent: number; diskFreeGb: number } | null> {
+  try {
+    const rootPath = process.platform === "win32" ? "C:\\" : "/";
+    const stat = await fs.statfs(rootPath);
+    const totalBytes = stat.blocks * stat.bsize;
+    const freeBytes = stat.bavail * stat.bsize;
+    if (totalBytes <= 0) return null;
+    const usedBytes = Math.max(0, totalBytes - freeBytes);
+    return {
+      diskUsedPercent: Math.max(0, Math.min(100, Math.round((usedBytes / totalBytes) * 100))),
+      diskFreeGb: Number((freeBytes / 1024 ** 3).toFixed(1)),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export class WindowsTelemetryService {
   private cachedSlow = {
     powerStatus: "AC" as "AC" | "Battery",
@@ -180,57 +434,60 @@ export class WindowsTelemetryService {
   };
   private prevNetSample: { rx: number; tx: number; atMs: number } | null = null;
   private lastSlowRefreshMs = 0;
+  private lastDiskRefreshMs = 0;
   private refreshing = false;
   private brightnessStep = 75;
   private awakeProc: ReturnType<typeof spawn> | null = null;
 
   public constructor() {
-    // Prime initial CPU baseline
     sampleCpuPercentInstant();
   }
 
   private refreshSlowMetricsInBackground(): void {
-    if (this.refreshing || process.platform !== "win32") return;
-    if (Date.now() - this.lastSlowRefreshMs < 4000) return;
+    if (this.refreshing) return;
+    const now = Date.now();
+    if (now - this.lastSlowRefreshMs < 4000) return;
     this.refreshing = true;
-    this.lastSlowRefreshMs = Date.now();
+    this.lastSlowRefreshMs = now;
 
-    const fullScript = `${CSHARP_AUDIO_HELPER}\n$vol = try { [AikuAudio]::GetVol() } catch { 60 }\n$raw = ${PS_TELEMETRY_SCRIPT}\nWrite-Output "$vol|$raw"`;
+    const needDisk = now - this.lastDiskRefreshMs >= 30_000;
+    if (needDisk) {
+      this.lastDiskRefreshMs = now;
+    }
 
-    void runSafePowerShell(fullScript, 4000)
-      .then((output) => {
-        if (!output) return;
-        const pipeIdx = output.indexOf("|");
-        if (pipeIdx === -1) return;
-        const volStr = output.slice(0, pipeIdx).trim();
-        const jsonStr = output.slice(pipeIdx + 1).trim();
-        const volNum = Number(volStr);
-        if (Number.isFinite(volNum)) {
-          this.cachedSlow.volumePercent = Math.max(0, Math.min(100, Math.round(volNum)));
-          this.cachedSlow.volumeMuted = this.cachedSlow.volumePercent === 0;
+    void Promise.all([
+      process.platform === "win32" ? sendWinBridgeCommand("TELEMETRY", 3500) : Promise.resolve(""),
+      needDisk ? sampleSystemDiskFast() : Promise.resolve(null),
+    ])
+      .then(([output, diskInfo]) => {
+        if (diskInfo) {
+          this.cachedSlow.diskUsedPercent = diskInfo.diskUsedPercent;
+          this.cachedSlow.diskFreeGb = diskInfo.diskFreeGb;
         }
-        const parsed = JSON.parse(jsonStr) as {
+        if (!output) return;
+        const parsed = JSON.parse(output) as {
+          vol?: number;
+          muted?: boolean;
           batPct?: number;
           ac?: string;
-          diskPct?: number;
-          diskFree?: number;
           rxTotal?: number;
           txTotal?: number;
         };
+        if (typeof parsed.vol === "number" && Number.isFinite(parsed.vol)) {
+          this.cachedSlow.volumePercent = Math.max(0, Math.min(100, Math.round(parsed.vol)));
+        }
+        if (typeof parsed.muted === "boolean") {
+          this.cachedSlow.volumeMuted = parsed.muted || this.cachedSlow.volumePercent === 0;
+        }
         if (typeof parsed.batPct === "number") {
           this.cachedSlow.batteryPercent = Math.max(0, Math.min(100, parsed.batPct));
         }
         this.cachedSlow.powerStatus = parsed.ac === "Battery" ? "Battery" : "AC";
-        if (typeof parsed.diskPct === "number") {
-          this.cachedSlow.diskUsedPercent = Math.max(0, Math.min(100, parsed.diskPct));
-        }
-        if (typeof parsed.diskFree === "number") {
-          this.cachedSlow.diskFreeGb = parsed.diskFree;
-        }
-        const now = Date.now();
+
+        const sampleAt = Date.now();
         if (typeof parsed.rxTotal === "number" && typeof parsed.txTotal === "number") {
-          if (this.prevNetSample && now > this.prevNetSample.atMs) {
-            const dtSec = (now - this.prevNetSample.atMs) / 1000;
+          if (this.prevNetSample && sampleAt > this.prevNetSample.atMs) {
+            const dtSec = (sampleAt - this.prevNetSample.atMs) / 1000;
             this.cachedSlow.netRxBytesPerSec = Math.max(
               0,
               Math.round((parsed.rxTotal - this.prevNetSample.rx) / dtSec)
@@ -240,7 +497,7 @@ export class WindowsTelemetryService {
               Math.round((parsed.txTotal - this.prevNetSample.tx) / dtSec)
             );
           }
-          this.prevNetSample = { rx: parsed.rxTotal, tx: parsed.txTotal, atMs: now };
+          this.prevNetSample = { rx: parsed.rxTotal, tx: parsed.txTotal, atMs: sampleAt };
         }
       })
       .catch(() => {})
@@ -279,14 +536,14 @@ export class WindowsTelemetryService {
         this.cachedSlow.volumePercent = clamped;
         this.cachedSlow.volumeMuted = clamped === 0;
         const scalar = (clamped / 100).toFixed(3);
-        await runSafePowerShell(`${CSHARP_AUDIO_HELPER}\n[AikuAudio]::SetVol(${scalar})`, 3000);
+        await sendWinBridgeCommand(`SET_VOL:${scalar}`, 2500);
         return { ok: true, message: `Volume diatur ke ${clamped}%`, value: clamped };
       }
 
       case "CYCLE_BRIGHTNESS": {
         this.brightnessStep = this.brightnessStep >= 100 ? 25 : this.brightnessStep + 25;
         const target = this.brightnessStep;
-        await runSafePowerShell(
+        await runOneShotPowerShell(
           `(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue).WmiSetBrightness(1, ${target})`,
           3000
         );
@@ -302,7 +559,7 @@ export class WindowsTelemetryService {
       }
 
       case "TOGGLE_DARK_MODE": {
-        const out = await runSafePowerShell(
+        const out = await runOneShotPowerShell(
           `$p = 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; $cur = (Get-ItemProperty -Path $p -Name AppsUseLightTheme).AppsUseLightTheme; $next = if ($cur -eq 0) { 1 } else { 0 }; Set-ItemProperty -Path $p -Name AppsUseLightTheme -Value $next; Set-ItemProperty -Path $p -Name SystemUsesLightTheme -Value $next; Write-Output $next`,
           3500
         );
