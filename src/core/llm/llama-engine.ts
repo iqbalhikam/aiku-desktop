@@ -65,7 +65,8 @@ export interface LocalLlamaEngineOptions {
   onDownloadProgress?: (progress: DownloadProgress) => void;
 }
 
-const IDLE_UNLOAD_MS = 600_000;
+// Otomatis lepas model ~2.6 GB dari RAM setelah 2 menit tidak ada obrolan AI lokal
+const IDLE_UNLOAD_MS = 120_000;
 
 function hasDiscreteNvidiaDriver(): boolean {
   if (process.platform !== "win32") return false;

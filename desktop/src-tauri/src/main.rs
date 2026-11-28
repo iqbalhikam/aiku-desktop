@@ -49,6 +49,12 @@ extern "system" {
     fn GetWindowRect(hwnd: Hwnd, lp_rect: *mut WinRect) -> i32;
     fn GetDpiForWindow(hwnd: Hwnd) -> u32;
     fn SetWindowDisplayAffinity(hwnd: Hwnd, dw_affinity: u32) -> i32;
+    fn GetCurrentProcess() -> Hwnd;
+    fn SetProcessWorkingSetSize(
+        h_process: Hwnd,
+        dw_minimum_working_set_size: usize,
+        dw_maximum_working_set_size: usize,
+    ) -> i32;
 }
 
 #[cfg(target_os = "windows")]
@@ -256,7 +262,8 @@ impl NodeRpcBridge {
         }
 
         let mut cmd = Command::new("node");
-        cmd.arg(&worker_script)
+        cmd.arg("--max-old-space-size=256")
+            .arg(&worker_script)
             .current_dir(&project_root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -929,6 +936,19 @@ fn complete_screen_region(
 }
 
 #[tauri::command]
+fn trim_working_set() -> bool {
+    #[cfg(target_os = "windows")]
+    unsafe {
+        let proc = GetCurrentProcess();
+        SetProcessWorkingSetSize(proc, usize::MAX, usize::MAX) != 0
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
 fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
     state.bridge.shutdown();
     app.exit(0);
@@ -997,6 +1017,7 @@ fn main() {
             set_capture_stealth,
             pick_screen_region,
             complete_screen_region,
+            trim_working_set,
             quit_app
         ])
         .build(tauri::generate_context!())

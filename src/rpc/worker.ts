@@ -100,6 +100,7 @@ const RpcRequestSchema = z
       "rollback",
       "setupModel",
       "warmupModel",
+      "unloadModel",
       "resetChat",
       "quickTldr",
       "formatClipboard",
@@ -558,6 +559,7 @@ export class AiKuRpcWorker {
           autoStartOnBoot: regAutoStart || this.config.autoStartOnBoot,
           hotkey: this.config.hotkey,
           modelReady,
+          modelLoaded: this.llmEngine.isLoaded(),
           modelFileName: this.config.llm.modelFileName,
           availableModels,
           activeDownload: this.activeDownload,
@@ -862,6 +864,11 @@ export class AiKuRpcWorker {
             .catch(() => {});
         }
         return { warmed };
+      }
+
+      case "unloadModel": {
+        await this.llmEngine.disposeNow();
+        return { unloaded: true, modelLoaded: false };
       }
 
       case "resetChat": {

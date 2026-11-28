@@ -2102,12 +2102,7 @@ function setIslandState(state) {
     setBrowserSearchInputMode(false);
     updateWelcomeCard();
     syncWelcomeVisibility();
-    // Predictive Pre-Warm ber-cooldown (30s) agar buka-tutup palette tidak memicu IPC berulang
-    const nowMs = Date.now();
-    if (nowMs - lastPaletteWarmupMs >= 30_000) {
-      lastPaletteWarmupMs = nowMs;
-      void rpc("warmupModel").catch(() => {});
-    }
+    // Hemat RAM: TIDAK lagi memuat model LLM 2.6 GB hanya saat membuka palette (dimuat 100% on-demand saat chat!)
     setTimeout(() => document.getElementById("palette-input")?.focus(), 70);
   }
 }
@@ -2314,6 +2309,46 @@ async function rpc(method, params = {}) {
   return payload.result;
 }
 
+function syncLocalAiRamLiveControl(modelLoaded) {
+  if (!modelLoaded) {
+    window.aikuLiveControls?.remove("local-ai-ram");
+    return;
+  }
+  window.aikuLiveControls?.upsert("local-ai-ram", {
+    priority: 48,
+    variant: "neutral",
+    iconKey: "ai-ram-on",
+    iconHtml: HOVER_SVG_ICONS.cpu,
+    title: "AI Lokal Aktif",
+    meta: "RAM",
+    tip: "Model AI lokal sedang dimuat di RAM (otomatis dilepas setelah 2 menit idle)",
+    onOpen: () => {
+      setIslandState("palette");
+      ledgeHub?.switchTab("ai");
+    },
+    actions: [
+      {
+        id: "unload",
+        label: "Lepas RAM",
+        tone: "amber",
+        tip: "Kosongkan model AI lokal dari RAM sekarang (~2.5 GB hemat)",
+        onClick: async () => {
+          try {
+            await rpc("unloadModel");
+            if (typeof invoke === "function") {
+              void invoke("trim_working_set").catch(() => {});
+            }
+            syncLocalAiRamLiveControl(false);
+            showToast("RAM AI lokal berhasil dilepas!", "ok");
+          } catch (err) {
+            showToast(`Gagal melepas RAM AI: ${err}`, "err");
+          }
+        },
+      },
+    ],
+  });
+}
+
 async function refreshStatus() {
   try {
     const status = await rpc("getStatus");
@@ -2346,6 +2381,7 @@ async function refreshStatus() {
       document.getElementById("idle-label").textContent = status.modelReady ? "aiku" : "Setup AI";
     }
     document.getElementById("inspector-sandbox").textContent = `Sandbox: ${status.primarySandbox}`;
+    syncLocalAiRamLiveControl(Boolean(status.modelLoaded));
     updateWelcomeCard(status, count);
   } catch (err) {
     showToast(`Status error: ${err}`, "err");
@@ -5230,11 +5266,10 @@ function initModernHoverTooltips() {
   runBootWelcomeAnimation();
   trackHitBoxForMs(900);
   void refreshStatus();
-  // Pre-warm Qwen + preload System Prompt KV-Cache di latar belakang tanpa memblokir antrean IPC!
-  setTimeout(() => {
-    lastPaletteWarmupMs = Date.now();
-    void rpc("warmupModel").catch(() => {});
-  }, 1100);
+  // Mode Hemat RAM: JANGAN pre-warm model LLM 2.6 GB saat startup — hanya muat on-demand saat benar-benar chat AI lokal!
+  if (typeof invoke === "function") {
+    setTimeout(() => void invoke("trim_working_set").catch(() => {}), 2500);
+  }
 
   // Mulai siaga Wake Word "Halo aiKu" otomatis (tanpa klik tombol mic!)
   if (wakeWordEnabled) {
