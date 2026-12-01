@@ -65,7 +65,7 @@ const BRAND_SHORTCUT_SVGS = {
   OPEN_WHATSAPP: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#25D366"/><path d="M9.5 8.5c.3-.5.7-.5 1 0l.8 1.6c.2.4.1.8-.2 1.1l-.5.5c.5 1 1.3 1.8 2.3 2.3l.5-.5c.3-.3.7-.4 1.1-.2l1.6.8c.5.3.5.7 0 1-.8.8-2 1-3.2.5-2.1-.9-4.1-2.9-5-5-.5-1.2-.3-2.4.6-3.1Z" fill="#FFFFFF"/></svg>`,
 };
 
-const AIKU_ACOUSTIC_LOGO_SVG = `<svg class="gemini-spark aiku-wave-mark" viewBox="0 0 20 18" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="2.2" height="7" rx="1.1" fill="currentColor"/><rect x="6.6" y="2" width="2.2" height="14" rx="1.1" fill="currentColor"/><rect x="11.2" y="4" width="2.2" height="10" rx="1.1" fill="currentColor"/><rect x="15.8" y="6.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.65"/></svg>`;
+const AIKU_ACOUSTIC_LOGO_SVG = `<svg class="gemini-spark aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>`;
 
 function getShortcutIconSvg(sc) {
   if (sc && sc.type === "app" && BRAND_SHORTCUT_SVGS[sc.target]) {

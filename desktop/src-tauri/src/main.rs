@@ -6,9 +6,21 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// Saklar global pelacakan kursor layar penuh untuk Mini Companion (dimatikan saat companion off).
+static COMPANION_TRACKING: AtomicBool = AtomicBool::new(true);
+
+/// Payload posisi kursor global relatif terhadap kanvas island (logical px).
+#[derive(Clone, Copy, Serialize)]
+struct GlobalCursorPayload {
+    x: f64,
+    y: f64,
+    sw: f64,
+    sh: f64,
+}
 use tauri::{
     Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
@@ -628,6 +640,8 @@ fn spawn_island_daemon(
             let mut prev_mouse_down = false;
             let mut sleep_ms: u64 = 32;
             let mut last_display_sig: (i32, i32, u32) = (0, 0, 0);
+            let mut last_cursor_pt: (i32, i32) = (i32::MIN, i32::MIN);
+            let mut last_cursor_emit = Instant::now();
 
             loop {
                 std::thread::sleep(Duration::from_millis(sleep_ms));
@@ -755,6 +769,27 @@ fn spawn_island_daemon(
                     }
                 }
 
+                // Broadcast posisi kursor layar penuh (hanya bila bergerak, maks ~30 Hz) agar
+                // Mini Companion bisa mengikuti kursor di SELURUH layar, bukan cuma di area island.
+                if COMPANION_TRACKING.load(Ordering::Relaxed)
+                    && (pt.x, pt.y) != last_cursor_pt
+                    && last_cursor_emit.elapsed() >= Duration::from_millis(30)
+                {
+                    last_cursor_pt = (pt.x, pt.y);
+                    last_cursor_emit = Instant::now();
+                    if let Some(window) = app_handle.get_webview_window("main") {
+                        let _ = window.emit(
+                            "global-cursor",
+                            GlobalCursorPayload {
+                                x: rel_x,
+                                y: rel_y,
+                                sw: cur_sig.0 as f64 / scale,
+                                sh: cur_sig.1 as f64 / scale,
+                            },
+                        );
+                    }
+                }
+
                 let interactive = hb.dragging || in_island || in_toast;
                 let should_ignore = !interactive;
 
@@ -773,6 +808,17 @@ fn spawn_island_daemon(
                 if mouse_down && !prev_mouse_down && !interactive {
                     if let Some(window) = app_handle.get_webview_window("main") {
                         let _ = window.emit("island-blur", ());
+                        if COMPANION_TRACKING.load(Ordering::Relaxed) {
+                            let _ = window.emit(
+                                "global-cursor-click",
+                                GlobalCursorPayload {
+                                    x: rel_x,
+                                    y: rel_y,
+                                    sw: cur_sig.0 as f64 / scale,
+                                    sh: cur_sig.1 as f64 / scale,
+                                },
+                            );
+                        }
                     }
                 }
                 prev_mouse_down = mouse_down;
@@ -1068,6 +1114,12 @@ fn read_dropped_files(paths: Vec<String>) -> Result<Vec<DroppedFilePayload>, Str
 }
 
 #[tauri::command]
+fn set_companion_tracking(enabled: bool) -> bool {
+    COMPANION_TRACKING.store(enabled, Ordering::Relaxed);
+    enabled
+}
+
+#[tauri::command]
 fn trim_working_set() -> bool {
     #[cfg(target_os = "windows")]
     unsafe {
@@ -1155,6 +1207,7 @@ fn main() {
             complete_screen_region,
             read_dropped_files,
             trim_working_set,
+            set_companion_tracking,
             quit_app
         ])
         .build(tauri::generate_context!())

@@ -54,6 +54,21 @@
           <line x1="10.8" y1="4.4" x2="16.6" y2="6.0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
           <line x1="27.2" y1="4.4" x2="21.4" y2="6.0" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
         </g>
+
+        <!-- Wink: mata kanan menutup (;) -->
+        <path class="cmp-wink-arc" d="M21.6 10.2c1.1-2 4.1-2 5.2 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+
+        <!-- Love: mata hati (<3 <3) -->
+        <g class="cmp-hearts">
+          <path d="M13.8 12.6l-2.6-2.6a1.55 1.55 0 0 1 2.6-1.7 1.55 1.55 0 0 1 2.6 1.7z" fill="#fb7185" />
+          <path d="M24.2 12.6l-2.6-2.6a1.55 1.55 0 0 1 2.6-1.7 1.55 1.55 0 0 1 2.6 1.7z" fill="#fb7185" />
+        </g>
+
+        <!-- Dizzy: mata silang (x x) -->
+        <g class="cmp-dizzy-eyes">
+          <path d="M11.8 6.8l3.6 3.6M15.4 6.8l-3.6 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path d="M22.2 6.8l3.6 3.6M25.8 6.8l-3.6 3.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </g>
       </g>
 
       <!-- Overheated Sweat Drop -->
@@ -135,11 +150,26 @@
         }
         slotBtn.classList.add("is-blinking");
         previewEl?.classList.add("is-blinking");
+        // ~22% peluang kedip ganda agar terasa lebih natural
+        const doubleBlink = Math.random() < 0.22;
         blinkResetTimer = setTimeout(() => {
           blinkResetTimer = null;
           slotBtn.classList.remove("is-blinking");
           previewEl?.classList.remove("is-blinking");
-          scheduleNextBlink();
+          if (!doubleBlink) {
+            scheduleNextBlink();
+            return;
+          }
+          blinkResetTimer = setTimeout(() => {
+            slotBtn.classList.add("is-blinking");
+            previewEl?.classList.add("is-blinking");
+            blinkResetTimer = setTimeout(() => {
+              blinkResetTimer = null;
+              slotBtn.classList.remove("is-blinking");
+              previewEl?.classList.remove("is-blinking");
+              scheduleNextBlink();
+            }, 120);
+          }, 150);
         }, 135);
       }, nextDelayMs);
     }
@@ -174,13 +204,26 @@
       if (islandEl) islandEl.dataset.companionOn = enabled ? "1" : "0";
       if (toggleChk) toggleChk.checked = enabled;
 
+      // Matikan broadcast kursor global di daemon Rust saat companion dimatikan (0 overhead)
+      const tauriInvoke = window.__TAURI__?.core?.invoke;
+      if (typeof tauriInvoke === "function") {
+        void tauriInvoke("set_companion_tracking", { enabled }).catch(() => {});
+      }
+
       if (enabled) {
         scheduleNextBlink();
         startSlowPolling();
+        scheduleIdleGlance();
         void syncFromBackend();
       } else {
         clearBlinkTimers();
         stopSlowPolling();
+        clearIdleGlance();
+        setEyes(0, 0);
+        if (cursorNear) {
+          cursorNear = false;
+          eachFace((el) => el.classList.remove("is-near"));
+        }
       }
       bridge?.trackHitBox?.(260);
     }
@@ -224,61 +267,232 @@
       }
     }
 
-    // Interaksi klik singkat -> ekspresi senang / kaget kecil tanpa membuka palette penuh
+    // ------------------------------------------------------------------
+    // Reaksi ekspresif (klik, hover, kaget, pusing) — semua murni class CSS
+    // ------------------------------------------------------------------
+    const REACTION_CLASSES = ["is-reacting", "is-winking", "is-love", "is-dizzy", "is-startled"];
+    const CLICK_REACTIONS = ["is-reacting", "is-winking", "is-love"];
+    let clickReactionIdx = 0;
+    let recentClicks = [];
+
+    function eachFace(fn) {
+      fn(slotBtn);
+      if (previewEl) fn(previewEl);
+    }
+
+    function isDormant() {
+      return !enabled || document.hidden || currentState === "PAUSED";
+    }
+
+    function playReaction(cls, durationMs) {
+      if (!enabled) return;
+      if (reactTimer) clearTimeout(reactTimer);
+      eachFace((el) => {
+        el.classList.remove(...REACTION_CLASSES);
+        void el.offsetWidth;
+        el.classList.add(cls);
+      });
+      reactTimer = setTimeout(() => {
+        reactTimer = null;
+        eachFace((el) => el.classList.remove(...REACTION_CLASSES));
+      }, durationMs);
+    }
+
+    // Klik: bergiliran senang ^^ / kedip ;) / cinta <3 — klik cepat beruntun bikin pusing @_@
     function triggerClickReaction(e) {
       if (e) e.stopPropagation();
       if (!enabled) return;
-      if (reactTimer) clearTimeout(reactTimer);
-      slotBtn.classList.remove("is-reacting");
-      void slotBtn.offsetWidth;
-      slotBtn.classList.add("is-reacting");
-      previewEl?.classList.add("is-reacting");
-      reactTimer = setTimeout(() => {
-        reactTimer = null;
-        slotBtn.classList.remove("is-reacting");
-        previewEl?.classList.remove("is-reacting");
-      }, 1050);
+      const now = performance.now();
+      recentClicks = recentClicks.filter((t) => now - t < 1500);
+      recentClicks.push(now);
+      if (recentClicks.length >= 4) {
+        recentClicks = [];
+        playReaction("is-dizzy", 1600);
+        return;
+      }
+      const cls = CLICK_REACTIONS[clickReactionIdx % CLICK_REACTIONS.length];
+      clickReactionIdx += 1;
+      playReaction(cls, cls === "is-love" ? 1300 : 1050);
     }
 
     slotBtn.addEventListener("click", triggerClickReaction);
     previewEl?.addEventListener("click", triggerClickReaction);
 
-    // Pelacakan arah mata super ringan (hanya saat kursor di area kapsul, throttle 35ms)
-    const idleView = document.getElementById("view-idle");
-    if (idleView) {
-      idleView.addEventListener("pointerenter", () => {
-        if (!enabled) return;
-        cursorNear = true;
-        if (currentState === "IDLE") {
-          applyVisualState("CURIOUS", "Mengikuti kursor");
-        }
-        void reportSignal({ cursorNearIsland: true });
-      });
+    // Hover langsung di atas companion = "dielus" (mata menyipit senang)
+    slotBtn.addEventListener("pointerenter", () => {
+      if (!isDormant()) slotBtn.classList.add("is-petted");
+    });
+    slotBtn.addEventListener("pointerleave", () => slotBtn.classList.remove("is-petted"));
 
-      idleView.addEventListener("pointermove", (ev) => {
-        if (!enabled || currentState === "PAUSED" || currentState === "SLEEPY") return;
+    // ------------------------------------------------------------------
+    // Pelacakan kursor SELURUH LAYAR.
+    // Daemon Rust membaca GetCursorPos dan mengirim event "global-cursor" (maks ~30 Hz,
+    // hanya saat kursor bergerak), jadi mata companion mengikuti kursor di mana pun —
+    // tidak cuma saat kursor berada di area Dynamic Island.
+    // ------------------------------------------------------------------
+    const NEAR_PX = 220;
+    const WAKE_PX = 120;
+    const SHAKE_MIN_SPEED = 1.2; // px/ms
+    const SHAKE_REVERSALS = 5;
+    let lastCursor = null;
+    let lastVxSign = 0;
+    let shakeCount = 0;
+    let lastReversalMs = 0;
+    let lastStartleMs = 0;
+    let idleGlanceTimer = null;
+    let glanceBackTimer = null;
+
+    function setEyes(dx, dy) {
+      const x = `${dx.toFixed(2)}px`;
+      const y = `${dy.toFixed(2)}px`;
+      eachFace((el) => {
+        el.style.setProperty("--eye-x", x);
+        el.style.setProperty("--eye-y", y);
+      });
+    }
+
+    function companionCenter() {
+      const rect = slotBtn.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+
+    function lookAt(x, y, center) {
+      const vx = x - center.x;
+      const vy = y - center.y;
+      const dist = Math.hypot(vx, vy);
+      if (dist < 0.5) {
+        setEyes(0, 0);
+        return dist;
+      }
+      // Makin jauh kursor, makin penuh lirikan matanya (jenuh di ~160px)
+      const reach = Math.min(1, dist / 160);
+      setEyes((vx / dist) * reach * 2.4, (vy / dist) * reach * 1.5);
+      return dist;
+    }
+
+    function setNear(next) {
+      if (next === cursorNear) return;
+      cursorNear = next;
+      eachFace((el) => el.classList.toggle("is-near", next));
+      if (next && currentState === "IDLE") {
+        applyVisualState("CURIOUS", "Mengikuti kursor");
+      } else if (!next && currentState === "CURIOUS") {
+        applyVisualState("IDLE", "Siaga");
+      }
+      void reportSignal({ cursorNearIsland: next });
+    }
+
+    function clearIdleGlance() {
+      if (idleGlanceTimer) clearTimeout(idleGlanceTimer);
+      if (glanceBackTimer) clearTimeout(glanceBackTimer);
+      idleGlanceTimer = null;
+      glanceBackTimer = null;
+    }
+
+    // Saat kursor diam lama, companion sesekali melirik ke sekeliling (terasa "hidup")
+    function scheduleIdleGlance(delayMs = 7000 + Math.random() * 4000) {
+      clearIdleGlance();
+      idleGlanceTimer = setTimeout(() => {
+        idleGlanceTimer = null;
+        if (isDormant() || currentState === "SLEEPY") return;
+        const gx = (Math.random() * 2 - 1) * 2.2;
+        const gy = (Math.random() * 2 - 1) * 1.2;
+        setEyes(gx, gy);
+        glanceBackTimer = setTimeout(() => {
+          glanceBackTimer = null;
+          if (lastCursor) {
+            const c = companionCenter();
+            if (c) lookAt(lastCursor.x, lastCursor.y, c);
+          } else {
+            setEyes(0, 0);
+          }
+          scheduleIdleGlance(5000 + Math.random() * 4000);
+        }, 900);
+      }, delayMs);
+    }
+
+    function detectShake(x, now) {
+      if (!lastCursor) return false;
+      const dt = Math.max(1, now - lastCursor.t);
+      const vx = (x - lastCursor.x) / dt;
+      if (now - lastReversalMs > 650) shakeCount = 0;
+      if (Math.abs(vx) >= SHAKE_MIN_SPEED) {
+        const sign = Math.sign(vx);
+        if (lastVxSign !== 0 && sign !== lastVxSign) {
+          shakeCount += 1;
+          lastReversalMs = now;
+        }
+        lastVxSign = sign;
+      }
+      if (shakeCount >= SHAKE_REVERSALS) {
+        shakeCount = 0;
+        return true;
+      }
+      return false;
+    }
+
+    function handleCursor(x, y) {
+      if (isDormant() || !Number.isFinite(x) || !Number.isFinite(y)) return;
+      const center = companionCenter();
+      if (!center) return; // kapsul tidak dalam mode idle / companion tak terlihat
+      const now = performance.now();
+
+      // Goyang-goyang kursor cepat -> companion pusing @_@
+      if (detectShake(x, now) && !reactTimer) {
+        playReaction("is-dizzy", 1400);
+      }
+      lastCursor = { x, y, t: now };
+
+      if (currentState === "SLEEPY") {
+        // Kursor mendekat saat tidur -> terbangun kaget, lalu backend memutuskan mood baru
+        const d = Math.hypot(x - center.x, y - center.y);
+        if (d < WAKE_PX && now - lastStartleMs > 4000) {
+          lastStartleMs = now;
+          playReaction("is-startled", 700);
+          applyVisualState("CURIOUS", "Terbangun oleh kursor");
+          void reportSignal({ cursorNearIsland: true });
+        }
+        return;
+      }
+
+      const dist = lookAt(x, y, center);
+      setNear(dist < NEAR_PX);
+      scheduleIdleGlance();
+    }
+
+    function handleGlobalClick(x, y) {
+      if (isDormant() || currentState === "SLEEPY") return;
+      const center = companionCenter();
+      if (!center) return;
+      lookAt(x, y, center);
+      const now = performance.now();
+      // Melirik + mata membesar sekilas ke arah klik (maks 1x per 1.2 detik, tak menimpa reaksi lain)
+      if (!reactTimer && now - lastStartleMs > 1200) {
+        lastStartleMs = now;
+        playReaction("is-startled", 380);
+      }
+    }
+
+    const tauriListen = window.__TAURI__?.event?.listen;
+    if (typeof tauriListen === "function") {
+      void tauriListen("global-cursor", (ev) => {
+        const p = ev?.payload;
+        if (p) handleCursor(Number(p.x), Number(p.y));
+      });
+      void tauriListen("global-cursor-click", (ev) => {
+        const p = ev?.payload;
+        if (p) handleGlobalClick(Number(p.x), Number(p.y));
+      });
+    } else {
+      // Fallback mode browser (tanpa host Tauri): pakai pointer DOM biasa
+      document.addEventListener("pointermove", (ev) => {
         const now = performance.now();
-        if (now - lastPointerTrackMs < 35) return;
+        if (now - lastPointerTrackMs < 33) return;
         lastPointerTrackMs = now;
-
-        const rect = slotBtn.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = Math.max(-1, Math.min(1, (ev.clientX - cx) / 110));
-        const dy = Math.max(-1, Math.min(1, (ev.clientY - cy) / 48));
-        slotBtn.style.setProperty("--eye-x", `${(dx * 2.2).toFixed(2)}px`);
-        slotBtn.style.setProperty("--eye-y", `${(dy * 1.25).toFixed(2)}px`);
+        handleCursor(ev.clientX, ev.clientY);
       });
-
-      idleView.addEventListener("pointerleave", () => {
-        cursorNear = false;
-        slotBtn.style.setProperty("--eye-x", "0px");
-        slotBtn.style.setProperty("--eye-y", "0px");
-        if (enabled) {
-          void reportSignal({ cursorNearIsland: false });
-        }
-      });
+      document.addEventListener("pointerdown", (ev) => handleGlobalClick(ev.clientX, ev.clientY));
     }
 
     toggleChk?.addEventListener("change", () => {
@@ -288,8 +502,10 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         clearBlinkTimers();
+        clearIdleGlance();
       } else if (enabled) {
         scheduleNextBlink();
+        scheduleIdleGlance();
         void syncFromBackend();
       }
     });

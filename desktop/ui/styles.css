@@ -5720,7 +5720,7 @@ body[data-aiku-theme="rose"] {
 }
 
 .aiku-wave-mark {
-  width: 15px;
+  width: 19px;
   height: 14px;
   color: #f4f4f5;
   flex-shrink: 0;
@@ -5977,8 +5977,12 @@ body[data-aiku-theme="rose"] {
   transform: scale(0.95);
 }
 .sts-brand-btn .aiku-wave-mark {
-  width: 14px;
+  width: 18px;
   height: 13px;
+}
+.sw-about-logo .aiku-wave-mark {
+  width: 28px;
+  height: 21px;
 }
 .sts-brand-word {
   font-size: 13px;
@@ -9788,4 +9792,121 @@ button:active:not(:disabled),
   0% { opacity: 0; transform: scale(0.45); }
   35% { opacity: 1; transform: scale(1.12); }
   100% { opacity: 0; transform: scale(0.9) translateY(-1.5px); }
+}
+
+/* ============================================================================
+   v1.13.2 — Companion Interaktif Layar Penuh
+   (lirikan kursor global, dekat/jauh, dielus, kedip ;), cinta, pusing, kaget)
+   ============================================================================ */
+.cmp-wink-arc,
+.cmp-hearts,
+.cmp-dizzy-eyes {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.cmp-hearts path,
+.cmp-dizzy-eyes {
+  transform-box: fill-box;
+  transform-origin: center center;
+}
+
+/* Lirikan halus karena event kursor global datang ~30 Hz */
+.companion-slot .cmp-eyes-wrap {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.companion-slot {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.25s ease,
+    opacity 0.25s ease;
+}
+
+/* Kursor mendekat (radius ~220px): mata membesar penasaran */
+.companion-slot.is-near .cmp-eye {
+  transform: scale(1.12);
+}
+.companion-slot.is-near {
+  border-color: var(--accent-border, rgba(244, 244, 245, 0.28));
+}
+.companion-slot.is-near.is-blinking .cmp-eye {
+  transform: scaleY(0.1);
+}
+
+/* Dielus (hover langsung): mata menyipit senang ^^ */
+.companion-slot.is-petted:not(.is-reacting):not(.is-winking):not(.is-love):not(.is-dizzy) .cmp-eye {
+  opacity: 0;
+}
+.companion-slot.is-petted:not(.is-reacting):not(.is-winking):not(.is-love):not(.is-dizzy) .cmp-happy-arcs {
+  opacity: 1;
+}
+.companion-slot.is-petted {
+  box-shadow: 0 0 10px var(--accent-soft, rgba(244, 244, 245, 0.18));
+}
+
+/* Kedip sebelah ;) */
+.companion-slot.is-winking .cmp-eye-r {
+  opacity: 0;
+}
+.companion-slot.is-winking .cmp-wink-arc {
+  opacity: 1;
+}
+.companion-slot.is-winking .cmp-eye-l {
+  transform: scale(1.06);
+}
+
+/* Cinta <3 <3 */
+.companion-slot.is-love .cmp-eye {
+  opacity: 0;
+}
+.companion-slot.is-love .cmp-hearts {
+  opacity: 1;
+}
+.companion-slot.is-love .cmp-hearts path {
+  animation: cmpHeartBeat 0.55s ease-in-out infinite alternate;
+}
+.companion-slot.is-love {
+  animation: cmpHop 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) 2;
+}
+
+/* Pusing x x (klik beruntun / kursor digoyang cepat) */
+.companion-slot.is-dizzy .cmp-eye {
+  opacity: 0;
+}
+.companion-slot.is-dizzy .cmp-dizzy-eyes {
+  opacity: 1;
+}
+.companion-slot.is-dizzy .cmp-eyes-wrap {
+  animation: cmpDizzyWobble 0.36s ease-in-out infinite;
+}
+
+/* Kaget kecil (klik di mana pun di layar / terbangun) */
+.companion-slot.is-startled .cmp-eye {
+  transform: scale(1.24);
+  transition-duration: 0.08s;
+}
+.companion-slot.is-startled {
+  animation: cmpHop 0.36s cubic-bezier(0.22, 1.4, 0.36, 1) 1;
+}
+
+@keyframes cmpHeartBeat {
+  from { transform: scale(0.88); }
+  to { transform: scale(1.14); }
+}
+@keyframes cmpHop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-2px) scale(1.04); }
+}
+@keyframes cmpDizzyWobble {
+  0%, 100% { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)) rotate(0deg); }
+  25% { transform: translate(calc(var(--eye-x, 0px) - 1px), var(--eye-y, 0px)) rotate(-7deg); }
+  75% { transform: translate(calc(var(--eye-x, 0px) + 1px), var(--eye-y, 0px)) rotate(7deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-slot,
+  .companion-slot * {
+    animation: none !important;
+  }
 }
