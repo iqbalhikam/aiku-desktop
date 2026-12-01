@@ -149,10 +149,10 @@ struct HitBox {
 impl Default for HitBox {
     fn default() -> Self {
         Self {
-            left: (CANVAS_WIDTH - 220.0) / 2.0,
+            left: (CANVAS_WIDTH - 310.0) / 2.0,
             top: 0.0,
-            right: (CANVAS_WIDTH + 220.0) / 2.0,
-            bottom: 38.0,
+            right: (CANVAS_WIDTH + 310.0) / 2.0,
+            bottom: 40.0,
             toast_left: 0.0,
             toast_top: 0.0,
             toast_right: 0.0,
@@ -727,8 +727,8 @@ fn spawn_island_daemon(
 
                 let hb = hit_box.lock().map(|g| *g).unwrap_or_default();
 
-                let ear_pad = if (0.0..=15.0).contains(&rel_y) {
-                    14.0
+                let ear_pad = if (0.0..=17.0).contains(&rel_y) {
+                    16.0
                 } else {
                     0.0
                 };
@@ -1184,8 +1184,8 @@ mod tests {
     #[test]
     fn default_hitbox_centers_idle_pill() {
         let hb = HitBox::default();
-        assert_eq!(hb.right - hb.left, 220.0);
-        assert_eq!(hb.bottom, 38.0);
+        assert_eq!(hb.right - hb.left, 310.0);
+        assert_eq!(hb.bottom, 40.0);
         assert!(!hb.dragging);
     }
 }

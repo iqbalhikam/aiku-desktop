@@ -3,66 +3,62 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>aiku Dynamic Island</title>
+    <title>aiku — Quiet Top-Edge AI Assistant</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body>
+  <body data-aiku-theme="mono">
     <main class="stage">
-      <!-- Thin Top Auto-Hide Trigger Strip (muncul hanya saat mode Auto-Hide aktif & idle) -->
+      <!-- Thin Top Auto-Hide Trigger Strip -->
       <div id="auto-hide-strip" class="auto-hide-strip" title="Arahkan kursor untuk memunculkan aiku" aria-hidden="true">
         <span class="auto-hide-strip-pill"></span>
       </div>
 
       <div class="notch-wrapper">
-        <!-- Left Concave Top Bezel Ear (2px inner bleed agar tidak pernah renggang saat di-stretch) -->
-        <svg class="notch-ear ear-left" width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
-          <path d="M16,0 L0,0 A14,14 0 0,1 14,14 L16,14 Z" fill="#000000" />
+        <!-- Left Concave Top Bezel Ear (Dipertahankan menyatu mulus di tepi atas kiri) -->
+        <svg class="notch-ear ear-left" width="18" height="16" viewBox="0 0 18 16" aria-hidden="true">
+          <path d="M18,0 L0,0 A16,16 0 0,1 16,16 L18,16 Z" fill="currentColor" />
         </svg>
 
-        <!-- Dynamic Island Pure Black Shell -->
+        <!-- Dynamic Island Matte Obsidian Shell -->
         <div id="island" class="island state-idle" data-state="idle">
           <!-- ========================================
-               STATE 1: IDLE PILL (220px -> Hover 296px Icon-Only Quick Dock)
+               01. STATE IDLE PILL (310 × 40 • r:24 bottom • flat top)
                ======================================== -->
           <div id="view-idle" class="view view-idle" role="button" tabindex="0" title="Klik untuk membuka aiku">
             <div class="idle-top-row">
               <div class="idle-left">
-                <svg class="aiku-logo-mark aiku-logo-idle" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M13.5 11.2a3.8 3.8 0 1 0 0 5.6v-5.6ZM13.5 14v3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M16.9 10.6a5.4 5.4 0 0 1 0 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
-                  <path d="M19.5 8.4a8.4 8.4 0 0 1 0 11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
+                <svg class="aiku-wave-mark" viewBox="0 0 20 18" fill="none" aria-hidden="true">
+                  <rect class="wm-b1" x="2" y="5.5" width="2.2" height="7" rx="1.1" fill="currentColor" />
+                  <rect class="wm-b2" x="6.6" y="2" width="2.2" height="14" rx="1.1" fill="currentColor" />
+                  <rect class="wm-b3" x="11.2" y="4" width="2.2" height="10" rx="1.1" fill="currentColor" />
+                  <rect class="wm-b4" x="15.8" y="6.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.65" />
                 </svg>
                 <span id="idle-label" class="idle-label">aiku</span>
               </div>
-              <div class="idle-right">
-                <span id="idle-live-stats" class="idle-live-stats mono hidden"></span>
+
+              <div class="idle-center">
+                <span id="idle-live-stats" class="idle-live-stats mono">12% · 64%</span>
                 <span id="idle-timer-pill" class="idle-timer-pill mono hidden"></span>
                 <span id="idle-file-count" class="new-pill mono hidden">0</span>
-                <button id="btn-idle-mic" type="button" class="icon-btn-tiny" title="Input Suara">
-                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="9" y="2" width="6" height="11" rx="3" />
-                    <path d="M5 10a7 7 0 0 0 14 0M12 17v4" />
+              </div>
+
+              <div class="idle-right">
+                <button id="btn-idle-mic" type="button" class="icon-btn-tiny idle-mic-quiet" aria-label="Input Suara">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4" />
                   </svg>
                 </button>
               </div>
             </div>
 
-            <!-- Live Simple Controls (hanya muncul otomatis saat ada fitur aktif: Rekam Layar, Timer, Media, Suara AI, Keep Awake, dll.) -->
-            <div
-              id="idle-live-controls"
-              class="idle-live-controls hidden"
-              aria-label="Kontrol Cepat Fitur Aktif"
-            ></div>
+            <!-- Live Active Simple Controls (muncul saat hover bila ada fitur aktif) -->
+            <div id="idle-live-controls" class="idle-live-controls hidden" aria-label="Kontrol Cepat Fitur Aktif"></div>
 
-            <!-- Hover Quick Access Bar (muncul otomatis saat kursor hover di kapsul atas) -->
+            <!-- Hover Quick Access Dock -->
             <div id="idle-hover-dock" class="idle-hover-dock">
               <div id="hover-shortcuts-list" class="hover-shortcuts-list"></div>
-              <button
-                id="btn-customize-hover"
-                type="button"
-                class="hover-shortcut-edit"
-                title="Kustomisasi Shortcut Hover"
-              >
+              <button id="btn-customize-hover" type="button" class="hover-shortcut-edit" title="Atur Pintasan Hover">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
@@ -71,7 +67,7 @@
           </div>
 
           <!-- ========================================
-               STATE 2: ACTIVE THINKING / VOICE / NOTIFICATION (~380 x 64px)
+               03. STATE LIVE ACTIVE CAPSULE (Countdown, Voice & Alert Morph)
                ======================================== -->
           <div id="view-active" class="view view-active">
             <div class="active-row">
@@ -90,12 +86,11 @@
               </div>
               <div class="active-center">
                 <div id="active-title" class="active-title">Memproses perintah...</div>
-                <div id="active-subtitle" class="active-sub mono">Offline Local AI • Qwen3 4B</div>
+                <div id="active-subtitle" class="active-sub mono">Qwen3-4B · Lokal</div>
               </div>
               <div class="active-actions">
-                <button id="btn-active-notif-action" type="button" class="active-notif-action hidden" title="Buka Inbox">
-                  Buka
-                </button>
+                <button id="btn-active-plus5" type="button" class="pill-btn-charcoal mono hidden">+5m</button>
+                <button id="btn-active-notif-action" type="button" class="active-notif-action hidden">Buka</button>
                 <button id="btn-active-stop" type="button" class="stop-btn" title="Tutup">
                   <span class="stop-square"></span>
                 </button>
@@ -108,232 +103,255 @@
           </div>
 
           <!-- ========================================
-               STATE 3: TOP-MOUNTED DYNAMIC LEDGE + AI ASSISTANT HUB (630px)
+               STATE PALETTE: EXPANDED ISLAND SUITE v2.0
                ======================================== -->
           <div id="view-palette" class="view view-palette">
-            <!-- Top Icon Navigation Bar (5 Core Icons + Semua Fitur Drawer) -->
-            <nav id="ledge-nav" class="ledge-nav" aria-label="Menu Utama aiku">
-              <button type="button" class="ledge-nav-btn active" data-ledge-tab="ai" data-tip="aiku AI Assistant">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M13.5 11.2a3.8 3.8 0 1 0 0 5.6v-5.6ZM13.5 14v3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M16.9 10.6a5.4 5.4 0 0 1 0 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                  <path d="M19.5 8.4a8.4 8.4 0 0 1 0 11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6" />
-                </svg>
-              </button>
-              <button type="button" class="ledge-nav-btn" data-ledge-tab="home" data-tip="Home — Media, Kontrol Cepat &amp; Volume">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 10.5L12 3l9 7.5" />
-                  <path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5" />
-                </svg>
-              </button>
-              <button type="button" class="ledge-nav-btn" data-ledge-tab="timer" data-tip="Timer &amp; Fokus Countdown">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 2M9.5 2h5" />
-                </svg>
-              </button>
-              <button type="button" class="ledge-nav-btn" data-ledge-tab="clipboard" data-tip="Clipboard Manager">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="8" y="2" width="8" height="4" rx="1.2" />
-                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-                </svg>
-              </button>
-              <button type="button" class="ledge-nav-btn" data-ledge-tab="all-features" data-tip="Semua Fitur">
-                <svg viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="3.5" y="3.5" width="7" height="7" rx="2" />
-                  <rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity="0.65" />
-                  <rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity="0.65" />
-                  <rect x="13.5" y="13.5" width="7" height="7" rx="2" />
-                </svg>
-              </button>
-            </nav>
+            <!-- Shared Top Strip (Brand + Centered White-Pill Nav + Live Telemetry & Studio) -->
+            <div id="shared-top-strip" class="shared-top-strip">
+              <div class="sts-left">
+                <button id="btn-brand-home" type="button" class="sts-brand-btn" data-tip="Kembali ke AI Command &amp; Chat">
+                  <svg class="aiku-wave-mark" viewBox="0 0 20 18" fill="none" aria-hidden="true">
+                    <rect x="2" y="5.5" width="2.2" height="7" rx="1.1" fill="currentColor" />
+                    <rect x="6.6" y="2" width="2.2" height="14" rx="1.1" fill="currentColor" />
+                    <rect x="11.2" y="4" width="2.2" height="10" rx="1.1" fill="currentColor" />
+                    <rect x="15.8" y="6.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.65" />
+                  </svg>
+                  <span class="sts-brand-word">aiku</span>
+                </button>
 
-            <!-- Back Header Bar saat membuka salah satu fitur dari laci Semua Fitur -->
+                <button
+                  id="btn-engine-pill"
+                  type="button"
+                  class="sts-engine-pill mono"
+                  data-tip="Pilih Mesin AI Aktif (Lokal / Multi-API Pool / Ensemble)"
+                >
+                  <span id="sts-engine-dot" class="sts-engine-dot"></span>
+                  <span id="sts-engine-label">Qwen3-4B · Lokal</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="10" height="10">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+
+              <nav id="ledge-nav" class="ledge-nav" aria-label="Menu Utama aiku"></nav>
+
+              <div class="sts-right">
+                <span id="header-live-stats" class="sts-telemetry mono" data-tip="Penggunaan CPU · Memori Sistem">12% · 64%</span>
+                <button id="btn-open-inbox" type="button" class="icon-btn-tiny icon-btn-inbox" title="Inbox Notifikasi &amp; WhatsApp">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  <span id="inbox-unread-badge" class="inbox-badge hidden">0</span>
+                </button>
+                <button id="btn-open-security" type="button" class="icon-btn-tiny" title="AI Lokal, Multi-Provider API Hub &amp; Keamanan">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+                <button id="btn-quit-app" type="button" class="icon-btn-tiny hidden" title="Tutup aiku">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Engine Switcher Popover (Lokal vs Multi-API Pool vs Ensemble vs Pin Provider) -->
+            <div id="engine-quick-popover" class="engine-quick-popover hidden">
+              <div class="eqp-head">
+                <span class="micro-label">PILIH MESIN EKSEKUSI CHAT</span>
+                <button id="eqp-open-hub" type="button" class="eqp-manage-btn">+ Kelola API Key &amp; Provider →</button>
+              </div>
+              <div id="eqp-options-list" class="eqp-options-list"></div>
+            </div>
+
+            <!-- Shared Sub-Module Bar (Sheet 03: Semua Fitur kiri + Judul modul rata kanan) -->
             <div id="subtool-back-bar" class="subtool-back-bar hidden">
               <button id="btn-back-all-features" type="button" class="subtool-back-btn">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
                   <path d="M19 12H5M12 19l-7-7 7-7" />
                 </svg>
                 <span>Semua Fitur</span>
               </button>
-              <span id="subtool-active-title" class="subtool-active-title">Fitur</span>
+              <span id="subtool-active-title" class="subtool-active-title">Modul</span>
             </div>
 
-            <!-- SMART DROP ACTION HUB (muncul otomatis saat user menyeret file apa saja ke Dynamic Island) -->
+            <!-- 04 & 11b. CONTEXTUAL DROP BAR (Muncul otomatis saat file diseret ke kapsul) -->
             <div id="smart-drop-sheet" class="smart-drop-sheet hidden" aria-label="Aksi Cepat File yang Diseret">
-              <div class="sd-header">
-                <div class="sd-file-meta">
-                  <span id="sd-ext-badge" class="sd-ext-badge mono">FILE</span>
-                  <span id="sd-file-title" class="sd-file-title truncate">file.pdf</span>
-                  <span id="sd-file-size" class="sd-file-size mono">0 KB</span>
+              <div class="sd-micro-row">
+                <span class="sd-micro-hint">Lepaskan untuk bertindak</span>
+                <span id="sd-file-count" class="sd-micro-count mono">1 file</span>
+              </div>
+              <div class="sd-file-card">
+                <div class="sd-file-icon-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                </div>
+                <div class="sd-file-copy">
+                  <div id="sd-file-title" class="sd-file-title truncate">dokumen.pdf</div>
+                  <div class="sd-file-sub mono">
+                    <span id="sd-ext-badge">PDF</span>
+                    <span>·</span>
+                    <span id="sd-file-size">0 KB</span>
+                  </div>
                 </div>
                 <button id="sd-btn-close" type="button" class="sd-close-btn" title="Tutup">×</button>
               </div>
               <div id="sd-actions-grid" class="sd-actions-grid"></div>
             </div>
 
-            <!-- PANE 0: aiku AI Chat & File Assistant -->
+            <!-- ==========================================================
+                 02. PANE AI: LOCAL & MULTI-CLOUD AI COMMAND & CHAT
+                 ========================================================== -->
             <div id="ledge-pane-ai" class="ledge-pane active">
-            <form id="palette-form" class="palette-input-bar">
-              <svg class="input-prompt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
-              </svg>
-              <input
-                id="palette-input"
-                type="text"
-                placeholder="Tanya aiku, cari file, atau ketik perintah..."
-                autocomplete="off"
-              />
-              <button id="btn-palette-think" type="button" class="icon-btn-tiny icon-btn-tts" title="Mode Thinking (Aktif/Nonaktif di Chat • Wajib OFF di Voice)">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z" fill="currentColor" fill-opacity="0.16" />
-                </svg>
-              </button>
-              <button id="btn-palette-graph" type="button" class="icon-btn-tiny icon-btn-tts" title="Knowledge Graph Widget (ON/OFF — Widget Ringan Multi-AI)">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="6" cy="6" r="2.5" fill="currentColor" fill-opacity="0.22" />
-                  <circle cx="18" cy="7" r="2.5" fill="currentColor" fill-opacity="0.22" />
-                  <circle cx="12" cy="18" r="2.8" fill="currentColor" fill-opacity="0.22" />
-                  <path d="M8.2 7.2L15.6 7.1M7.3 8.2L10.7 15.5M16.7 9.2L13.4 15.5" />
-                </svg>
-              </button>
-              <button id="btn-palette-tts" type="button" class="icon-btn-tiny icon-btn-tts" title="Auto-Bicara Realtime (Balas dengan Suara)">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.18" />
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
-                </svg>
-              </button>
-              <button id="btn-palette-mic" type="button" class="icon-btn-tiny icon-btn-mic" title="Ngobrol Live (Suara)">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                  <rect x="9" y="2" width="6" height="11" rx="3" fill="currentColor" fill-opacity="0.22" />
-                  <path d="M5 10a7 7 0 0 0 14 0M12 17v4" />
-                </svg>
-              </button>
-              <button id="btn-open-inbox" type="button" class="icon-btn-tiny icon-btn-inbox" title="Inbox Notifikasi &amp; WhatsApp">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                </svg>
-                <span id="inbox-unread-badge" class="inbox-badge hidden">0</span>
-              </button>
-              <button id="btn-open-security" type="button" class="icon-btn-tiny" title="Pengaturan AI &amp; Voice Studio">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-                  <circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.2" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                </svg>
-              </button>
-              <button id="btn-quit-app" type="button" class="icon-btn-tiny hidden" title="Tutup aiku">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </form>
-
-            <!-- Now Playing Mini-Bar (muncul otomatis saat Spotify / YouTube / Media Player aktif) -->
-            <div id="media-bar" class="media-bar hidden">
-              <div class="media-info">
-                <span class="media-eq" aria-hidden="true"><span></span><span></span><span></span></span>
-                <div class="media-text">
-                  <div id="media-title" class="media-title truncate">Now Playing</div>
-                  <div id="media-artist" class="media-artist truncate">Artist</div>
-                </div>
-              </div>
-              <div class="media-controls">
-                <button id="btn-media-prev" type="button" class="icon-btn-tiny" title="Sebelumnya">
-                  <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
-                  </svg>
-                </button>
-                <button id="btn-media-toggle" type="button" class="icon-btn-tiny" title="Play / Pause">
-                  <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
-                </button>
-                <button id="btn-media-next" type="button" class="icon-btn-tiny" title="Berikutnya">
-                  <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Inbox Notifikasi Windows & WhatsApp (Multi-Message Selector + Quick Reply) -->
-            <div id="inbox-panel" class="inbox-panel hidden">
-              <div class="inbox-header">
-                <div class="inbox-header-left">
-                  <span class="inbox-title">Inbox Notifikasi</span>
-                  <div class="inbox-filter-group">
-                    <button id="inbox-filter-all" type="button" class="inbox-filter-btn active mono">Semua</button>
-                    <button id="inbox-filter-wa" type="button" class="inbox-filter-btn mono">WhatsApp</button>
+              <!-- AI Mode & Quick Controls Strip -->
+              <div class="ai-substrip">
+                <div class="ai-substrip-left">
+                  <span id="chat-engine-indicator" class="chat-engine-indicator mono">Qwen3-4B · Lokal</span>
+                  <div class="ai-tool-icons">
+                    <button id="btn-palette-think" type="button" class="chip-toggle-quiet" data-tip="Mode Thinking Mendalam (ON/OFF)">
+                      <span>Think</span>
+                    </button>
+                    <button id="btn-palette-tts" type="button" class="chip-toggle-quiet" data-tip="Auto-Bicara Realtime (Balas dengan Suara)">
+                      <span>Suara</span>
+                    </button>
+                    <button id="btn-palette-graph" type="button" class="chip-toggle-quiet" data-tip="Buka/Tutup Knowledge Graph Widget di Desktop">
+                      <span>Graph</span>
+                    </button>
+                    <button id="btn-clear-chat" type="button" class="chip-toggle-quiet" data-tip="Mulai percakapan baru">
+                      <span>Reset</span>
+                    </button>
                   </div>
                 </div>
-                <div class="inbox-header-right">
-                  <button id="btn-inbox-sim" type="button" class="chat-clear-btn mono" title="Simulasi pesan WhatsApp masuk">
-                    Tes WA
-                  </button>
-                  <button id="btn-inbox-close" type="button" class="chat-clear-btn mono">Tutup</button>
+
+                <div id="ai-mode-pills" class="quiet-seg-pills">
+                  <button type="button" class="quiet-seg-btn active" data-ai-tab-mode="chat">Chat</button>
+                  <button type="button" class="quiet-seg-btn" data-ai-tab-mode="calc">Hitung</button>
+                  <button type="button" class="quiet-seg-btn" data-ai-tab-mode="file">File</button>
                 </div>
               </div>
 
-              <div id="inbox-list" class="inbox-list"></div>
-
-              <form id="inbox-reply-box" class="inbox-reply-box hidden">
-                <div class="inbox-reply-meta mono">
-                  <span id="inbox-reply-target" class="truncate">Membalas: ...</span>
+              <!-- Compact Now Playing Bar -->
+              <div id="media-bar" class="media-bar hidden">
+                <div class="media-info">
+                  <span class="media-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+                  <div class="media-text">
+                    <div id="media-title" class="media-title truncate">Now Playing</div>
+                    <div id="media-artist" class="media-artist truncate">Artist</div>
+                  </div>
                 </div>
-                <div class="inbox-reply-row">
-                  <input
-                    id="inbox-reply-input"
-                    type="text"
-                    placeholder="Ketik balasan atau klik Draft AI..."
-                    autocomplete="off"
-                  />
-                  <button id="btn-inbox-draft" type="button" class="island-chip mono">Draft AI</button>
-                  <button id="btn-inbox-send" type="submit" class="btn-apply">Kirim WA</button>
+                <div class="media-controls">
+                  <button id="btn-media-prev" type="button" class="icon-btn-tiny" title="Sebelumnya">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+                  </button>
+                  <button id="btn-media-toggle" type="button" class="icon-btn-tiny" title="Play / Pause">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  </button>
+                  <button id="btn-media-next" type="button" class="icon-btn-tiny" title="Berikutnya">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
+                  </button>
                 </div>
-              </form>
-            </div>
+              </div>
 
-            <!-- Welcoming Hero Card (muncul saat belum ada percakapan aktif) -->
-            <div id="palette-welcome" class="welcome-card">
-              <div class="welcome-top">
-                <div class="welcome-title-wrap">
-                  <span class="welcome-logo-badge" aria-hidden="true">
-                    <svg class="aiku-logo-mark" viewBox="0 0 24 24" fill="none">
-                      <path d="M13.5 11.2a3.8 3.8 0 1 0 0 5.6v-5.6ZM13.5 14v3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                      <path d="M16.9 10.6a5.4 5.4 0 0 1 0 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.82" />
-                      <path d="M19.5 8.4a8.4 8.4 0 0 1 0 11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.45" />
-                    </svg>
-                  </span>
+              <!-- Inbox Notifikasi Windows & WhatsApp -->
+              <div id="inbox-panel" class="inbox-panel hidden">
+                <div class="inbox-header">
+                  <div class="inbox-header-left">
+                    <span class="inbox-title">Inbox Notifikasi</span>
+                    <div class="inbox-filter-group">
+                      <button id="inbox-filter-all" type="button" class="inbox-filter-btn active mono">Semua</button>
+                      <button id="inbox-filter-wa" type="button" class="inbox-filter-btn mono">WhatsApp</button>
+                    </div>
+                  </div>
+                  <div class="inbox-header-right">
+                    <button id="btn-inbox-sim" type="button" class="chat-clear-btn mono" title="Simulasi pesan WhatsApp masuk">Tes WA</button>
+                    <button id="btn-inbox-close" type="button" class="chat-clear-btn mono">Tutup</button>
+                  </div>
+                </div>
+                <div id="inbox-list" class="inbox-list"></div>
+                <form id="inbox-reply-box" class="inbox-reply-box hidden">
+                  <div class="inbox-reply-meta mono">
+                    <span id="inbox-reply-target" class="truncate">Membalas: ...</span>
+                  </div>
+                  <div class="inbox-reply-row">
+                    <input id="inbox-reply-input" type="text" placeholder="Ketik balasan atau klik Draft AI..." autocomplete="off" />
+                    <button id="btn-inbox-draft" type="button" class="island-chip mono">Draft AI</button>
+                    <button id="btn-inbox-send" type="submit" class="btn-apply">Kirim WA</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Quiet Welcome Card (saat belum ada chat) -->
+              <div id="palette-welcome" class="welcome-card">
+                <div class="welcome-top">
                   <div class="welcome-copy">
                     <div id="welcome-greeting" class="welcome-greeting">Selamat Datang di aiku</div>
-                    <div id="welcome-sub" class="welcome-sub">Asisten lokal aman &amp; cepat • Siap membantu</div>
+                    <div id="welcome-sub" class="welcome-sub">Asisten lokal &amp; multi-cloud AI di tepi atas layar</div>
                   </div>
+                  <span id="welcome-engine-badge" class="welcome-badge mono">Qwen3-4B</span>
                 </div>
-                <span id="welcome-engine-badge" class="welcome-badge mono">Qwen3 4B</span>
+                <div class="welcome-pills">
+                  <button type="button" class="welcome-pill" data-prompt="Rapikan file di folder sandbox saya">Rapikan File</button>
+                  <button type="button" class="welcome-pill" data-prompt="Cek duplikat file dan installer lama">Cek Duplikat</button>
+                  <button type="button" class="welcome-pill" data-prompt="Berapa 18% dari 2.450.000 lalu sisanya?">Hitung Cepat</button>
+                  <button id="btn-welcome-ai-hub" type="button" class="welcome-pill welcome-pill-accent">+ Gabungkan API Key</button>
+                </div>
+              </div>
+
+              <!-- Hidden legacy toolbar anchor for compatibility -->
+              <div id="chat-toolbar" class="chat-toolbar hidden"></div>
+
+              <!-- Conversation Stream -->
+              <div id="palette-chat-stream" class="palette-chat-stream hidden"></div>
+
+              <!-- Bottom Full-Pill Input Bar (Sheet 01 - 02) -->
+              <form id="palette-form" class="palette-input-bar">
+                <svg class="input-prompt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  id="palette-input"
+                  type="text"
+                  placeholder="Tanya aiku, hitung, cari file, atau ketik perintah..."
+                  autocomplete="off"
+                />
+                <input id="chat-file-picker" type="file" class="hidden" />
+                <button id="btn-chat-attach" type="button" class="icon-btn-tiny" data-tip="Lampirkan / baca file lokal untuk dianalisis AI">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                  </svg>
+                </button>
+                <button id="btn-palette-mic" type="button" class="icon-btn-tiny icon-btn-mic" data-tip="Ngobrol Suara Live">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4" />
+                  </svg>
+                </button>
+                <button id="btn-palette-send" type="submit" class="chat-send-circle" aria-label="Kirim">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                    <path d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                </button>
+              </form>
+
+              <div class="chat-micro-footer mono">
+                <span id="chat-footer-left">/local · /cloud · /ensemble · @ file</span>
+                <span>Enter kirim · Esc tutup</span>
               </div>
             </div>
 
-            <!-- Mini Chat Toolbar (muncul saat percakapan berlangsung) -->
-            <div id="chat-toolbar" class="chat-toolbar hidden">
-              <span id="chat-engine-indicator" class="chat-engine-indicator">Qwen3 4B · Lokal</span>
-              <button id="btn-clear-chat" type="button" class="chat-clear-btn" title="Mulai percakapan baru">
-                <svg class="icon-inline-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                <span>Chat Baru</span>
-              </button>
-            </div>
-
-            <div id="palette-chat-stream" class="palette-chat-stream hidden"></div>
-            </div>
-
-            <!-- PANE 1: HOME (Media Player + Quick Controls + Volume Slider) -->
+            <!-- ==========================================================
+                 07. PANE HOME: MEDIA PLAYER & QUICK CONTROLS (Sheet 02)
+                 ========================================================== -->
             <div id="ledge-pane-home" class="ledge-pane">
               <div class="lh-media-card">
                 <div id="lh-art" class="lh-art">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="28" height="28">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="24" height="24">
                     <path d="M9 18V5l12-2v13" />
                     <circle cx="6" cy="18" r="3" />
                     <circle cx="18" cy="16" r="3" />
@@ -343,64 +361,66 @@
                   <div class="lh-media-top">
                     <div class="lh-track-meta">
                       <div id="lh-title" class="lh-title truncate">Tidak ada media diputar</div>
-                      <div id="lh-artist" class="lh-artist truncate">Spotify / YouTube / Browser</div>
+                      <div id="lh-artist" class="lh-artist truncate">Spotify · YouTube</div>
                     </div>
                     <div id="lh-eq" class="lh-eq paused" aria-hidden="true">
                       <span></span><span></span><span></span><span></span>
                     </div>
                   </div>
                   <div class="lh-progress-track">
-                    <div id="lh-progress-fill" class="lh-progress-fill" style="width: 34%"></div>
+                    <div id="lh-progress-fill" class="lh-progress-fill" style="width: 0%"></div>
                   </div>
                   <div class="lh-media-bottom">
                     <span id="lh-time-cur" class="lh-time mono">0:00</span>
                     <div class="lh-transport">
                       <button id="lh-prev" type="button" class="lh-ctrl-btn" title="Sebelumnya">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
                       </button>
-                      <button id="lh-play" type="button" class="lh-ctrl-btn lh-play-btn" title="Play / Pause">
-                        <svg id="lh-play-icon" viewBox="0 0 24 24" fill="currentColor" width="17" height="17"><path d="M8 5v14l11-7z" /></svg>
+                      <button id="lh-play" type="button" class="lh-ctrl-btn lh-play-circle" title="Play / Pause">
+                        <svg id="lh-play-icon" viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M8 5v14l11-7z" /></svg>
                       </button>
                       <button id="lh-next" type="button" class="lh-ctrl-btn" title="Berikutnya">
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                       </button>
                     </div>
-                    <span id="lh-time-rem" class="lh-time mono">Live</span>
+                    <span id="lh-time-rem" class="lh-time mono">0:00</span>
                   </div>
                 </div>
               </div>
 
-              <div class="lh-quick-row">
-                <div class="lh-quick-toggles">
-                  <button id="qc-awake" type="button" class="qc-circle-btn" data-tip="Keep Awake — Cegah layar tidur otomatis">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
-                  </button>
-                  <button id="qc-shot" type="button" class="qc-circle-btn" data-tip="Screenshot — Tangkapan layar cepat">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg>
-                  </button>
-                  <button id="qc-dark" type="button" class="qc-circle-btn" data-tip="Toggle Dark / Light Mode Windows">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" /></svg>
-                  </button>
-                  <button id="qc-bright" type="button" class="qc-circle-btn" data-tip="Ubah Kecerahan Layar (25% / 50% / 75% / 100%)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
-                  </button>
-                  <button id="qc-lock" type="button" class="qc-circle-btn" data-tip="Kunci Layar Windows (Win+L)">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                  </button>
-                </div>
-
+              <div class="lh-unified-bar">
                 <div class="lh-vol-pill">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="15" height="15">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="14" height="14">
                     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
                     <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
                   </svg>
-                  <input id="lh-vol-slider" class="lh-vol-slider" type="range" min="0" max="100" value="60" />
-                  <span id="lh-vol-val" class="lh-vol-val mono">60</span>
+                  <input id="lh-vol-slider" class="lh-vol-slider" type="range" min="0" max="100" value="65" />
+                  <span id="lh-vol-val" class="lh-vol-val mono">65</span>
+                </div>
+
+                <div class="lh-quick-toggles">
+                  <button id="qc-bright" type="button" class="qc-circle-btn" data-tip="Siklus Kecerahan Layar (25% / 50% / 75% / 100%)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+                  </button>
+                  <button id="qc-awake" type="button" class="qc-circle-btn" data-tip="Keep Awake — Cegah layar tidur otomatis">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </button>
+                  <button id="qc-dark" type="button" class="qc-circle-btn" data-tip="Toggle Dark / Light Mode Windows">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" /></svg>
+                  </button>
+                  <button id="qc-shot" type="button" class="qc-circle-btn" data-tip="Screenshot Cepat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg>
+                  </button>
+                  <button id="qc-lock" type="button" class="qc-circle-btn" data-tip="Kunci Layar Windows (Win+L)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                  </button>
                 </div>
               </div>
             </div>
 
-            <!-- PANE 2: TIMER (Circular Countdown Ring + Presets) -->
+            <!-- ==========================================================
+                 08. PANE TIMER & FOKUS (Pomodoro • Amber Ring — Sheet 02)
+                 ========================================================== -->
             <div id="ledge-pane-timer" class="ledge-pane">
               <div class="lt-layout">
                 <div class="lt-ring-wrap">
@@ -415,26 +435,30 @@
                 </div>
 
                 <div class="lt-controls-col">
-                  <div id="lt-sub-caption" class="lt-sub-caption">Counting down from 25:00</div>
+                  <div class="micro-label">SESI FOKUS</div>
+                  <div id="lt-sub-caption" class="lt-sub-caption">Sesi 1 dari 4 · istirahat 5 mnt</div>
                   <div class="lt-main-btns">
                     <button id="lt-btn-toggle" type="button" class="lt-btn-play" title="Mulai / Jeda">
-                      <svg id="lt-toggle-icon" viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5v14l11-7z" /></svg>
+                      <svg id="lt-toggle-icon" viewBox="0 0 24 24" fill="currentColor" width="17" height="17"><path d="M8 5v14l11-7z" /></svg>
                     </button>
-                    <button id="lt-btn-reset" type="button" class="lt-btn-reset" title="Reset Timer">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    <button id="lt-btn-reset" type="button" class="lt-btn-reset-pill">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                      <span>Reset</span>
                     </button>
                   </div>
                   <div class="lt-delta-pills">
-                    <button type="button" class="lt-delta-btn" data-delta="60">+1 min</button>
-                    <button type="button" class="lt-delta-btn" data-delta="300">+5 min</button>
-                    <button type="button" class="lt-delta-btn" data-delta="-60">-1 min</button>
-                    <button type="button" class="lt-delta-btn" data-delta="900">+15 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="60">+1 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="300">+5 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="-60">-1 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="900">+15 min</button>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- PANE 3: CLIPBOARD MANAGER (Search + Pin + Click to Copy) -->
+            <!-- ==========================================================
+                 09. PANE CLIPBOARD MANAGER (History • Pin • Copy — Sheet 02)
+                 ========================================================== -->
             <div id="ledge-pane-clipboard" class="ledge-pane">
               <div class="lc-top-row">
                 <div class="lc-search-box">
@@ -442,6 +466,7 @@
                     <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
                   </svg>
                   <input id="lc-search-input" type="text" placeholder="Search clipboard..." autocomplete="off" />
+                  <span class="kbd-hint mono">Ctrl+V</span>
                 </div>
                 <button id="lc-btn-grab" type="button" class="qc-circle-btn" data-tip="Ambil teks terbaru dari Clipboard sekarang">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14" /></svg>
@@ -451,37 +476,130 @@
                 </button>
               </div>
               <div id="lc-items-list" class="lc-items-list"></div>
+              <div id="lc-footer-meta" class="pane-micro-footer mono">0 item · disimpan lokal</div>
             </div>
 
-            <!-- PANE 4: FILE TRAY (4+ Slot Drag & Drop Shelf) -->
-            <div id="ledge-pane-tray" class="ledge-pane">
-              <div id="lf-dropzone" class="lf-tray-row">
-                <div id="lf-cards" class="lf-cards"></div>
-                <div class="lf-side-col">
-                  <span id="lf-count" class="lf-count mono">0</span>
-                  <button id="lf-btn-add" type="button" class="qc-circle-btn" data-tip="Tambah file ke rak File Tray">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14" /></svg>
-                  </button>
-                  <button id="lf-btn-clear" type="button" class="qc-circle-btn" data-tip="Kosongkan File Tray">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="14" height="14"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
-                  </button>
-                  <input id="lf-file-input" type="file" multiple class="hidden" />
+            <!-- ==========================================================
+                 12. PANE GAMBAR & TRAY (Two Compact Side-by-Side Cards — Sheet 02)
+                 ========================================================== -->
+            <div id="ledge-pane-img-conv" class="ledge-pane">
+              <div class="dual-cards-grid">
+                <!-- Left Card: Kompres Gambar -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Kompres Gambar</span>
+                    <span class="qic-tag mono">Lokal</span>
+                  </div>
+                  <div id="ic-dropzone" class="ic-drop-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18">
+                      <path d="M12 3v12m0 0-4-4m4 4 4-4M5 20h14" />
+                    </svg>
+                    <div class="ic-drop-label">Drop gambar di sini</div>
+                    <button id="ic-btn-pick" type="button" class="ic-pick-link">atau klik untuk memilih</button>
+                    <input id="ic-file-input" type="file" accept="image/*" class="hidden" />
+                  </div>
+                  <div class="field-group">
+                    <label class="micro-label" for="ic-format">FORMAT OUTPUT</label>
+                    <select id="ic-format" class="full-select pill-select">
+                      <option value="image/webp" selected>WEBP / Ringan</option>
+                      <option value="image/jpeg">JPG / Standar</option>
+                      <option value="image/png">PNG / Lossless</option>
+                    </select>
+                  </div>
+                  <div class="ic-qual-row">
+                    <span class="ic-qual-label">Kualitas</span>
+                    <span id="ic-qual-val" class="mono">80%</span>
+                  </div>
+                  <input id="ic-quality" class="quiet-slider" type="range" min="15" max="100" step="5" value="80" />
+                  <div id="ic-stats" class="ic-stats-line mono truncate">Belum ada gambar dipilih</div>
+                  <button id="ic-btn-save" type="button" class="btn-apply btn-full-pill" disabled>↓ Unduh Hasil</button>
+                </div>
+
+                <!-- Right Card: File Tray (4 Slots) -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <div>
+                      <div class="qic-title">File Tray</div>
+                      <div class="qic-sub">Rak Simpan Cepat</div>
+                    </div>
+                    <div class="header-right-group">
+                      <button id="lf-btn-add" type="button" class="icon-btn-tiny" data-tip="Tambah file ke File Tray">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M12 5v14M5 12h14" /></svg>
+                      </button>
+                      <button id="lf-btn-clear" type="button" class="icon-btn-tiny" data-tip="Kosongkan File Tray">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="13" height="13"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="lf-dropzone" class="lf-tray-row">
+                    <div id="lf-cards" class="lf-cards"></div>
+                    <input id="lf-file-input" type="file" multiple class="hidden" />
+                  </div>
+                  <div class="qic-foot mono">
+                    <span><span id="lf-count">0</span> / 4 terisi</span>
+                    <span>Klik file untuk olah AI</span>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- PANE 5: NOTES / SCRATCHPAD -->
+            <!-- Alias pane id kept hidden (tab "tray" routes to "img-conv" unified card!) -->
+            <div id="ledge-pane-tray" class="ledge-pane"></div>
+
+            <!-- ==========================================================
+                 16. PANE CATATAN & WAKTU (Scratchpad + Kalender & Jam — Sheet 03)
+                 ========================================================== -->
             <div id="ledge-pane-notes" class="ledge-pane">
-              <div class="ln-wrap">
-                <textarea
-                  id="ln-textarea"
-                  class="ln-textarea"
-                  placeholder="Tulis catatan cepat, daftar tugas, atau ide di sini (tersimpan otomatis)..."
-                ></textarea>
+              <div class="dual-cards-grid">
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Scratchpad</span>
+                    <span class="qic-tag mono">✓ Tersimpan otomatis</span>
+                  </div>
+                  <textarea
+                    id="ln-textarea"
+                    class="ln-textarea"
+                    placeholder="Tulis ide, agenda rapat, atau catatan cepat di sini..."
+                  ></textarea>
+                  <div class="qic-foot mono">
+                    <span id="ln-word-stats">0 kata · 0 karakter</span>
+                    <span id="ln-saved-time">Lokal</span>
+                  </div>
+                </div>
+
+                <div class="quiet-inner-card">
+                  <div class="lcal-layout">
+                    <div class="lcal-today-col">
+                      <div id="lcal-weekday" class="lcal-weekday">Monday</div>
+                      <div id="lcal-daynum" class="lcal-daynum mono">30</div>
+                      <div id="lcal-monthyear" class="lcal-monthyear">November 2026</div>
+                      <div id="lcal-clock" class="lcal-clock mono">13:45</div>
+                      <div id="lcal-weeknum" class="lcal-weeknum mono">WIB · Week 49</div>
+                    </div>
+                    <div class="lcal-grid-col">
+                      <div class="lcal-grid-head">
+                        <span id="lcal-view-title" class="lcal-view-title">Nov 2026</span>
+                        <div class="lcal-nav-btns">
+                          <button id="lcal-prev" type="button" class="lcal-nav-btn" title="Bulan sebelumnya">‹</button>
+                          <button id="lcal-today-btn" type="button" class="lcal-nav-btn" title="Hari ini">•</button>
+                          <button id="lcal-next" type="button" class="lcal-nav-btn" title="Bulan berikutnya">›</button>
+                        </div>
+                      </div>
+                      <div class="lcal-dow-row mono">
+                        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                      </div>
+                      <div id="lcal-days-grid" class="lcal-days-grid mono"></div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- PANE 6: SYSTEM MONITOR (CPU / Memory / Network Sparklines + Power & Disk) -->
+            <div id="ledge-pane-calendar" class="ledge-pane"></div>
+
+            <!-- ==========================================================
+                 PANE SYSTEM MONITOR (Full Telemetry Detail)
+                 ========================================================== -->
             <div id="ledge-pane-monitor" class="ledge-pane">
               <div class="lm-top-grid">
                 <div class="lm-stat-card">
@@ -490,13 +608,13 @@
                   <svg id="lm-cpu-spark" class="lm-spark spark-cpu" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
                 </div>
                 <div class="lm-stat-card">
-                  <div class="lm-card-label">MEMORY</div>
+                  <div class="lm-card-label">MEMORI</div>
                   <div id="lm-mem-val" class="lm-card-val mono">48%</div>
                   <svg id="lm-mem-spark" class="lm-spark spark-mem" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
                 </div>
                 <div class="lm-stat-card">
                   <div class="lm-card-head-split">
-                    <span class="lm-card-label">NETWORK</span>
+                    <span class="lm-card-label">JARINGAN</span>
                     <span id="lm-net-up" class="lm-sub-rate mono">↑ 0 B/s</span>
                   </div>
                   <div id="lm-net-val" class="lm-card-val mono">0 B/s</div>
@@ -506,17 +624,14 @@
               <div class="lm-bottom-grid">
                 <div class="lm-bar-card">
                   <div class="lm-bar-head">
-                    <span class="lm-bar-title">
-                      <svg class="lm-bolt-svg" viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
-                      <span>Power</span>
-                    </span>
-                    <strong id="lm-power-val" class="mono">AC • 100%</strong>
+                    <span class="lm-bar-title">Daya</span>
+                    <strong id="lm-power-val" class="mono">AC · 100%</strong>
                   </div>
                   <div class="lm-bar-track"><div id="lm-power-fill" class="lm-bar-fill fill-power" style="width: 100%"></div></div>
                 </div>
                 <div class="lm-bar-card">
                   <div class="lm-bar-head">
-                    <span class="lm-bar-title">System disk (C:)</span>
+                    <span class="lm-bar-title">System Disk (C:)</span>
                     <strong id="lm-disk-val" class="mono">50%</strong>
                   </div>
                   <div class="lm-bar-track"><div id="lm-disk-fill" class="lm-bar-fill fill-disk" style="width: 50%"></div></div>
@@ -524,53 +639,33 @@
               </div>
             </div>
 
-            <!-- PANE 7: CALENDAR & LIVE CLOCK -->
-            <div id="ledge-pane-calendar" class="ledge-pane">
-              <div class="lcal-layout">
-                <div class="lcal-today-col">
-                  <div id="lcal-weekday" class="lcal-weekday">Friday</div>
-                  <div id="lcal-daynum" class="lcal-daynum">27</div>
-                  <div id="lcal-monthyear" class="lcal-monthyear">November 2026</div>
-                  <div id="lcal-clock" class="lcal-clock mono">05:45</div>
-                  <div id="lcal-weeknum" class="lcal-weeknum">Week 48</div>
-                </div>
-                <div class="lcal-grid-col">
-                  <div class="lcal-grid-head">
-                    <span id="lcal-view-title" class="lcal-view-title">November 2026</span>
-                    <div class="lcal-nav-btns">
-                      <button id="lcal-prev" type="button" class="lcal-nav-btn" title="Bulan sebelumnya">‹</button>
-                      <button id="lcal-today-btn" type="button" class="lcal-nav-btn" title="Kembali ke hari ini">•</button>
-                      <button id="lcal-next" type="button" class="lcal-nav-btn" title="Bulan berikutnya">›</button>
-                    </div>
-                  </div>
-                  <div class="lcal-dow-row">
-                    <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
-                  </div>
-                  <div id="lcal-days-grid" class="lcal-days-grid"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- PANE 8: LEDGE SETTINGS & MULTI-THEME ENGINE -->
+            <!-- ==========================================================
+                 06. PANE PENGATURAN & THEME STRIP (Sheet 01 - 06)
+                 ========================================================== -->
             <div id="ledge-pane-ledge-settings" class="ledge-pane">
               <div class="ls-list">
+                <div class="ls-head-row">
+                  <span class="qic-title">Pengaturan Tampilan</span>
+                  <span class="qic-tag mono">v2.0</span>
+                </div>
+
                 <div class="ls-row">
                   <div class="ls-row-copy">
-                    <div class="ls-row-title">Theme</div>
-                    <div class="ls-row-sub">Pilih palet warna aksen Dynamic Island</div>
+                    <div class="ls-row-title">Tema</div>
+                    <div class="ls-row-sub">Palet aksen kapsul Dynamic Island</div>
                   </div>
                   <div id="ls-theme-pills" class="ls-seg-pills">
-                    <button type="button" class="ls-pill active" data-theme="mono">Mono</button>
-                    <button type="button" class="ls-pill" data-theme="ledge">Ledge</button>
-                    <button type="button" class="ls-pill" data-theme="ice">Ice</button>
-                    <button type="button" class="ls-pill" data-theme="rose">Rose</button>
+                    <button type="button" class="ls-pill active" data-theme="mono"><span class="theme-dot dot-t-mono"></span>Mono</button>
+                    <button type="button" class="ls-pill" data-theme="ledge"><span class="theme-dot dot-t-ledge"></span>Ledge</button>
+                    <button type="button" class="ls-pill" data-theme="ice"><span class="theme-dot dot-t-ice"></span>Ice</button>
+                    <button type="button" class="ls-pill" data-theme="rose"><span class="theme-dot dot-t-rose"></span>Rose</button>
                   </div>
                 </div>
 
                 <div class="ls-row">
                   <div class="ls-row-copy">
-                    <div class="ls-row-title">Size</div>
-                    <div class="ls-row-sub">Lebar notch menempel di tepi atas layar</div>
+                    <div class="ls-row-title">Ukuran pill</div>
+                    <div class="ls-row-sub">Proporsi kapsul di tepi atas layar</div>
                   </div>
                   <div id="ls-size-pills" class="ls-size-circles">
                     <button type="button" class="ls-size-btn" data-size="S">S</button>
@@ -582,8 +677,8 @@
 
                 <div class="ls-row">
                   <div class="ls-row-copy">
-                    <div class="ls-row-title">Auto-hide (Strip tipis atas)</div>
-                    <div class="ls-row-sub">Lipat ke strip tipis di atas layar agar tidak menghalangi browser; arahkan kursor atau tekan Hotkey</div>
+                    <div class="ls-row-title">Auto-hide</div>
+                    <div class="ls-row-sub">Sembunyikan ke strip tipis saat layar penuh / idle</div>
                   </div>
                   <label class="ls-switch"><input id="ls-auto-hide" type="checkbox" /><span></span></label>
                 </div>
@@ -591,268 +686,346 @@
                 <div class="ls-row">
                   <div class="ls-row-copy">
                     <div class="ls-row-title">Open on hover</div>
-                    <div class="ls-row-sub">Buka penuh otomatis saat kursor berhenti di notch</div>
+                    <div class="ls-row-sub">Buka penuh otomatis tanpa klik</div>
                   </div>
                   <label class="ls-switch"><input id="ls-open-hover" type="checkbox" /><span></span></label>
                 </div>
 
                 <div class="ls-row">
                   <div class="ls-row-copy">
-                    <div class="ls-row-title">Live stats when idle</div>
-                    <div class="ls-row-sub">Tampilkan CPU &amp; RAM di kapsul atas saat diam</div>
+                    <div class="ls-row-title">Live stats</div>
+                    <div class="ls-row-sub">Tampilkan CPU · RAM di kapsul saat diam</div>
                   </div>
-                  <label class="ls-switch"><input id="ls-idle-stats" type="checkbox" /><span></span></label>
+                  <label class="ls-switch"><input id="ls-idle-stats" type="checkbox" checked /><span></span></label>
                 </div>
 
                 <div class="ls-row ls-row-cta">
                   <div class="ls-row-copy">
-                    <div class="ls-row-title">AI Lokal, Voice Studio, Sandbox &amp; Skills</div>
-                    <div class="ls-row-sub">Atur Qwen3 4B, SKILL.md, Voice Clone &amp; Riwayat Aksi</div>
+                    <div class="ls-row-title">AI Lokal, Multi-Provider API Pool &amp; Voice</div>
+                    <div class="ls-row-sub">Kombinasikan banyak API Key &amp; semua provider sekaligus</div>
                   </div>
-                  <button id="ls-open-full-ai" type="button" class="island-chip mono">Buka Pengaturan AI →</button>
+                  <button id="ls-open-full-ai" type="button" class="btn-apply">Buka AI &amp; API Hub →</button>
                 </div>
               </div>
             </div>
 
-            <!-- PANE: SEMUA FITUR (ICON-ONLY COMPACT GRID + CUSTOM NAVBAR PIN) -->
+            <!-- ==========================================================
+                 05. PANE UTILITY DRAWER & SYSTEM LIVE (Sheet 01 - 05)
+                 ========================================================== -->
             <div id="ledge-pane-all-features" class="ledge-pane">
               <div class="af-toolbar">
+                <div class="quiet-seg-pills af-top-tabs">
+                  <button type="button" class="quiet-seg-btn active" data-af-jump="utilitas">Utilitas</button>
+                  <button type="button" class="quiet-seg-btn" data-af-jump="monitor">Sistem</button>
+                  <button type="button" class="quiet-seg-btn" data-af-jump="ledge-settings">Pengaturan</button>
+                  <button type="button" class="quiet-seg-btn" data-af-jump="ai-hub">AI &amp; API</button>
+                </div>
+
                 <div class="lc-search-box af-search-grow">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
                     <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
                   </svg>
-                  <input id="af-search-input" type="text" placeholder="Cari fitur..." autocomplete="off" />
+                  <input id="af-search-input" type="text" placeholder="Cari modul..." autocomplete="off" />
                 </div>
-                <button id="af-btn-pin-mode" type="button" class="af-pin-mode-btn mono" data-tip="Atur ikon yang di-pin ke navbar atas (maksimal 8 ikon)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12.5" height="12.5"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
-                  <span id="af-pin-count">Pin 5/8</span>
+
+                <button id="af-btn-pin-mode" type="button" class="af-pin-mode-btn mono" data-tip="Atur ikon modul yang di-pin ke navbar atas (maksimal 8 ikon)">
+                  <span id="af-pin-count">Pin 6/8</span>
                 </button>
-                <button id="af-btn-pin-reset" type="button" class="af-pin-reset-btn hidden" data-tip="Kembalikan navbar ke 5 ikon default">Reset</button>
+                <button id="af-btn-pin-reset" type="button" class="af-pin-reset-btn hidden" data-tip="Reset navbar ke default">Reset</button>
               </div>
-              <div id="af-drawer-list" class="af-drawer-list"></div>
+
+              <div class="af-split-dashboard">
+                <!-- Left Column: Categorized Utilities -->
+                <div class="quiet-inner-card af-modules-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Utilitas</span>
+                    <span id="af-mod-count" class="qic-tag mono">12 modul</span>
+                  </div>
+                  <div id="af-drawer-list" class="af-drawer-list"></div>
+                </div>
+
+                <!-- Right Column: Live System + Active Ports -->
+                <div class="quiet-inner-card af-system-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Sistem</span>
+                    <span class="af-live-pill mono"><span class="af-live-dot"></span>Live</span>
+                  </div>
+
+                  <div class="af-sys-metrics">
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>CPU</span><strong id="af-sys-cpu" class="mono">12%</strong></div>
+                      <svg id="af-cpu-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Memori</span><strong id="af-sys-mem" class="mono">64%</strong></div>
+                      <svg id="af-mem-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Jaringan</span><strong id="af-sys-net" class="mono">0 KB/s</strong></div>
+                      <svg id="af-net-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Daya</span><strong id="af-sys-pwr" class="mono">AC 100%</strong></div>
+                      <div class="lm-bar-track" style="margin-top:8px"><div id="af-pwr-bar" class="lm-bar-fill fill-power" style="width:100%"></div></div>
+                    </div>
+                  </div>
+
+                  <div class="af-ports-head">
+                    <span class="micro-label">PORT AKTIF</span>
+                    <button id="af-open-ports-full" type="button" class="ic-pick-link mono">Semua →</button>
+                  </div>
+                  <div id="af-ports-mini" class="af-ports-mini mono"></div>
+                </div>
+              </div>
+
               <div id="af-hover-bar" class="af-hover-bar">
-                <span id="af-hover-title" class="af-hover-title">Semua Fitur</span>
-                <span id="af-hover-desc" class="af-hover-desc">Arahkan kursor ke ikon untuk melihat deskripsi • Klik Pin untuk atur navbar (maks. 8)</span>
+                <span id="af-hover-title" class="af-hover-title">Utilitas &amp; Sistem</span>
+                <span id="af-hover-desc" class="af-hover-desc">Klik modul untuk membuka · Klik kanan untuk pin ke navbar atas</span>
               </div>
             </div>
 
-            <!-- PANE: SCREEN RECORDER PRO (GPU AMF/NVENC, PAUSE/RESUME, REGION, GIF, STEALTH) -->
+            <!-- ==========================================================
+                 10. PANE SCREEN RECORDER & SNIPPING STUDIO (4 Mode ala Snipping Tool + 60 FPS WGC GPU)
+                 ========================================================== -->
             <div id="ledge-pane-screen-rec" class="ledge-pane">
               <div class="pt-card sr-studio-card">
-                <!-- Row 1: Capture Mode Switcher + GPU Badge + Library Drawer Toggle -->
                 <div class="sr-top-bar">
-                  <div id="sr-mode-pills" class="ls-seg-pills sr-mode-pills" role="tablist" aria-label="Mode Tangkap Layar">
-                    <button type="button" class="ls-pill active" data-sr-mode="desktop">Layar Penuh</button>
-                    <button type="button" class="ls-pill" data-sr-mode="region">Pilih Area</button>
-                    <button type="button" class="ls-pill" data-sr-mode="window">Jendela App</button>
+                  <div class="sr-top-left">
+                    <button id="sr-btn-new-snip" type="button" class="sr-new-btn" data-tip="Buka overlay interaktif di layar (Pilih area / bentuk bebas / jendela / layar penuh)">
+                      <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M8 2.5v11M2.5 8h11" />
+                      </svg>
+                      <span>Baru</span>
+                    </button>
+                    <div id="sr-capture-kind" class="quiet-seg-pills sr-kind-pills" role="tablist" aria-label="Jenis tangkapan">
+                      <button type="button" class="quiet-seg-btn active" data-sr-kind="video" data-tip="Rekam Video 60 FPS (MP4 / GIF)">
+                        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="3.5" width="9.5" height="9" rx="1.8"/><path d="m11 7 3.5-2v6L11 9z"/></svg>
+                        <span>Rekam</span>
+                      </button>
+                      <button type="button" class="quiet-seg-btn" data-sr-kind="snip" data-tip="Tangkap Screenshot PNG & salin ke Clipboard">
+                        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="10" rx="1.8"/><circle cx="8" cy="8" r="2.3"/></svg>
+                        <span>Snip</span>
+                      </button>
+                    </div>
                   </div>
                   <div class="sr-top-right">
-                    <button
-                      id="sr-hw-badge"
-                      type="button"
-                      class="sr-hw-badge mono"
-                      data-tip="Klik untuk beralih antara Akselerasi GPU Otomatis (hemat CPU) dan CPU x264"
-                    >
-                      <span class="sr-hw-dot"></span>
-                      <span id="sr-hw-label">Auto GPU</span>
+                    <button id="sr-btn-float-preview" type="button" class="sr-preview-pop-btn mono" data-tip="Buka Jendela Preview Mengambang Lebar (terpisah dari Dynamic Island)">
+                      <svg viewBox="0 0 16 16" width="11.5" height="11.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="1.5" y="2.5" width="13" height="9.5" rx="1.8" />
+                        <path d="M5.5 14h5M8 12v2" />
+                      </svg>
+                      <span>Preview Lebar</span>
                     </button>
-                    <button
-                      id="sr-btn-library"
-                      type="button"
-                      class="sr-lib-toggle mono"
-                      data-tip="Lihat daftar rekaman terbaru (Putar, Konversi GIF, Hapus)"
-                    >
-                      <span>Rekaman</span>
+                    <button id="sr-hw-badge" type="button" class="sr-hw-badge mono gpu-on" data-tip="Beralih Akselerasi WGC GPU / CPU">
+                      <span class="sr-hw-dot"></span>
+                      <span id="sr-hw-label">WGC · 60 FPS</span>
+                    </button>
+                    <button id="sr-btn-library" type="button" class="sr-lib-toggle mono" data-tip="Daftar hasil rekaman & snip">
+                      <span>Galeri</span>
                       <span id="sr-lib-count" class="sr-lib-badge">0</span>
                     </button>
                   </div>
                 </div>
 
-                <!-- Row 2A: Contextual Region Selector Bar (hanya muncul saat mode Pilih Area) -->
-                <div id="sr-region-bar" class="sr-context-bar hidden">
+                <!-- Bar Multi-Scene Studio (Bisa pindah scene kapan saja, termasuk saat sedang merekam!) -->
+                <div id="sr-scenes-strip" class="sr-scenes-strip">
+                  <span class="sr-ctx-tag sr-scene-tag mono">SCENE</span>
+                  <div id="sr-scenes-list" class="sr-scenes-list" role="tablist" aria-label="Daftar Scene Studio"></div>
+                  <div class="sr-scenes-actions">
+                    <button id="sr-btn-add-scene" type="button" class="sr-scene-icon-btn mono" data-tip="Tambah Scene baru dari pengaturan saat ini (Klik 2× nama scene untuk ubah nama)">+</button>
+                    <button id="sr-btn-del-scene" type="button" class="sr-scene-icon-btn danger mono" data-tip="Hapus Scene terpilih">×</button>
+                    <span class="sr-hotkey-hint mono" title="Pindah Scene instan kapan saja (termasuk saat merekam) dengan Alt+1 s/d Alt+9">Alt+1..9</span>
+                  </div>
+                </div>
+
+                <!-- 4 Kartu Mode Snipping Tool: Rectangular, Freeform, Window, Fullscreen -->
+                <div id="sr-mode-pills" class="sr-snip-grid" role="tablist" aria-label="Mode area tangkapan">
+                  <button type="button" class="sr-snip-card active" data-sr-mode="region" data-snip-mode="rect" data-tip="Klik untuk pilih mode · Klik 2× untuk langsung tarik kotak di layar">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="7" y="5" width="28" height="20" rx="2" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" />
+                      <path d="M27 18l2.5 13 3.2-4.2 5.3 1.2L27 18z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                    </svg>
+                    <span class="sr-snip-title">Rectangular</span>
+                    <span class="sr-snip-sub">Area Kotak</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="freeform" data-snip-mode="freeform" data-tip="Gambar bentuk bebas (lasso) untuk Rekam Video bermasker atau Snip PNG transparan">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <path d="M14 9c5-4 15-4 19 1s4 12-2 16-11 2-14-2c-2-3 1-5-3-8s-3-4 0-7z" stroke="currentColor" stroke-width="2" stroke-dasharray="3.8 3" stroke-linecap="round" />
+                    </svg>
+                    <span class="sr-snip-title">Freeform</span>
+                    <span class="sr-snip-sub">Area Bebas</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="window" data-snip-mode="window" data-tip="Rekam atau tangkap satu jendela aplikasi spesifik">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="8" y="5" width="32" height="25" rx="3" stroke="currentColor" stroke-width="2" />
+                      <line x1="8" y1="11" x2="40" y2="11" stroke="currentColor" stroke-width="1.8" />
+                      <circle cx="12.5" cy="8" r="1.1" fill="currentColor" />
+                      <circle cx="16" cy="8" r="1.1" fill="currentColor" />
+                      <circle cx="19.5" cy="8" r="1.1" fill="currentColor" />
+                      <rect x="12.5" y="14.5" width="23" height="11.5" rx="1.2" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 2.5" />
+                    </svg>
+                    <span class="sr-snip-title">Window</span>
+                    <span class="sr-snip-sub">Jendela App</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="desktop" data-snip-mode="fullscreen" data-tip="Rekam atau tangkap seluruh layar monitor penuh">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="8" y="5" width="32" height="21" rx="2.5" stroke="currentColor" stroke-width="2" />
+                      <rect x="12" y="8.5" width="24" height="14" rx="1" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 2.5" />
+                      <path d="M24 26v4.5M18 30.5h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <span class="sr-snip-title">Fullscreen</span>
+                    <span class="sr-snip-sub">Layar Penuh</span>
+                  </button>
+                </div>
+
+                <!-- Bar Konteks Area Kotak / Freeform -->
+                <div id="sr-region-bar" class="sr-context-bar">
                   <div class="sr-region-meta mono">
-                    <span class="sr-ctx-tag">AREA</span>
-                    <span id="sr-region-label">1280 × 720 px @ (0, 0)</span>
+                    <span id="sr-ctx-mode-tag" class="sr-ctx-tag">RECT</span>
+                    <span id="sr-region-label" class="truncate">1280 × 720 px · Siap pilih di layar</span>
                   </div>
                   <div class="sr-region-actions">
                     <button type="button" class="sr-preset-chip mono" data-rw="1280" data-rh="720">720p</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="1920" data-rh="1080">1080p</button>
                     <button type="button" class="sr-preset-chip mono" data-rw="1080" data-rh="1080">1:1</button>
                     <button type="button" class="sr-preset-chip mono" data-rw="608" data-rh="1080">9:16</button>
-                    <button id="sr-btn-pick-region" type="button" class="island-chip sr-pick-btn">
-                      Tarik Area Layar
-                    </button>
+                    <button id="sr-btn-pick-region" type="button" class="btn-apply sr-pick-btn">Pilih di Layar</button>
                   </div>
                 </div>
 
-                <!-- Row 2B: Contextual Application Window Bar (hanya muncul saat mode Jendela App) -->
+                <!-- Bar Konteks Jendela Aplikasi (Window Snip) -->
                 <div id="sr-window-bar" class="sr-context-bar hidden">
-                  <select id="sr-target" class="full-select sr-win-select">
-                    <option value="">Pilih jendela aplikasi yang terbuka...</option>
-                  </select>
-                  <button
-                    id="sr-btn-refresh-win"
-                    type="button"
-                    class="tr-swap-btn"
-                    title="Muat ulang daftar jendela aplikasi yang terbuka"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                      <polyline points="21 3 21 9 15 9" />
-                    </svg>
-                  </button>
+                  <div class="sr-region-meta mono" style="flex:1">
+                    <span class="sr-ctx-tag">WINDOW</span>
+                    <select id="sr-target" class="full-select sr-win-select">
+                      <option value="">Klik "Hover Jendela" atau pilih aplikasi...</option>
+                    </select>
+                  </div>
+                  <div class="sr-region-actions">
+                    <button id="sr-btn-refresh-win" type="button" class="sr-preset-chip mono" data-tip="Segarkan daftar jendela">↻</button>
+                    <button id="sr-btn-pick-window" type="button" class="btn-apply sr-pick-btn">Hover Jendela</button>
+                  </div>
                 </div>
 
-                <!-- Row 3: 5-Column Pro Encoding Parameters -->
-                <div class="sr-param-grid">
-                  <div class="field-group">
-                    <label class="field-label mono" for="sr-format">Format</label>
-                    <select id="sr-format" class="full-select">
-                      <option value="mp4" selected>MP4 (H.264)</option>
-                      <option value="gif">GIF Animasi</option>
-                      <option value="mkv">MKV (Aman)</option>
+                <!-- Bar Konteks Layar Penuh (Multi-Monitor) -->
+                <div id="sr-desktop-bar" class="sr-context-bar hidden">
+                  <div class="sr-region-meta mono" style="flex:1">
+                    <span class="sr-ctx-tag">MONITOR</span>
+                    <select id="obs-display-select" class="full-select sr-win-select">
+                      <option value="0">Monitor 1 (Utama)</option>
                     </select>
                   </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="sr-fps">FPS</label>
+                  <div class="sr-region-actions">
+                    <button id="sr-btn-pick-screen" type="button" class="sr-preset-chip mono">Pilih Monitor</button>
+                  </div>
+                </div>
+
+                <!-- Pengaturan Kualitas & Audio Pro (60 FPS + WASAPI System Loopback Default) -->
+                <div id="sr-video-params" class="sr-param-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-fps">FRAME RATE</label>
                     <select id="sr-fps" class="full-select">
-                      <option value="15">15 FPS (Hemat)</option>
-                      <option value="24">24 FPS (Sinema)</option>
-                      <option value="30" selected>30 FPS (Standar)</option>
-                      <option value="60">60 FPS (Mulus)</option>
+                      <option value="60" selected>60 FPS (Ultra Mulus)</option>
+                      <option value="30">30 FPS (Ringan)</option>
+                      <option value="24">24 FPS (Sinematik)</option>
                     </select>
                   </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="sr-res">Resolusi</label>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-res">RESOLUSI</label>
                     <select id="sr-res" class="full-select">
+                      <option value="0" selected>Asli Layar (Tajam)</option>
+                      <option value="1080">FHD 1080p</option>
                       <option value="720">HD 720p</option>
-                      <option value="1080" selected>FHD 1080p</option>
-                      <option value="0">Asli Layar</option>
                     </select>
                   </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="sr-bitrate">Kualitas</label>
-                    <select id="sr-bitrate" class="full-select">
-                      <option value="3000000">3 Mbps (Ringan)</option>
-                      <option value="6000000" selected>6 Mbps (Ideal)</option>
-                      <option value="12000000">12 Mbps (Tajam)</option>
-                      <option value="20000000">20 Mbps (Ultra)</option>
-                    </select>
-                  </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="sr-audio">Suara</label>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-audio">SUMBER SUARA</label>
                     <select id="sr-audio" class="full-select">
-                      <option value="mic" selected>Mic Otomatis</option>
+                      <option value="both" selected>Sistem + Mic</option>
+                      <option value="system">Suara PC Saja</option>
+                      <option value="mic">Mic Saja</option>
                       <option value="none">Tanpa Suara</option>
                     </select>
                   </div>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-format">FORMAT</label>
+                    <select id="sr-format" class="full-select">
+                      <option value="mp4" selected>MP4 (H.264)</option>
+                      <option value="gif">GIF Animasi</option>
+                      <option value="mkv">MKV</option>
+                    </select>
+                  </div>
                 </div>
 
-                <!-- Row 4: Pro Feature Toggle Chips -->
                 <div class="sr-chip-row">
-                  <button
-                    id="sr-opt-stealth"
-                    type="button"
-                    class="sr-toggle-chip active"
-                    data-tip="Sembunyikan kapsul aiKu dari hasil video rekaman (tetap tampil di layar Anda)"
-                  >
-                    <span class="sr-chip-dot"></span>
-                    <span>Stealth aiKu</span>
+                  <button id="sr-opt-zoom" type="button" class="sr-toggle-chip" data-tip="Zoom halus mengikuti kursor mouse ala OBS Zoom-to-Mouse (Klik / Alt+Z)">
+                    <span class="sr-chip-dot"></span><span>Zoom to Mouse</span>
                   </button>
-                  <button
-                    id="sr-opt-cursor"
-                    type="button"
-                    class="sr-toggle-chip active"
-                    data-tip="Tampilkan kursor mouse di dalam hasil rekaman"
-                  >
-                    <span class="sr-chip-dot"></span>
-                    <span>Kursor Mouse</span>
+                  <button id="sr-opt-preview-rec" type="button" class="sr-toggle-chip sr-vis-chip" data-tip="Atur apakah Jendela Preview Mengambang ikut terekam di video atau disembunyikan">
+                    <span class="sr-chip-dot"></span><span id="sr-opt-preview-rec-label">Preview: Sembunyi</span>
                   </button>
-                  <button
-                    id="sr-opt-clarity"
-                    type="button"
-                    class="sr-toggle-chip active"
-                    data-tip="Filter penjernih vokal mikrofon (High-Pass + Noise Roll-Off)"
-                  >
-                    <span class="sr-chip-dot"></span>
-                    <span>Jernihkan Mic</span>
+                  <button id="sr-opt-stealth" type="button" class="sr-toggle-chip sr-vis-chip" data-tip="Atur apakah kapsul Dynamic Island ikut terekam di video atau disembunyikan">
+                    <span class="sr-chip-dot"></span><span id="sr-opt-island-rec-label">Island: Sembunyi</span>
                   </button>
-                  <button
-                    id="sr-opt-countdown"
-                    type="button"
-                    class="sr-toggle-chip"
-                    data-tip="Hitung mundur 3 detik sebelum mulai merekam"
-                  >
-                    <span class="sr-chip-dot"></span>
-                    <span>Countdown 3s</span>
+                  <button id="sr-opt-cursor" type="button" class="sr-toggle-chip active" data-tip="Tampilkan kursor mouse di hasil rekaman/snip">
+                    <span class="sr-chip-dot"></span><span>Kursor Mouse</span>
+                  </button>
+                  <button id="sr-opt-countdown" type="button" class="sr-toggle-chip" data-tip="Hitung mundur 3 detik sebelum mulai merekam">
+                    <span class="sr-chip-dot"></span><span>Countdown 3s</span>
                   </button>
                 </div>
 
-                <!-- Row 5: Live Telemetry & Action Controls -->
+                <!-- Bar Konfigurasi Zoom to Mouse ala OBS -->
+                <div id="sr-zoom-bar" class="sr-context-bar sr-zoom-bar hidden">
+                  <div class="sr-zoom-left mono">
+                    <span class="sr-ctx-tag sr-zoom-tag">ZOOM</span>
+                    <select id="sr-zoom-mode" class="full-select sr-zoom-select" aria-label="Mode pemicu Zoom to Mouse">
+                      <option value="auto" selected>Smart Klik + Alt+Z</option>
+                      <option value="hotkey">Hotkey Alt+Z / Klik Tengah (OBS)</option>
+                      <option value="always">Ikuti Kursor Terus</option>
+                    </select>
+                  </div>
+                  <div class="sr-zoom-right">
+                    <select id="sr-zoom-scale" class="full-select sr-zoom-mini-select mono" aria-label="Faktor perbesaran Zoom">
+                      <option value="1.5">1.5×</option>
+                      <option value="2.0" selected>2.0×</option>
+                      <option value="2.5">2.5×</option>
+                      <option value="3.0">3.0×</option>
+                    </select>
+                    <select id="sr-zoom-speed" class="full-select sr-zoom-mini-select" aria-label="Kecepatan transisi kamera">
+                      <option value="slow">Sinematik</option>
+                      <option value="balanced" selected>Halus OBS</option>
+                      <option value="fast">Responsif</option>
+                    </select>
+                    <span class="sr-hotkey-hint mono" title="Tekan Alt+Z kapan saja saat merekam untuk Zoom In / Out">Alt+Z</span>
+                  </div>
+                </div>
+
                 <div class="pt-action-bar sr-live-bar">
                   <div class="sr-status-wrap">
                     <span id="sr-status-dot" class="sr-status-dot"></span>
-                    <span id="sr-status-text" class="pt-muted mono truncate">
-                      Siap merekam ringan • Videos\aiku-recordings
-                    </span>
+                    <span id="sr-status-text" class="pt-muted mono truncate">SIAP · WGC D3D11 + Hardware H.264 · 60 FPS</span>
                   </div>
                   <div class="header-right-group sr-btn-group">
                     <button id="sr-btn-folder" type="button" class="island-chip">Folder</button>
+                    <button id="sr-btn-zoom-live" type="button" class="island-chip sr-zoom-live-btn hidden" data-tip="Aktifkan / lepas Zoom to Mouse sekarang (Alt+Z)">Zoom</button>
                     <button id="sr-btn-pause" type="button" class="island-chip sr-pause-btn hidden">Jeda</button>
-                    <button id="sr-btn-toggle" type="button" class="btn-apply sr-rec-btn">Mulai Rekam</button>
+                    <button id="sr-btn-toggle" type="button" class="btn-apply sr-rec-btn">● Mulai Rekam</button>
                   </div>
                 </div>
 
-                <!-- Row 6: Collapsible Recent Recordings Gallery -->
                 <div id="sr-library-drawer" class="sr-library-drawer hidden">
                   <div id="sr-recent-list" class="sr-recent-list"></div>
                 </div>
               </div>
             </div>
 
-            <!-- PANE: OCR GAMBAR / SCREENSHOT OFFLINE -->
-            <div id="ledge-pane-ocr" class="ledge-pane">
-              <div id="ocr-dropzone" class="pt-drop-row">
-                <span class="pt-muted">Tekan <strong>Ctrl+V</strong> untuk paste screenshot, tarik gambar ke sini, atau</span>
-                <button id="ocr-btn-pick" type="button" class="island-chip">Pilih Gambar</button>
-                <input id="ocr-file-input" type="file" accept="image/*" class="hidden" />
-              </div>
-              <textarea id="ocr-output" class="pt-textarea" placeholder="Hasil teks dari gambar akan muncul di sini (100% Offline Windows OCR)..."></textarea>
-              <div class="pt-action-bar">
-                <span id="ocr-meta" class="pt-muted mono">Siap membaca teks gambar</span>
-                <button id="ocr-btn-copy" type="button" class="btn-apply">Salin Teks</button>
-              </div>
-            </div>
-
-            <!-- PANE: IMAGE COMPRESSOR & CONVERTER -->
-            <div id="ledge-pane-img-conv" class="ledge-pane">
-              <div class="pt-card">
-                <div class="pt-grid-3">
-                  <div class="field-group">
-                    <label class="field-label mono">File Gambar</label>
-                    <button id="ic-btn-pick" type="button" class="island-chip">Pilih / Drop Gambar</button>
-                    <input id="ic-file-input" type="file" accept="image/*" class="hidden" />
-                  </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="ic-format">Format Tujuan</label>
-                    <select id="ic-format" class="full-select">
-                      <option value="image/webp" selected>WEBP (Paling Ringan)</option>
-                      <option value="image/jpeg">JPG / JPEG</option>
-                      <option value="image/png">PNG (Lossless)</option>
-                    </select>
-                  </div>
-                  <div class="field-group">
-                    <label class="field-label mono" for="ic-quality">Kualitas (<span id="ic-qual-val">80%</span>)</label>
-                    <input id="ic-quality" class="motion-slider" type="range" min="15" max="100" step="5" value="80" />
-                  </div>
-                </div>
-                <div class="pt-action-bar">
-                  <span id="ic-stats" class="pt-muted mono">Belum ada gambar dipilih</span>
-                  <button id="ic-btn-save" type="button" class="btn-apply" disabled>Unduh Hasil</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- PANE: DOCFORGE PDF (KONVERSI & OLAH PDF 100% LOKAL) -->
+            <!-- ==========================================================
+                 11. PANE DOCFORGE PDF (Sheet 02 - 11)
+                 ========================================================== -->
             <div id="ledge-pane-pdf-tools" class="ledge-pane">
               <div class="pt-card dfp-card">
                 <div class="dfp-head">
@@ -861,96 +1034,105 @@
                     <button type="button" class="ls-pill" data-dfp-cat="from-pdf">Dari PDF</button>
                     <button type="button" class="ls-pill" data-dfp-cat="edit-pdf">Olah PDF</button>
                   </div>
-                  <span class="dfp-brand-tag mono">DocForge • 100% Lokal</span>
+                  <span class="dfp-brand-tag mono">DocForge · 100% Lokal</span>
                 </div>
 
-                <!-- Grid alat per kategori -->
                 <div id="dfp-tool-grid" class="dfp-tool-grid"></div>
 
-                <!-- Dropzone & Picker File -->
-                <div id="dfp-dropzone" class="pt-drop-row dfp-dropzone">
-                  <div class="dfp-drop-copy">
-                    <div id="dfp-active-name" class="dfp-active-name">JPG ke PDF</div>
-                    <div id="pdf-files-info" class="pt-muted mono truncate">
-                      Tarik file ke sini atau klik Pilih File
-                    </div>
-                  </div>
+                <div id="dfp-dropzone" class="dfp-hero-dropzone">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="22" height="22">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                  <div id="dfp-active-name" class="dfp-active-name">Pilih 1 atau banyak gambar</div>
+                  <div id="pdf-files-info" class="pt-muted mono truncate">Tarik file ke sini atau klik Pilih File</div>
                   <button id="pdf-btn-pick" type="button" class="island-chip">+ Pilih File</button>
                   <input id="pdf-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" multiple class="hidden" />
                 </div>
 
-                <!-- Opsi Kontekstual per Alat -->
                 <div id="dfp-opt-range" class="dfp-opt-row hidden">
-                  <input
-                    id="pdf-range-input"
-                    type="text"
-                    class="full-input"
-                    placeholder="Rentang halaman (contoh: 1-3, 5 — kosongkan untuk semua)"
-                  />
+                  <input id="pdf-range-input" type="text" class="full-input" placeholder="Rentang halaman (mis. 1-3, 5)" />
                 </div>
                 <div id="dfp-opt-rotate" class="dfp-opt-row hidden">
                   <select id="dfp-angle-sel" class="full-select">
-                    <option value="90" selected>Putar 90° Searah Jarum Jam</option>
-                    <option value="180">Putar 180° (Terbalik)</option>
-                    <option value="270">Putar 270° (90° Kiri)</option>
+                    <option value="90" selected>Putar 90° Kanan</option>
+                    <option value="180">Putar 180°</option>
+                    <option value="270">Putar 270° Kiri</option>
                   </select>
                 </div>
                 <div id="dfp-opt-watermark" class="dfp-opt-row hidden">
-                  <input
-                    id="dfp-watermark-input"
-                    type="text"
-                    class="full-input"
-                    placeholder="Teks watermark (contoh: RAHASIA, DRAFT, DOKUMEN INTERNAL)"
-                    value="RAHASIA"
-                  />
+                  <input id="dfp-watermark-input" type="text" class="full-input" placeholder="Teks watermark" value="RAHASIA" />
                 </div>
                 <div id="dfp-opt-orient" class="dfp-opt-row hidden">
                   <select id="dfp-orient-sel" class="full-select">
-                    <option value="auto" selected>Ukuran Halaman: Sesuai Gambar (Auto)</option>
-                    <option value="portrait">A4 Tegak (Portrait)</option>
-                    <option value="landscape">A4 Mendatar (Landscape)</option>
+                    <option value="auto" selected>Ukuran Sesuai Gambar (Auto)</option>
+                    <option value="portrait">A4 Potret</option>
+                    <option value="landscape">A4 Lanskap</option>
                   </select>
                 </div>
                 <div id="dfp-opt-html" class="dfp-opt-row hidden">
-                  <textarea
-                    id="dfp-html-input"
-                    class="pt-textarea pt-textarea-sm mono"
-                    placeholder="Atau tempel kode HTML langsung di sini (mis. <h1>Laporan</h1><p>Isi...</p>)"
-                  ></textarea>
+                  <textarea id="dfp-html-input" class="pt-textarea pt-textarea-sm mono" placeholder="Tempel kode HTML..."></textarea>
                 </div>
 
                 <div class="pt-action-bar">
-                  <span id="dfp-status-text" class="pt-muted mono truncate">
-                    Siap memproses dokumen tanpa upload internet
-                  </span>
-                  <button id="pdf-btn-run" type="button" class="btn-apply">Konversi &amp; Unduh</button>
+                  <span id="dfp-status-text" class="pt-muted mono truncate">0 file dipilih · 100% lokal</span>
+                  <button id="pdf-btn-run" type="button" class="btn-apply">↓ Konversi &amp; Unduh</button>
                 </div>
               </div>
             </div>
 
-            <!-- PANE: QUICK TRANSLATE & PARAPHRASE (REAL-TIME AUTO) -->
-            <div id="ledge-pane-translate" class="ledge-pane">
-              <div class="tr-box-wrap">
-                <textarea id="tr-input" class="pt-textarea pt-textarea-sm tr-textarea" spellcheck="false" placeholder="Ketik atau paste teks — otomatis diterjemahkan secara real-time..."></textarea>
-                <button id="tr-copy-input" type="button" class="tr-copy-btn" title="Salin teks sumber">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  <span class="tr-copy-label">Salin</span>
-                </button>
+            <!-- ==========================================================
+                 13. PANE OCR GAMBAR & SCREENSHOT (Sheet 03 - 13)
+                 ========================================================== -->
+            <div id="ledge-pane-ocr" class="ledge-pane">
+              <div id="ocr-dropzone" class="ocr-top-strip">
+                <span class="pt-muted">Tekan <kbd class="kbd-hint mono">Ctrl+V</kbd> untuk paste screenshot atau tarik gambar ke sini</span>
+                <button id="ocr-btn-pick" type="button" class="btn-apply">Pilih Gambar</button>
+                <input id="ocr-file-input" type="file" accept="image/*" class="hidden" />
               </div>
+              <div class="quiet-inner-card ocr-result-card">
+                <div class="qic-head">
+                  <span class="micro-label">TEKS TERDETEKSI</span>
+                  <span class="qic-tag mono">● 100% Offline Windows OCR</span>
+                </div>
+                <textarea id="ocr-output" class="ocr-clean-textarea" placeholder="Teks dari gambar / invoice / tangkapan layar akan muncul di sini..."></textarea>
+                <div class="pt-action-bar">
+                  <span id="ocr-meta" class="pt-muted mono">Siap membaca teks gambar</span>
+                  <button id="ocr-btn-copy" type="button" class="island-chip">Salin Teks</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 14. PANE QUICK TRANSLATE & PARAPHRASE (Sheet 03 - 14)
+                 ========================================================== -->
+            <div id="ledge-pane-translate" class="ledge-pane">
+              <div class="quiet-inner-card tr-card">
+                <div class="qic-head">
+                  <span class="qic-sub">Teks sumber</span>
+                  <span id="tr-char-count" class="qic-tag mono">0 / 3000</span>
+                </div>
+                <textarea id="tr-input" class="tr-clean-area" spellcheck="false" placeholder="Ketik atau paste teks — otomatis diterjemahkan real-time..."></textarea>
+                <div class="tr-card-foot">
+                  <button id="tr-copy-input" type="button" class="tr-copy-inline mono"><span class="tr-copy-label">Salin</span></button>
+                </div>
+              </div>
+
               <div class="pt-action-bar tr-mid-bar">
                 <div class="header-right-group">
-                  <select id="tr-lang" class="full-select" style="width:auto">
+                  <select id="tr-lang" class="full-select pill-select" style="width:auto">
                     <option value="en">Ke Bahasa Inggris</option>
                     <option value="id">Ke Bahasa Indonesia</option>
                   </select>
-                  <button id="tr-btn-swap" type="button" class="tr-swap-btn" title="Tukar arah bahasa &amp; teks">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+                  <button id="tr-btn-swap" type="button" class="tr-swap-btn" title="Tukar bahasa &amp; teks">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
                   </button>
-                  <select id="tr-style" class="full-select" style="width:auto">
+                  <select id="tr-style" class="full-select pill-select" style="width:auto">
                     <option value="natural">Gaya Natural</option>
-                    <option value="formal">Formal / Email</option>
+                    <option value="formal">Formal</option>
                     <option value="casual">Santai</option>
-                    <option value="concise">Singkat &amp; Padat</option>
+                    <option value="concise">Ringkas</option>
                   </select>
                 </div>
                 <span id="tr-live-status" class="tr-live-badge mono">
@@ -958,102 +1140,159 @@
                   <span id="tr-live-text">Live Otomatis</span>
                 </span>
               </div>
-              <div class="tr-box-wrap tr-output-wrap">
-                <textarea id="tr-output" class="pt-textarea pt-textarea-sm tr-textarea" readonly spellcheck="false" placeholder="Hasil terjemahan real-time Qwen3 lokal akan muncul otomatis di sini..."></textarea>
-                <button id="tr-copy-output" type="button" class="tr-copy-btn" title="Salin hasil terjemahan">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  <span class="tr-copy-label">Salin</span>
+
+              <div class="quiet-inner-card tr-card">
+                <div class="qic-head">
+                  <span id="tr-target-meta" class="qic-sub">Hasil terjemahan</span>
+                  <span id="tr-engine-meta" class="qic-tag mono">AI Aktif</span>
+                </div>
+                <textarea id="tr-output" class="tr-clean-area" readonly spellcheck="false" placeholder="Hasil terjemahan muncul otomatis di sini..."></textarea>
+                <div class="tr-card-foot">
+                  <button id="tr-speak-output" type="button" class="tr-copy-inline mono">Bacakan</button>
+                  <button id="tr-copy-output" type="button" class="tr-copy-inline mono"><span class="tr-copy-label">Copy</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 15. PANE SMART CONVERTER, PASSWORD & UUID (Sheet 03 - 15)
+                 ========================================================== -->
+            <div id="ledge-pane-converter" class="ledge-pane">
+              <div class="lc-search-box cv-expr-bar">
+                <span class="mono text-muted">&gt;_</span>
+                <input id="cv-input" type="text" placeholder="24px to rem, 1024 mb to gb, 100 f to c, 20% * 500000" value="24px to rem" />
+                <span class="kbd-hint mono">Enter</span>
+              </div>
+
+              <div class="cv-hero-card">
+                <div class="micro-label">HASIL (KLIK UNTUK SALIN)</div>
+                <div id="cv-result" class="cv-hero-val mono">1.5 rem</div>
+              </div>
+
+              <div class="cv-presets-row">
+                <button type="button" class="cv-preset-card mono" data-cv-expr="1024 mb to gb">
+                  <span class="cv-p-top">1024 MB</span>
+                  <strong class="cv-p-bot">1 GB</strong>
+                </button>
+                <button type="button" class="cv-preset-card mono" data-cv-expr="100 f to c">
+                  <span class="cv-p-top">100 °F</span>
+                  <strong class="cv-p-bot">37.78 °C</strong>
+                </button>
+                <button type="button" class="cv-preset-card mono" data-cv-expr="20% * 500000">
+                  <span class="cv-p-top">20% × 500.000</span>
+                  <strong class="cv-p-bot">100.000</strong>
                 </button>
               </div>
-            </div>
 
-            <!-- PANE: SMART CONVERTER + PASSWORD & UUID -->
-            <div id="ledge-pane-converter" class="ledge-pane">
-              <div class="pt-card">
-                <div class="field-group">
-                  <label class="field-label mono" for="cv-input">Kalkulator &amp; Konversi Satuan Instan</label>
-                  <input id="cv-input" type="text" class="full-input" placeholder="Contoh: 24px to rem, 1536 mb to gb, 100 f to c, 15 km to mi, 25% * 350000" />
-                </div>
-                <div id="cv-result" class="cv-result-box mono">Ketik ekspresi di atas untuk hasil instan</div>
-                <div class="pt-action-bar">
-                  <span class="pt-muted">Generator Keamanan 1-Klik (langsung tersalin):</span>
-                  <div class="header-right-group">
-                    <button id="cv-btn-pass16" type="button" class="island-chip mono">Password 16</button>
-                    <button id="cv-btn-pass24" type="button" class="island-chip mono">Password 24</button>
-                    <button id="cv-btn-uuid" type="button" class="island-chip mono">UUID v4</button>
-                  </div>
+              <div class="pt-action-bar">
+                <span class="micro-label">GENERATOR KEAMANAN · 1 KLIK</span>
+                <div class="header-right-group">
+                  <button id="cv-btn-pass16" type="button" class="btn-apply mono">Password 16</button>
+                  <button id="cv-btn-pass24" type="button" class="island-chip mono">Password 24</button>
+                  <button id="cv-btn-uuid" type="button" class="island-chip mono">UUID v4</button>
                 </div>
               </div>
             </div>
 
-            <!-- PANE: DEV PORT & PROCESS MANAGER -->
+            <!-- ==========================================================
+                 17. PANE DEV PORT & PROCESS MANAGER (Sheet 03 - 17)
+                 ========================================================== -->
             <div id="ledge-pane-ports" class="ledge-pane">
               <div class="lc-top-row">
                 <div class="lc-search-box">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
                     <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
                   </svg>
-                  <input id="dp-filter" type="text" placeholder="Filter port atau nama proses (mis. 3000, 5173, node)..." autocomplete="off" />
+                  <input id="dp-filter" type="text" placeholder="Filter port atau nama proses (mis. 3000, 5432, node)..." autocomplete="off" />
                 </div>
-                <button id="dp-btn-refresh" type="button" class="island-chip mono">Refresh</button>
+                <button id="dp-btn-refresh" type="button" class="island-chip mono">↻ Refresh</button>
               </div>
-              <div id="dp-list" class="lc-items-list"></div>
+              <div class="dp-table-card">
+                <div class="dp-table-head mono">
+                  <span>PORT</span><span>PROSES</span><span>PID</span><span>AKSI</span>
+                </div>
+                <div id="dp-list" class="lc-items-list dp-rows-list"></div>
+              </div>
+              <div id="dp-footer-meta" class="pane-micro-footer mono">TCP · 127.0.0.1</div>
             </div>
 
-            <!-- PANE: NETWORK PING, IP & WI-FI DIAGNOSTICS -->
+            <!-- ==========================================================
+                 18. PANE DEV TOOLKIT: PING, DIFF & KNOWLEDGE GRAPH (Sheet 03 - 18)
+                 ========================================================== -->
             <div id="ledge-pane-net-diag" class="ledge-pane">
-              <div class="lm-top-grid">
-                <div class="lm-stat-card">
-                  <div class="lm-card-label">CLOUDFLARE (1.1.1.1)</div>
-                  <div id="nd-cf" class="lm-card-val mono">-- ms</div>
+              <div class="dual-cards-grid">
+                <!-- Top-Left: Ping & Wi-Fi -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Ping &amp; Wi-Fi</span>
+                    <span id="nd-status" class="qic-tag mono">Online</span>
+                  </div>
+                  <div class="nd-rows">
+                    <div class="nd-row">
+                      <div><div class="nd-name">Cloudflare</div><div class="nd-sub mono">1.1.1.1</div></div>
+                      <strong id="nd-cf" class="nd-val mono">-- ms</strong>
+                    </div>
+                    <div class="nd-row">
+                      <div><div class="nd-name">Google</div><div class="nd-sub mono">8.8.8.8</div></div>
+                      <strong id="nd-gg" class="nd-val mono">-- ms</strong>
+                    </div>
+                    <div class="nd-row">
+                      <div><div id="nd-ssid" class="nd-name">Wi-Fi / LAN</div><div id="nd-dns" class="nd-sub mono">IPv4 Lokal</div></div>
+                      <strong id="nd-ip" class="nd-val mono" style="font-size:11.5px">-</strong>
+                    </div>
+                  </div>
+                  <button id="nd-btn-run" type="button" class="btn-apply btn-full-pill">↻ Tes Ping Ulang</button>
                 </div>
-                <div class="lm-stat-card">
-                  <div class="lm-card-label">GOOGLE (8.8.8.8)</div>
-                  <div id="nd-gg" class="lm-card-val mono">-- ms</div>
-                </div>
-                <div class="lm-stat-card">
-                  <div class="lm-card-label">JITTER &amp; STATUS</div>
-                  <div id="nd-status" class="lm-card-val mono">--</div>
+
+                <!-- Top-Right: Diff Checker -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Diff Checker</span>
+                    <span id="df-stat-badge" class="qic-tag mono">A ↔ B</span>
+                  </div>
+                  <div class="df-inputs-grid">
+                    <textarea id="df-left" class="pt-textarea pt-textarea-sm mono" placeholder="Awal A..."></textarea>
+                    <textarea id="df-right" class="pt-textarea pt-textarea-sm mono" placeholder="Baru B..."></textarea>
+                  </div>
+                  <div id="df-output" class="df-output mono">Ketik 2 teks untuk membandingkan baris secara instan.</div>
                 </div>
               </div>
-              <div class="pt-card">
-                <div class="pt-action-bar" style="padding-top:0">
-                  <div class="mono" style="font-size:11.5px;color:#d4d4dc">
-                    <div>Wi-Fi / Adapter: <strong id="nd-ssid">-</strong></div>
-                    <div>IPv4 Lokal: <strong id="nd-ip">-</strong> • DNS: <span id="nd-dns">-</span></div>
+
+              <!-- Bottom: Inline Knowledge Graph -->
+              <div class="quiet-inner-card dt-graph-card">
+                <div class="qic-head">
+                  <span class="qic-title">Knowledge Graph</span>
+                  <div class="header-right-group">
+                    <span id="dt-graph-meta" class="qic-tag mono">aiku · Multi-AI · Files · Notes</span>
+                    <button id="dt-btn-widget" type="button" class="ic-pick-link mono">Widget Desktop ↗</button>
                   </div>
-                  <button id="nd-btn-run" type="button" class="btn-apply">Tes Ping Ulang</button>
                 </div>
+                <canvas id="dt-graph-canvas" class="dt-graph-canvas" width="620" height="96"></canvas>
               </div>
             </div>
 
-            <!-- PANE: DIFF CHECKER (BANDINGKAN 2 TEKS / KODE) -->
-            <div id="ledge-pane-diff" class="ledge-pane">
-              <div class="df-inputs-grid">
-                <textarea id="df-left" class="pt-textarea pt-textarea-sm mono" placeholder="Teks / Kode Awal (A)..."></textarea>
-                <textarea id="df-right" class="pt-textarea pt-textarea-sm mono" placeholder="Teks / Kode Baru (B)..."></textarea>
-              </div>
-              <div id="df-output" class="df-output mono">Ketik atau tempel dua potongan teks di atas untuk melihat perbedaan baris secara otomatis.</div>
-            </div>
+            <div id="ledge-pane-diff" class="ledge-pane"></div>
 
             <div id="handle-palette" class="notch-grabber clickable" title="Perkecil (Esc)"></div>
           </div>
 
           <!-- ========================================
-               STATE 4: SAFE DRY-RUN PREVIEW (~620px)
+               STATE 4: SAFE DRY-RUN PREVIEW (QUIET v2.0)
                ======================================== -->
           <div id="view-inspector" class="view view-inspector">
             <div class="inspector-header">
               <div class="inspector-title-row">
-                <span class="orb-mini"></span>
-                <span id="inspector-title" class="inspector-heading">Safe Dry-Run Preview</span>
+                <span class="aiku-voice-mark" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+                <span id="inspector-title" class="inspector-heading">Pratinjau Perapian Aman</span>
               </div>
               <div class="header-right-group">
                 <span class="security-pill mono">
                   <span class="status-dot dot-platinum"></span>
-                  <span>Offline • Tanpa Hapus Permanen</span>
+                  <span>Tanpa Hapus Permanen · Bisa Rollback</span>
                 </span>
-                <button id="btn-inspector-gear" type="button" class="icon-btn-tiny" title="Pengaturan &amp; Riwayat Aksi">
+                <button id="btn-inspector-gear" type="button" class="icon-btn-tiny" title="Pengaturan Sandbox">
                   <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="3" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -1062,20 +1301,49 @@
               </div>
             </div>
 
+            <div id="inspector-toolbar" class="inspector-toolbar">
+              <div id="inspector-filter-pills" class="quiet-seg-pills"></div>
+              <div class="inspector-tools-right">
+                <input
+                  id="inspector-search"
+                  type="text"
+                  class="inspector-search-input"
+                  placeholder="Cari nama file..."
+                  autocomplete="off"
+                />
+                <button id="btn-inspector-toggle-all" type="button" class="pill-btn-muted mono">Lepas Semua</button>
+              </div>
+            </div>
+
             <div class="sandbox-subbar mono">
-              <span id="inspector-sandbox" class="truncate">Sandbox: ...</span>
-              <span id="inspector-meta" class="text-muted">0 file • AI Lokal</span>
+              <span id="inspector-sandbox" class="truncate">Folder: ...</span>
+              <span id="inspector-meta" class="text-muted">0 dipilih</span>
             </div>
 
             <div id="inspector-list" class="inspector-list"></div>
 
+            <!-- Panel Review & Verifikasi Isi Langsung (Kiri vs Kanan) di dalam Dynamic Island -->
+            <div id="inspector-compare-panel" class="insp-compare-panel hidden">
+              <div class="insp-cmp-top">
+                <button id="btn-cmp-back" type="button" class="pill-btn-muted mono">← Kembali ke Daftar</button>
+                <div id="insp-cmp-verdict" class="insp-cmp-verdict mono">Memverifikasi byte-per-byte...</div>
+              </div>
+              <div id="insp-cmp-verdict-sub" class="insp-cmp-sub"></div>
+              <div id="insp-cmp-body" class="insp-cmp-body"></div>
+              <div class="insp-cmp-footer">
+                <label class="insp-cmp-keep-toggle">
+                  <input id="insp-cmp-checkbox" type="checkbox" class="insp-checkbox" />
+                  <span id="insp-cmp-toggle-label">Pindahkan File 2 ke _AI_Karantina</span>
+                </label>
+                <span id="insp-cmp-hash-note" class="mono text-muted"></span>
+              </div>
+            </div>
+
             <div class="inspector-footer">
-              <button id="btn-inspector-undo" type="button" class="pill-btn-muted mono">
-                Riwayat Aksi &amp; Batal
-              </button>
+              <button id="btn-inspector-undo" type="button" class="pill-btn-muted mono">Riwayat &amp; Rollback</button>
               <div class="inspector-actions">
                 <button id="btn-inspector-cancel" type="button" class="btn-text">Batalkan</button>
-                <button id="btn-inspector-apply" type="button" class="btn-apply">Terapkan Perubahan</button>
+                <button id="btn-inspector-apply" type="button" class="btn-apply">Pindahkan Terpilih</button>
               </div>
             </div>
 
@@ -1083,7 +1351,7 @@
           </div>
 
           <!-- ========================================
-               STATE 5: PENGATURAN & KEAMANAN (4 TABS, 800px)
+               STATE 5: AI LOKAL, MULTI-PROVIDER API HUB & KEAMANAN (5 TABS)
                ======================================== -->
           <div id="view-security" class="view view-security">
             <div class="inspector-header">
@@ -1093,35 +1361,161 @@
                     <path d="M19 12H5M12 19l-7-7 7-7" />
                   </svg>
                 </button>
-                <span class="inspector-heading">Pengaturan &amp; Keamanan</span>
+                <span class="inspector-heading">AI Hub, Sandbox &amp; Keamanan</span>
               </div>
               <span class="security-pill mono">
                 <span class="status-dot dot-platinum"></span>
-                <span>Strict Sandbox Active</span>
+                <span id="sec-header-pill-text">Strict P0 Sandbox</span>
               </span>
             </div>
 
-            <div class="segmented-tabs segmented-tabs-4">
-              <button id="seg-sandbox" type="button" class="seg-btn active" data-tip="Atur folder Sandbox, Model AI lokal, Hotkey, &amp; CPU Threads">Sandbox &amp; AI</button>
-              <button id="seg-voice" type="button" class="seg-btn" data-tip="Pilih suara manusia HD, Custom Voice Clone, &amp; panggilan Halo aiku">Voice Studio</button>
-              <button id="seg-shortcuts" type="button" class="seg-btn" data-tip="Atur ikon pintasan aplikasi saat kursor mendekati Dynamic Island">Hover Shortcuts</button>
-              <button id="seg-history" type="button" class="seg-btn" data-tip="Lihat riwayat perubahan file dan kembalikan kapan saja dengan 1 klik">Riwayat Aksi</button>
+            <div class="segmented-tabs segmented-tabs-5">
+              <button id="seg-ai-hub" type="button" class="seg-btn active" data-tip="Atur AI Lokal (.gguf) &amp; gabungkan banyak API Key lintas semua provider">AI &amp; Multi-API</button>
+              <button id="seg-sandbox" type="button" class="seg-btn" data-tip="Folder Sandbox, Hotkey Global, SKILL.md &amp; Auto-Start">Sandbox &amp; Sistem</button>
+              <button id="seg-voice" type="button" class="seg-btn" data-tip="Suara Manusia HD &amp; Custom Voice Clone Offline">Voice Studio</button>
+              <button id="seg-shortcuts" type="button" class="seg-btn" data-tip="Pintasan saat hover di kapsul atas">Shortcuts</button>
+              <button id="seg-history" type="button" class="seg-btn" data-tip="Log perubahan file SHA-256 &amp; Rollback 1-klik">Riwayat SHA</button>
             </div>
 
-            <!-- Sub-tab A: Sandbox & Settings -->
-            <form id="settings-form" class="subtab-panel active">
-              <div id="settings-dirs-list" class="dir-chips"></div>
-              <div class="add-dir-row">
-                <input id="settings-new-dir" type="text" placeholder="Tambah folder aman (mis. D:\Kerja\Tes)" data-tip="Masukkan jalur folder yang diizinkan untuk diakses oleh aiKu" />
-                <button id="btn-add-dir" type="button" class="island-chip" data-tip="Tambahkan folder ke daftar Sandbox aman">+ Add Folder</button>
-                <button id="btn-open-sandbox" type="button" class="island-chip" data-tip="Buka folder Sandbox utama di Windows File Explorer">Buka Folder</button>
+            <!-- ==========================================================
+                 TAB 1: AI LOKAL & MULTI-PROVIDER API COMBINER STUDIO
+                 ========================================================== -->
+            <div id="ai-hub-panel" class="subtab-panel active">
+              <!-- Row 1: Primary Engine Mode + Multi-Key Combination Strategy -->
+              <div class="ai-hub-top-grid">
+                <div class="quiet-inner-card">
+                  <div class="micro-label">MODE MESIN AI UTAMA</div>
+                  <div id="ai-hub-mode-pills" class="quiet-seg-pills ai-full-pills" style="margin-top:6px">
+                    <button type="button" class="quiet-seg-btn" data-ai-mode="offline" data-tip="100% di laptop via GGUF / Ollama tanpa koneksi internet luar">Lokal Offline</button>
+                    <button type="button" class="quiet-seg-btn active" data-ai-mode="hybrid" data-tip="Kombinasi cerdas AI Lokal + Multi-Provider API Pool (otomatis fallback ke lokal saat offline)">Hybrid Cerdas</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-mode="cloud" data-tip="100% menggunakan Pool API Key Cloud (0 MB beban RAM lokal)">Cloud API Pool</button>
+                  </div>
+                </div>
+
+                <div class="quiet-inner-card">
+                  <div class="micro-label">STRATEGI KOMBINASI MULTI-KEY &amp; PROVIDER</div>
+                  <div id="ai-hub-strategy-pills" class="quiet-seg-pills ai-full-pills" style="margin-top:6px">
+                    <button type="button" class="quiet-seg-btn active" data-ai-strat="priority" data-tip="Urutan Prioritas: Otomatis pindah ke API Key / Provider cadangan saat kena limit 429">Failover</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="round_robin" data-tip="Rotasi Merata: Bagi giliran ke semua API Key aktif agar kuota gratis berlipat ganda">Round-Robin</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="smart_task" data-tip="Rute Tugas: Riset Web → Gemini/Perplexity, Koding → Claude/DeepSeek/OpenAI, Cepat → Groq">Smart Task</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="ensemble" data-tip="Konsensus Paralel: Tanya 2-3 provider berbeda sekaligus lalu gabungkan jawaban terbaiknya!">Ensemble</button>
+                  </div>
+                </div>
               </div>
 
-              <div class="field-group">
-                <label class="field-label mono" for="settings-model">Model AI Lokal (.gguf)</label>
-                <div class="add-dir-row">
-                  <select id="settings-model" class="full-select" data-tip="Pilih otak AI lokal yang berjalan 100% di laptop Anda"></select>
-                  <button id="btn-download-model" type="button" class="island-chip" data-tip="Unduh atau cek kesiapan file model GGUF pilihan">Siap</button>
+              <!-- Row 2: Active Multi-Provider API Key Pool -->
+              <div class="quiet-inner-card">
+                <div class="qic-head">
+                  <div>
+                    <span class="qic-title">Pool API Key &amp; Provider Terhubung</span>
+                    <span id="ai-pool-summary" class="qic-sub mono" style="margin-left:8px">0 aktif</span>
+                  </div>
+                  <div class="quiet-seg-pills">
+                    <button id="btn-tab-single-key" type="button" class="quiet-seg-btn active">+ Satu Provider</button>
+                    <button id="btn-tab-bulk-key" type="button" class="quiet-seg-btn">+ Bulk Banyak Key</button>
+                  </div>
+                </div>
+
+                <div id="ai-pool-list" class="ai-pool-list"></div>
+
+                <!-- Single Provider Add / Edit Form -->
+                <div id="ai-single-add-box" class="ai-add-box">
+                  <div class="ai-form-grid-4">
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-select">PROVIDER (18+)</label>
+                      <select id="ai-prov-select" class="full-select"></select>
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-model-preset">PRESET MODEL</label>
+                      <select id="ai-prov-model-preset" class="full-select"></select>
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-model">ID MODEL (BISA KETIK BEBAS)</label>
+                      <input id="ai-prov-model" type="text" class="full-input mono" placeholder="mis. gemini-2.5-flash / gpt-4o" />
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-role">SPESIALISASI</label>
+                      <select id="ai-prov-role" class="full-select">
+                        <option value="all" selected>Semua Tugas</option>
+                        <option value="fast">Cepat / Chat</option>
+                        <option value="coding">Koding &amp; Nalar</option>
+                        <option value="research">Riset Web</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="ai-custom-endpoint-row" class="ai-form-grid-2 hidden">
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-baseurl">BASE URL ENDPOINT (OPENAI / ANTHROPIC / OLLAMA COMPATIBLE)</label>
+                      <input id="ai-prov-baseurl" type="text" class="full-input mono" placeholder="https://api.openai.com/v1 atau http://127.0.0.1:11434/v1" />
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-format">FORMAT PROTOKOL API</label>
+                      <select id="ai-prov-format" class="full-select">
+                        <option value="openai" selected>OpenAI Chat Completions (/chat/completions)</option>
+                        <option value="anthropic">Anthropic Messages (/v1/messages)</option>
+                        <option value="gemini">Google Gemini REST (:generateContent)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="ai-key-submit-row">
+                    <input id="ai-prov-label" type="text" class="full-input ai-label-inp" maxlength="60" placeholder="Label (mis. Groq Akun 1)" />
+                    <input id="ai-prov-key" type="password" class="full-input mono ai-key-inp" autocomplete="off" placeholder="Tempel API Key di sini..." />
+                    <input id="ai-prov-prio" type="number" class="full-input mono ai-prio-inp" min="1" max="100" value="10" title="Urutan Prioritas (1 = Utama)" />
+                    <button id="btn-ai-test-draft" type="button" class="island-chip mono">Tes</button>
+                    <button id="btn-ai-add-entry" type="button" class="btn-apply">+ Simpan ke Pool</button>
+                  </div>
+                </div>
+
+                <!-- Bulk Multi-Key Combiner Form -->
+                <div id="ai-bulk-add-box" class="ai-add-box hidden">
+                  <div class="qic-sub">
+                    Tempel banyak API Key sekaligus (satu per baris, boleh campur lintas provider: <code class="mono">AIza...</code> Gemini, <code class="mono">gsk_...</code> Groq, <code class="mono">sk-or-v1-...</code> OpenRouter, <code class="mono">sk-ant-...</code> Claude, <code class="mono">sk-...</code> OpenAI/DeepSeek, <code class="mono">xai-...</code> Grok, <code class="mono">pplx-...</code> Perplexity, atau format <code class="mono">Label | API_KEY</code>):
+                  </div>
+                  <textarea
+                    id="ai-bulk-keys"
+                    class="pt-textarea pt-textarea-sm mono"
+                    placeholder="AIzaSyContohKeyGeminiSatu...&#10;gsk_ContohKeyGroqCepatDua...&#10;OpenRouter Cadangan | sk-or-v1-ContohKeyTiga..."
+                  ></textarea>
+                  <div class="pt-action-bar">
+                    <div class="header-right-group">
+                      <span class="qic-sub">Default jika prefix umum (<code class="mono">sk-...</code>):</span>
+                      <select id="ai-bulk-default-prov" class="full-select" style="width:auto">
+                        <option value="">Deteksi Otomatis</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="mistral">Mistral</option>
+                        <option value="groq">Groq</option>
+                        <option value="gemini">Gemini</option>
+                      </select>
+                    </div>
+                    <button id="btn-ai-bulk-import" type="button" class="btn-apply">+ Gabungkan Semua API Key</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 3: Offline Local GGUF Model Studio -->
+              <div class="quiet-inner-card">
+                <div class="qic-head">
+                  <div>
+                    <span class="qic-title">Model AI Lokal Offline (.gguf)</span>
+                    <span class="qic-sub" style="margin-left:8px">Berjalan di CPU/GPU laptop tanpa internet</span>
+                  </div>
+                  <button id="btn-unload-local-ram" type="button" class="chat-clear-btn mono" title="Kosongkan model GGUF dari RAM sekarang">Lepas RAM</button>
+                </div>
+                <div class="ai-local-row">
+                  <select id="settings-model" class="full-select" style="flex:1"></select>
+                  <select id="settings-threads" class="full-select mono" style="width:130px" title="Batas CPU Threads">
+                    <option value="2">2 Threads</option>
+                    <option value="4" selected>4 Threads</option>
+                    <option value="6">6 Threads</option>
+                    <option value="8">8 Threads</option>
+                    <option value="12">12 Threads</option>
+                  </select>
+                  <button id="btn-download-model" type="button" class="island-chip mono">Siap</button>
+                  <button id="btn-save-local-model" type="button" class="btn-apply">Terapkan Lokal</button>
                 </div>
                 <div id="download-progress-wrap" class="dl-progress-wrap hidden">
                   <div class="dl-progress-meta mono">
@@ -1133,64 +1527,53 @@
                   </div>
                 </div>
               </div>
+            </div>
 
-              <div class="field-grid-3-top">
-                <div class="field-group">
-                  <label class="field-label mono" for="settings-hotkey">Hotkey Auto-Hide (1–3 Tombol)</label>
-                  <input
-                    id="settings-hotkey"
-                    type="text"
-                    class="hotkey-recorder mono"
-                    value="Alt+Space"
-                    readonly
-                    title="Klik lalu tekan 1 sampai 3 tombol kombinasi untuk mengaktifkan/menonaktifkan Auto-Hide (mis. Alt+Space, F9, Ctrl+Shift+A)"
-                  />
-                </div>
-                <div class="field-group">
-                  <label class="field-label mono" for="settings-ai-mode">Mode AI</label>
-                  <select id="settings-ai-mode" class="full-select">
-                    <option value="hybrid">Hybrid (Lokal + Gemini)</option>
-                    <option value="offline">100% Offline (Lokal)</option>
-                  </select>
-                </div>
-                <div class="field-group">
-                  <label class="field-label mono" for="settings-gemini-key">Gemini API Key (Opsional)</label>
-                  <input id="settings-gemini-key" type="password" placeholder="AIza... (kosongkan jika tidak diubah)" autocomplete="off" />
+            <!-- ==========================================================
+                 TAB 2: SANDBOX, SISTEM & CUSTOM SKILLS
+                 ========================================================== -->
+            <form id="settings-form" class="subtab-panel">
+              <div class="field-group">
+                <label class="micro-label">DIREKTORI SANDBOX AMAN (P0 PATHGUARD)</label>
+                <div id="settings-dirs-list" class="dir-chips"></div>
+                <div class="add-dir-row">
+                  <input id="settings-new-dir" type="text" placeholder="Tambah folder aman (mis. D:\Kerja\Proyek)" />
+                  <button id="btn-add-dir" type="button" class="island-chip">+ Tambah Folder</button>
+                  <button id="btn-open-sandbox" type="button" class="island-chip">Buka Explorer</button>
                 </div>
               </div>
 
+              <!-- Hidden legacy fields kept synced so saveSettings stays 100% compatible -->
+              <select id="settings-ai-mode" class="hidden">
+                <option value="hybrid">Hybrid</option>
+                <option value="offline">Offline</option>
+                <option value="cloud">Cloud</option>
+              </select>
+              <input id="settings-gemini-key" type="password" class="hidden" autocomplete="off" />
+
               <div class="field-grid-5">
                 <div class="field-group">
-                  <label class="field-label mono" for="settings-categories">Kategori AI</label>
+                  <label class="field-label mono" for="settings-categories">Kategori File AI</label>
                   <input id="settings-categories" type="text" required />
                 </div>
                 <div class="field-group">
-                  <label class="field-label mono" for="settings-chat-style">Tampilan Chat</label>
+                  <label class="field-label mono" for="settings-hotkey">Hotkey Global</label>
+                  <input id="settings-hotkey" type="text" class="hotkey-recorder mono" value="Alt+Space" readonly />
+                </div>
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-chat-style">Gaya Chat</label>
                   <select id="settings-chat-style">
-                    <option value="default">Default (Compact)</option>
-                    <option value="gemini">Gemini Style</option>
+                    <option value="gemini" selected>Quiet Clean</option>
+                    <option value="default">Compact Box</option>
                   </select>
                 </div>
                 <div class="field-group">
-                  <label class="field-label mono" for="settings-notif-duration">Notif Fase 2 (s)</label>
+                  <label class="field-label mono" for="settings-notif-duration">Notif (dtk)</label>
                   <input id="settings-notif-duration" type="number" min="1" max="30" value="4" required />
                 </div>
                 <div class="field-group">
-                  <label class="field-label mono" for="settings-days">Installer (hari)</label>
+                  <label class="field-label mono" for="settings-days">Installer (hr)</label>
                   <input id="settings-days" type="number" min="1" max="3650" value="30" required />
-                </div>
-                <div class="field-group">
-                  <label class="field-label mono" for="settings-threads">CPU Threads</label>
-                  <select id="settings-threads">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4" selected>4 (Standar)</option>
-                    <option value="6">6 (Cepat 3B/4B)</option>
-                    <option value="8">8 (Turbo 3B/4B)</option>
-                    <option value="10">10</option>
-                    <option value="12">12 (Maks)</option>
-                  </select>
                 </div>
               </div>
 
@@ -1198,11 +1581,9 @@
                 <div class="skills-card-head">
                   <div>
                     <div class="field-label mono">Custom Skills (SKILL.md)</div>
-                    <div class="skills-sub">Unggah file .md untuk menambah kemampuan AI (panggil via /nama-skill atau otomatis)</div>
+                    <div class="skills-sub">Unggah file .md untuk menambah keahlian khusus ke semua model AI</div>
                   </div>
-                  <button id="btn-skill-upload" type="button" class="island-chip mono" data-tip="Unggah file SKILL.md atau .md dari komputer Anda">
-                    + Upload SKILL.md
-                  </button>
+                  <button id="btn-skill-upload" type="button" class="island-chip mono">+ Upload SKILL.md</button>
                   <input id="skill-file-input" type="file" accept=".md,.markdown,.txt" multiple class="hidden" />
                 </div>
                 <div id="skills-list" class="skills-list"></div>
@@ -1210,9 +1591,9 @@
 
               <div class="inspector-footer">
                 <div class="header-right-group">
-                  <label class="mini-toggle mono" title="Jalankan aiku otomatis saat Windows menyala">
+                  <label class="mini-toggle mono">
                     <input type="checkbox" id="chk-autostart" />
-                    <span>Auto-Start Saat Laptop Nyala</span>
+                    <span>Auto-Start Windows</span>
                   </label>
                   <label class="mini-toggle mono">
                     <input type="checkbox" id="chk-ai-docs" />
@@ -1220,15 +1601,15 @@
                   </label>
                 </div>
                 <div class="inspector-actions">
-                  <button id="btn-test-notif" type="button" class="island-chip mono" title="Uji animasi notifikasi Fase 2">
-                    Tes Notif Fase 2
-                  </button>
+                  <button id="btn-test-notif" type="button" class="island-chip mono">Tes Notif</button>
                   <button id="btn-settings-save" type="submit" class="btn-apply">Simpan Pengaturan</button>
                 </div>
               </div>
             </form>
 
-            <!-- Sub-tab B: Custom Hover Shortcuts Manager -->
+            <!-- ==========================================================
+                 TAB 3: CUSTOM HOVER SHORTCUTS
+                 ========================================================== -->
             <div id="shortcuts-panel" class="subtab-panel">
               <div class="sc-header-row">
                 <span class="field-label mono">Shortcut Aktif Saat Hover (Maks 5 Item)</span>
@@ -1266,13 +1647,8 @@
                   </div>
 
                   <div class="field-group hidden" id="sc-target-web-wrap">
-                    <label class="field-label mono" for="sc-target-web">URL atau Kata Kunci Google</label>
-                    <input
-                      id="sc-target-web"
-                      type="text"
-                      class="full-input"
-                      placeholder="Kosongkan = ketik pencarian, atau isi github.com"
-                    />
+                    <label class="field-label mono" for="sc-target-web">URL atau Kata Kunci</label>
+                    <input id="sc-target-web" type="text" class="full-input" placeholder="github.com" />
                   </div>
 
                   <div class="field-group hidden" id="sc-target-sys-wrap">
@@ -1291,35 +1667,32 @@
                   </div>
 
                   <div class="field-group">
-                    <label class="field-label mono" for="sc-icon">Ikon Vektor</label>
+                    <label class="field-label mono" for="sc-icon">Ikon</label>
                     <select id="sc-icon" class="full-select">
                       <option value="globe">Browser / Globe</option>
                       <option value="code">Code / Terminal</option>
-                      <option value="search">Search / Kaca Pembesar</option>
-                      <option value="folder">Folder / Explorer</option>
-                      <option value="app">Aplikasi / Window</option>
-                      <option value="music">Musik / Audio</option>
+                      <option value="search">Search</option>
+                      <option value="folder">Folder</option>
+                      <option value="app">Aplikasi</option>
+                      <option value="music">Musik</option>
                       <option value="spark">AI / Spark</option>
-                      <option value="clock">Timer / Jam</option>
+                      <option value="clock">Timer</option>
                       <option value="cpu">CPU / Spek</option>
-                      <option value="file">Dokumen / Teks</option>
+                      <option value="file">Dokumen</option>
                     </select>
                   </div>
                 </div>
 
                 <div class="add-dir-row">
-                  <input
-                    id="sc-label"
-                    type="text"
-                    maxlength="14"
-                    placeholder="Nama tombol (maks 14 huruf, mis. Chrome)"
-                  />
+                  <input id="sc-label" type="text" maxlength="14" placeholder="Nama tombol (maks 14 huruf)" />
                   <button id="btn-sc-add" type="button" class="btn-apply">+ Tambah Shortcut</button>
                 </div>
               </div>
             </div>
 
-            <!-- Sub-tab Voice: 100% Offline Voice Clone Studio -->
+            <!-- ==========================================================
+                 TAB 4: OFFLINE VOICE STUDIO
+                 ========================================================== -->
             <div id="voice-panel" class="subtab-panel">
               <div class="voice-engine-card">
                 <div class="voice-engine-top">
@@ -1327,18 +1700,14 @@
                     <span id="voice-engine-dot" class="status-dot dot-muted"></span>
                     <div>
                       <div class="voice-engine-title">Piper ID + OpenVoice V2 ONNX</div>
-                      <div id="voice-engine-sub" class="voice-engine-sub mono">
-                        Belum terpasang • ~198 MB • 100% Lokal di CPU
-                      </div>
+                      <div id="voice-engine-sub" class="voice-engine-sub mono">100% Lokal di CPU</div>
                     </div>
                   </div>
-                  <button id="btn-voice-setup" type="button" class="island-chip mono">
-                    Unduh Mesin Suara
-                  </button>
+                  <button id="btn-voice-setup" type="button" class="island-chip mono">Unduh Mesin Suara</button>
                 </div>
                 <div id="voice-dl-wrap" class="dl-progress-wrap hidden">
                   <div class="dl-progress-meta mono">
-                    <span id="voice-dl-stage" class="truncate">Menyiapkan unduhan...</span>
+                    <span id="voice-dl-stage" class="truncate">Menyiapkan...</span>
                     <span id="voice-dl-stats">0%</span>
                   </div>
                   <div class="dl-progress-track">
@@ -1351,31 +1720,24 @@
                 <div class="field-group">
                   <label class="field-label mono" for="voice-tts-mode">Mode Suara AI</label>
                   <select id="voice-tts-mode" class="full-select">
-                    <option value="ava_hd">Manusia HD — Ava Conversational (Wanita)</option>
-                    <option value="andrew_hd">Manusia HD — Andrew Conversational (Pria)</option>
-                    <option value="gadis_hd">Manusia HD — Gadis Indonesia (Wanita)</option>
-                    <option value="ardi_hd">Manusia HD — Ardi Indonesia (Pria)</option>
-                    <option value="clone">Custom Voice Clone + Intonasi Manusia</option>
-                    <option value="piper">Piper Offline Murni (Tanpa Internet)</option>
-                    <option value="system">Suara Sistem Windows (SAPI5)</option>
+                    <option value="ava_hd">Manusia HD — Ava Conversational</option>
+                    <option value="andrew_hd">Manusia HD — Andrew Conversational</option>
+                    <option value="gadis_hd">Manusia HD — Gadis Indonesia</option>
+                    <option value="ardi_hd">Manusia HD — Ardi Indonesia</option>
+                    <option value="clone">Custom Voice Clone Offline</option>
+                    <option value="piper">Piper Offline Murni</option>
+                    <option value="system">Suara Sistem Windows</option>
                   </select>
                 </div>
 
                 <div class="field-group">
-                  <label class="field-label mono" for="voice-profile-select">Profil Suara Clone</label>
+                  <label class="field-label mono" for="voice-profile-select">Profil Clone</label>
                   <div class="voice-profile-row">
                     <select id="voice-profile-select" class="full-select">
                       <option value="">Belum ada sampel suara</option>
                     </select>
-                    <button
-                      id="btn-voice-del-profile"
-                      type="button"
-                      class="icon-btn-tiny"
-                      title="Hapus profil suara terpilih"
-                    >
-                      <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                        <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                      </svg>
+                    <button id="btn-voice-del-profile" type="button" class="icon-btn-tiny" title="Hapus profil suara">
+                      <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
                     </button>
                   </div>
                 </div>
@@ -1385,85 +1747,48 @@
                   <select id="voice-speed" class="full-select">
                     <option value="0.92">0.92x (Tenang)</option>
                     <option value="1">1.00x (Normal)</option>
-                    <option value="1.03" selected>1.03x (Natural Manusia)</option>
+                    <option value="1.03" selected>1.03x (Natural)</option>
                     <option value="1.12">1.12x (Responsif)</option>
                     <option value="1.22">1.22x (Cepat)</option>
                   </select>
                 </div>
               </div>
 
-              <label class="checkbox-row mono" style="margin-top: 8px">
+              <label class="mini-toggle mono">
                 <input id="chk-wake-word" type="checkbox" checked />
-                <span>Panggil Tanpa Klik ("Halo aiku" — selalu siaga di latar belakang)</span>
+                <span>Panggil Tanpa Klik ("Halo aiku" siaga di latar belakang)</span>
               </label>
 
               <div class="voice-sample-card">
                 <div class="voice-script-hint">
-                  <span class="voice-script-tag mono">TEKS CONTOH REKAMAN (6–10 DETIK)</span>
-                  <div class="voice-script-text">
-                    "Halo, saya sedang melatih suara asisten pribadi saya di laptop agar terdengar jernih, ramah, dan natural setiap hari."
-                  </div>
+                  <span class="voice-script-tag mono">CONTOH REKAMAN (6–10 DETIK)</span>
+                  <div class="voice-script-text">"Halo, saya sedang melatih suara asisten pribadi saya di laptop agar terdengar jernih dan natural setiap hari."</div>
                 </div>
-
                 <div class="voice-capture-row">
-                  <input
-                    id="voice-new-name"
-                    type="text"
-                    class="full-input voice-name-input"
-                    maxlength="36"
-                    value="Suara Saya"
-                    placeholder="Nama profil (mis. Suara Iqbal)"
-                  />
+                  <input id="voice-new-name" type="text" class="full-input voice-name-input" maxlength="36" value="Suara Saya" />
                   <button id="btn-voice-record" type="button" class="island-chip voice-action-btn mono">
-                    <svg class="icon-inline-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                      <rect x="9" y="2" width="6" height="11" rx="3" />
-                      <path d="M5 10a7 7 0 0 0 14 0M12 17v4" />
-                    </svg>
                     <span id="btn-voice-record-label">Rekam 10s</span>
                   </button>
-                  <button id="btn-voice-upload" type="button" class="island-chip voice-action-btn mono">
-                    <svg class="icon-inline-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    <span>Upload Audio</span>
-                  </button>
-                  <input
-                    id="voice-file-input"
-                    type="file"
-                    accept=".wav,.mp3,.m4a,.ogg,audio/*"
-                    class="hidden"
-                  />
+                  <button id="btn-voice-upload" type="button" class="island-chip voice-action-btn mono">Upload Audio</button>
+                  <input id="voice-file-input" type="file" accept=".wav,.mp3,.m4a,.ogg,audio/*" class="hidden" />
                 </div>
               </div>
 
               <div class="inspector-footer">
-                <span id="voice-status-footnote" class="voice-footnote mono">
-                  100% Offline • Tanpa kirim rekaman ke cloud
-                </span>
+                <span id="voice-status-footnote" class="voice-footnote mono">100% Lokal · Privasi terjaga</span>
                 <div class="inspector-actions">
-                  <button id="btn-voice-test" type="button" class="island-chip mono">
-                    <svg class="icon-inline-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                    </svg>
-                    <span id="btn-voice-test-label">Tes Suara</span>
-                  </button>
-                  <button id="btn-voice-save-cfg" type="button" class="btn-apply">
-                    Simpan Mode Suara
-                  </button>
+                  <button id="btn-voice-test" type="button" class="island-chip mono"><span id="btn-voice-test-label">Tes Suara</span></button>
+                  <button id="btn-voice-save-cfg" type="button" class="btn-apply">Simpan Mode Suara</button>
                 </div>
               </div>
             </div>
 
-            <!-- Sub-tab C: Riwayat Aksi (Ramah Pengguna) -->
+            <!-- ==========================================================
+                 TAB 5: RIWAYAT AKSI SHA-256
+                 ========================================================== -->
             <div id="history-panel" class="subtab-panel">
               <div class="history-safe-note">
-                <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" />
-                </svg>
-                <span>Setiap perubahan file dicatat otomatis &amp; bisa dibatalkan kapan saja — file tidak langsung dihapus permanen.</span>
+                <span>Setiap pemindahan file dicatat dengan hash SHA-256 dan dapat dikembalikan (Rollback) kapan saja tanpa penghapusan permanen.</span>
               </div>
               <div id="history-list" class="inspector-list"></div>
             </div>
@@ -1472,13 +1797,13 @@
           </div>
         </div>
 
-        <!-- Right Concave Top Bezel Ear (2px inner bleed agar tidak pernah renggang saat di-stretch) -->
-        <svg class="notch-ear ear-right" width="16" height="14" viewBox="0 0 16 14" aria-hidden="true">
-          <path d="M0,0 L16,0 A14,14 0 0,0 2,14 L0,14 Z" fill="#000000" />
+        <!-- Right Concave Top Bezel Ear (Dipertahankan menyatu mulus di tepi atas kanan) -->
+        <svg class="notch-ear ear-right" width="18" height="16" viewBox="0 0 18 16" aria-hidden="true">
+          <path d="M0,0 L18,0 A16,16 0 0,0 2,16 L0,16 Z" fill="currentColor" />
         </svg>
       </div>
 
-      <!-- Unified Obsidian Alert Banner -->
+      <!-- Quiet Matte Obsidian Toast Capsule -->
       <div id="island-toast" class="island-toast hidden">
         <div id="toast-icon" class="toast-icon"></div>
         <div class="toast-copy">
@@ -1489,6 +1814,9 @@
           <div id="toast-bar" class="toast-bar"></div>
         </div>
       </div>
+
+      <!-- Universal Obsidian Custom Dropdown Portal (Menggantikan menu putih bawaan OS pada semua <select>) -->
+      <div id="aiku-dropdown-portal" class="aiku-dd-portal hidden" role="listbox" aria-label="Pilihan menu"></div>
     </main>
 
     <script src="ledge-tabs.js"></script>

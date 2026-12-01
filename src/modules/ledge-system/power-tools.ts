@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import dns from "node:dns";
 import fsSync from "node:fs";
@@ -375,7 +375,25 @@ export async function splitLocalPdf(
  */
 export type ScreenRecordFormat = "mp4" | "gif" | "mkv";
 export type ScreenRecordEncoderPref = "auto" | "gpu" | "cpu";
-export type ScreenRecordTargetMode = "desktop" | "window" | "region";
+export type ScreenRecordTargetMode = "desktop" | "window" | "region" | "freeform";
+export type SnipPickerMode = "rect" | "freeform" | "window" | "fullscreen";
+export type SnipCaptureKind = "video" | "snip";
+export type ScreenRecordWebcamPosition = "br" | "bl" | "tr" | "tl";
+export type ScreenRecordRateControl = "cqp" | "cbr";
+export type ScreenRecordQualityProfile = "light" | "balanced" | "gaming" | "ultra";
+export type ScreenRecordCaptureBackend = "wgc-mf" | "dxgi" | "gdigrab";
+export type ScreenRecordZoomMode = "off" | "auto" | "hotkey" | "always";
+export type ScreenRecordZoomSpeed = "slow" | "balanced" | "fast";
+
+export interface ScreenDisplayInfo {
+  index: number;
+  name: string;
+  primary: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export interface ScreenRecordRegion {
   x: number;
@@ -401,15 +419,40 @@ export interface SavedRecordingEntry {
 
 export interface ScreenRecordCapabilities {
   ffmpegAvailable: boolean;
+  ddagrabAvailable: boolean;
+  nativeEngineAvailable: boolean;
+  wgcAvailable: boolean;
+  systemAudioAvailable: boolean;
   bestEncoder: ScreenEncoderInfo;
   encoders: ScreenEncoderInfo[];
   audioDevices: string[];
+  videoDevices: string[];
+  displays: ScreenDisplayInfo[];
   recordingsDir: string;
+}
+
+export interface StudioSceneSpec {
+  id: string;
+  name: string;
+  targetMode: ScreenRecordTargetMode;
+  displayIndex?: number;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  windowTitle?: string;
+  windowHwnd?: number;
+  maskPath?: string;
+  zoomMode?: ScreenRecordZoomMode;
+  zoomScale?: number;
+  zoomSpeed?: ScreenRecordZoomSpeed;
 }
 
 interface ActiveNativeRecordingSession {
   sessionId: string;
+  engineKind: "native-mf" | "ffmpeg";
   ffmpegBin: string;
+  nativeMp4SourcePath: string | null;
   stagingDir: string;
   finalFilePath: string;
   finalFileName: string;
@@ -417,12 +460,37 @@ interface ActiveNativeRecordingSession {
   fps: number;
   height: number;
   bitrate: number;
+  rateControl: ScreenRecordRateControl;
+  qualityCqp: number;
+  qualityProfile: ScreenRecordQualityProfile;
+  captureBackend: ScreenRecordCaptureBackend;
+  displayIndex: number;
   drawMouse: boolean;
   voiceClarity: boolean;
   targetMode: ScreenRecordTargetMode;
   windowTitle: string;
+  windowHwnd: number;
+  maskPath: string | null;
+  zoomMode: ScreenRecordZoomMode;
+  zoomScale: number;
+  zoomSpeed: ScreenRecordZoomSpeed;
+  zoomLatched: boolean;
+  scenes: StudioSceneSpec[];
+  activeSceneId: string;
+  previewOpen: boolean;
+  showPreviewInRecord: boolean;
+  stopRequestedFromPreview: boolean;
   region: ScreenRecordRegion | null;
+  displayRegion: ScreenRecordRegion | null;
+  watermarkText: string;
+  audioMode: "mic" | "system" | "both" | "none";
   audioDevice: string | null;
+  micGain: number;
+  desktopAudioDevice: string | null;
+  desktopGain: number;
+  webcamDevice: string | null;
+  webcamPosition: ScreenRecordWebcamPosition;
+  webcamScale: number;
   encoder: ScreenEncoderInfo;
   segments: string[];
   proc: ChildProcess | null;
@@ -431,11 +499,87 @@ interface ActiveNativeRecordingSession {
   accumulatedMs: number;
   segmentStartedAtMs: number;
   lastStderr: string;
+  lastStopJson: {
+    saved?: boolean;
+    sizeBytes?: number;
+    frames?: number;
+    durationMs?: number;
+    backend?: string;
+    previewWasOpen?: boolean;
+    previewX?: number;
+    previewY?: number;
+    previewW?: number;
+    previewH?: number;
+  } | null;
+}
+
+interface StudioPreviewRuntimeState {
+  idleProc: ChildProcess | null;
+  previewOpen: boolean;
+  showPreviewInRecord: boolean;
+  activeSceneId: string;
+  scenes: StudioSceneSpec[];
+  bounds: { x: number; y: number; width: number; height: number } | null;
+  pendingStartRequest: boolean;
+}
+
+const studioPreviewState: StudioPreviewRuntimeState = {
+  idleProc: null,
+  previewOpen: false,
+  showPreviewInRecord: false,
+  activeSceneId: "scene-1",
+  scenes: [],
+  bounds: null,
+  pendingStartRequest: false,
+};
+
+export function encodeStudioScenesBase64(scenes: StudioSceneSpec[]): string {
+  const normalized = scenes.slice(0, 12).map((s, idx) => {
+    const reg = sanitizeCaptureRegion({
+      x: s.x ?? 0,
+      y: s.y ?? 0,
+      width: s.width ?? 1280,
+      height: s.height ?? 720,
+    });
+    return {
+      id: String(s.id || `scene-${idx + 1}`).trim().slice(0, 48),
+      name: String(s.name || `Scene ${idx + 1}`).trim().slice(0, 40),
+      targetMode: s.targetMode || "desktop",
+      displayIndex: Math.max(0, Math.trunc(s.displayIndex ?? 0)),
+      x: reg.x,
+      y: reg.y,
+      width: reg.width,
+      height: reg.height,
+      windowTitle: String(s.windowTitle ?? "").trim().slice(0, 260),
+      windowHwnd: Math.max(0, Math.trunc(s.windowHwnd ?? 0)),
+      maskPath: String(s.maskPath ?? "").trim().slice(0, 500),
+      zoomMode: s.zoomMode ?? "off",
+      zoomScale: Math.min(4.0, Math.max(1.2, Number(s.zoomScale ?? 2.0) || 2.0)),
+      zoomSpeed: s.zoomSpeed ?? "balanced",
+    };
+  });
+  return Buffer.from(JSON.stringify(normalized), "utf8").toString("base64");
 }
 
 let activeNativeRec: ActiveNativeRecordingSession | null = null;
 let cachedEncoders: ScreenEncoderInfo[] | null = null;
-let cachedAudioDevices: { items: string[]; fetchedAtMs: number } | null = null;
+let cachedDshowDevices: { audio: string[]; video: string[]; fetchedAtMs: number } | null = null;
+let cachedDisplays: { items: ScreenDisplayInfo[]; fetchedAtMs: number } | null = null;
+let cachedDdagrabAvailable: boolean | null = null;
+let cachedNativeProbe: {
+  available: boolean;
+  wgcSupported: boolean;
+  mfHardwareReady: boolean;
+  systemAudioAvailable: boolean;
+  micAvailable: boolean;
+  fetchedAtMs: number;
+} | null = null;
+
+const WGC_MF_HARDWARE_ENCODER: ScreenEncoderInfo = {
+  id: "wgc_mf_hw",
+  label: "WGC D3D11 · Hardware H.264",
+  isHardware: true,
+};
 
 const CPU_FALLBACK_ENCODER: ScreenEncoderInfo = {
   id: "libx264",
@@ -480,80 +624,190 @@ export function sanitizeCaptureRegion(raw?: Partial<ScreenRecordRegion> | null):
   return { x, y, width, height };
 }
 
-export function buildEncoderVideoArgs(encoderId: string, vfBase: string, bitrate: number): string[] {
+/**
+ * Menghitung viewport kamera Zoom-to-Mouse ala OBS Studio dengan Follow Deadzone & Edge Clamping
+ */
+export function computeObsZoomViewport(opts: {
+  srcWidth: number;
+  srcHeight: number;
+  cursorX: number;
+  cursorY: number;
+  zoomScale: number;
+  prevCamX?: number;
+  prevCamY?: number;
+  deadzoneRatio?: number;
+}): {
+  camX: number;
+  camY: number;
+  viewLeft: number;
+  viewTop: number;
+  viewWidth: number;
+  viewHeight: number;
+} {
+  const srcW = Math.max(64, opts.srcWidth);
+  const srcH = Math.max(64, opts.srcHeight);
+  const zoom = Math.max(1.0, Math.min(4.0, opts.zoomScale || 1.0));
+  if (zoom <= 1.001) {
+    return { camX: srcW / 2, camY: srcH / 2, viewLeft: 0, viewTop: 0, viewWidth: srcW, viewHeight: srcH };
+  }
+  const viewWidth = srcW / zoom;
+  const viewHeight = srcH / zoom;
+  const dead = Math.max(0, Math.min(0.4, opts.deadzoneRatio ?? 0.13));
+  const deadW = viewWidth * dead;
+  const deadH = viewHeight * dead;
+  const cx = Math.max(0, Math.min(srcW, opts.cursorX));
+  const cy = Math.max(0, Math.min(srcH, opts.cursorY));
+
+  let camX = opts.prevCamX ?? cx;
+  let camY = opts.prevCamY ?? cy;
+  const dx = cx - camX;
+  const dy = cy - camY;
+  if (Math.abs(dx) > deadW) {
+    camX = cx - Math.sign(dx) * deadW;
+  }
+  if (Math.abs(dy) > deadH) {
+    camY = cy - Math.sign(dy) * deadH;
+  }
+
+  const viewLeft = Math.max(0, Math.min(srcW - viewWidth, camX - viewWidth / 2));
+  const viewTop = Math.max(0, Math.min(srcH - viewHeight, camY - viewHeight / 2));
+  return { camX, camY, viewLeft, viewTop, viewWidth, viewHeight };
+}
+
+export function buildEncoderVideoArgs(
+  encoderId: string,
+  vfBase: string,
+  bitrate: number,
+  rateControl: ScreenRecordRateControl = "cbr",
+  qualityCqp = 21
+): string[] {
   const br = String(bitrate);
   const buf = String(bitrate * 2);
+  const q = String(Math.min(30, Math.max(15, Math.round(qualityCqp || 21))));
+  const useCqp = rateControl === "cqp";
+
   switch (encoderId) {
     case "h264_amf":
-      return [
-        "-vf",
-        `${vfBase},format=nv12`,
-        "-c:v",
-        "h264_amf",
-        "-usage",
-        "lowlatency",
-        "-quality",
-        "balanced",
-        "-b:v",
-        br,
-        "-maxrate",
-        br,
-        "-bufsize",
-        buf,
-      ];
+      return useCqp
+        ? [
+            "-vf",
+            `${vfBase},format=nv12`,
+            "-c:v",
+            "h264_amf",
+            "-usage",
+            "lowlatency",
+            "-quality",
+            "balanced",
+            "-rc",
+            "cqp",
+            "-qp_i",
+            q,
+            "-qp_p",
+            q,
+          ]
+        : [
+            "-vf",
+            `${vfBase},format=nv12`,
+            "-c:v",
+            "h264_amf",
+            "-usage",
+            "lowlatency",
+            "-quality",
+            "balanced",
+            "-b:v",
+            br,
+            "-maxrate",
+            br,
+            "-bufsize",
+            buf,
+          ];
     case "h264_nvenc":
-      return [
-        "-vf",
-        `${vfBase},format=yuv420p`,
-        "-c:v",
-        "h264_nvenc",
-        "-preset",
-        "p3",
-        "-tune",
-        "ull",
-        "-b:v",
-        br,
-        "-maxrate",
-        br,
-        "-bufsize",
-        buf,
-      ];
+      return useCqp
+        ? [
+            "-vf",
+            `${vfBase},format=yuv420p`,
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p4",
+            "-tune",
+            "ull",
+            "-rc",
+            "vbr",
+            "-cq",
+            q,
+            "-b:v",
+            "0",
+          ]
+        : [
+            "-vf",
+            `${vfBase},format=yuv420p`,
+            "-c:v",
+            "h264_nvenc",
+            "-preset",
+            "p3",
+            "-tune",
+            "ull",
+            "-b:v",
+            br,
+            "-maxrate",
+            br,
+            "-bufsize",
+            buf,
+          ];
     case "h264_qsv":
-      return [
-        "-vf",
-        `${vfBase},format=nv12`,
-        "-c:v",
-        "h264_qsv",
-        "-preset",
-        "veryfast",
-        "-b:v",
-        br,
-        "-maxrate",
-        br,
-        "-bufsize",
-        buf,
-      ];
+      return useCqp
+        ? ["-vf", `${vfBase},format=nv12`, "-c:v", "h264_qsv", "-preset", "veryfast", "-global_quality", q]
+        : [
+            "-vf",
+            `${vfBase},format=nv12`,
+            "-c:v",
+            "h264_qsv",
+            "-preset",
+            "veryfast",
+            "-b:v",
+            br,
+            "-maxrate",
+            br,
+            "-bufsize",
+            buf,
+          ];
     case "h264_mf":
       return ["-vf", `${vfBase},format=nv12`, "-c:v", "h264_mf", "-b:v", br];
     default:
-      return [
-        "-vf",
-        `${vfBase},format=yuv420p`,
-        "-c:v",
-        "libx264",
-        "-preset",
-        "ultrafast",
-        "-tune",
-        "zerolatency",
-        "-threads",
-        "4",
-        "-b:v",
-        br,
-        "-maxrate",
-        br,
-        "-bufsize",
-        buf,
-      ];
+      return useCqp
+        ? [
+            "-vf",
+            `${vfBase},format=yuv420p`,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-tune",
+            "zerolatency",
+            "-threads",
+            "4",
+            "-crf",
+            q,
+          ]
+        : [
+            "-vf",
+            `${vfBase},format=yuv420p`,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "ultrafast",
+            "-tune",
+            "zerolatency",
+            "-threads",
+            "4",
+            "-b:v",
+            br,
+            "-maxrate",
+            br,
+            "-bufsize",
+            buf,
+          ];
   }
 }
 
@@ -637,9 +891,9 @@ async function probeAvailableVideoEncoders(ffmpegBin: string): Promise<ScreenEnc
   return detected;
 }
 
-function listDirectShowAudioDevices(ffmpegBin: string): Promise<string[]> {
-  if (cachedAudioDevices && Date.now() - cachedAudioDevices.fetchedAtMs < 20_000) {
-    return Promise.resolve(cachedAudioDevices.items);
+function listDirectShowDevices(ffmpegBin: string): Promise<{ audio: string[]; video: string[] }> {
+  if (cachedDshowDevices && Date.now() - cachedDshowDevices.fetchedAtMs < 20_000) {
+    return Promise.resolve({ audio: cachedDshowDevices.audio, video: cachedDshowDevices.video });
   }
   return new Promise((resolve) => {
     const child = spawn(ffmpegBin, ["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"], {
@@ -652,63 +906,202 @@ function listDirectShowAudioDevices(ffmpegBin: string): Promise<string[]> {
       try {
         child.kill();
       } catch {}
-      resolve([]);
+      resolve({ audio: [], video: [] });
     }, 2500);
     child.stderr?.on("data", (d: Buffer) => {
       stderr += d.toString("utf8");
     });
     child.once("error", () => {
       clearTimeout(timer);
-      resolve([]);
+      resolve({ audio: [], video: [] });
     });
     child.once("close", () => {
       clearTimeout(timer);
-      const found: string[] = [];
-      const seen = new Set<string>();
-      const regex = /"([^"]+)"\s*\(audio\)/gi;
+      const audio: string[] = [];
+      const video: string[] = [];
+      const seenA = new Set<string>();
+      const seenV = new Set<string>();
+      const audioRegex = /"([^"]+)"\s*\(audio\)/gi;
+      const videoRegex = /"([^"]+)"\s*\(video\)/gi;
       let match: RegExpExecArray | null = null;
-      while ((match = regex.exec(stderr)) !== null) {
+      while ((match = audioRegex.exec(stderr)) !== null) {
         const name = (match[1] ?? "").trim();
-        if (!name || name.startsWith("@device_") || seen.has(name)) continue;
-        seen.add(name);
-        found.push(name);
+        if (!name || name.startsWith("@device_") || seenA.has(name)) continue;
+        seenA.add(name);
+        audio.push(name);
       }
-      cachedAudioDevices = { items: found, fetchedAtMs: Date.now() };
-      resolve(found);
+      while ((match = videoRegex.exec(stderr)) !== null) {
+        const name = (match[1] ?? "").trim();
+        if (!name || name.startsWith("@device_") || seenV.has(name)) continue;
+        seenV.add(name);
+        video.push(name);
+      }
+      cachedDshowDevices = { audio, video, fetchedAtMs: Date.now() };
+      resolve({ audio, video });
     });
   });
+}
+
+async function listWindowsDisplays(): Promise<ScreenDisplayInfo[]> {
+  if (process.platform !== "win32") {
+    return [{ index: 0, name: "Layar Utama", primary: true, x: 0, y: 0, width: 1920, height: 1080 }];
+  }
+  if (cachedDisplays && Date.now() - cachedDisplays.fetchedAtMs < 30_000) {
+    return cachedDisplays.items;
+  }
+  const ps = `
+Add-Type -AssemblyName System.Windows.Forms
+$i = 0
+$screens = [System.Windows.Forms.Screen]::AllScreens | ForEach-Object {
+  $b = $_.Bounds
+  $obj = @{
+    index = $i
+    name = if ($_.Primary) { "Monitor " + ($i + 1) + " (Utama)" } else { "Monitor " + ($i + 1) }
+    primary = [bool]$_.Primary
+    x = [int]$b.X
+    y = [int]$b.Y
+    width = [int]$b.Width
+    height = [int]$b.Height
+  }
+  $i++
+  $obj
+}
+@($screens) | ConvertTo-Json -Compress
+`.trim();
+  try {
+    const raw = await execPowerShellSafe(ps, 2500);
+    const parsed = JSON.parse(raw || "[]") as unknown;
+    const arr = Array.isArray(parsed) ? parsed : [parsed];
+    const items: ScreenDisplayInfo[] = [];
+    for (const row of arr) {
+      if (!row || typeof row !== "object") continue;
+      const r = row as Record<string, unknown>;
+      items.push({
+        index: Number(r["index"] ?? items.length) || 0,
+        name: String(r["name"] ?? `Monitor ${items.length + 1}`),
+        primary: Boolean(r["primary"]),
+        x: Number(r["x"] ?? 0) || 0,
+        y: Number(r["y"] ?? 0) || 0,
+        width: Math.max(640, Number(r["width"] ?? 1920) || 1920),
+        height: Math.max(480, Number(r["height"] ?? 1080) || 1080),
+      });
+    }
+    if (items.length > 0) {
+      cachedDisplays = { items, fetchedAtMs: Date.now() };
+      return items;
+    }
+  } catch {}
+  return [{ index: 0, name: "Monitor 1 (Utama)", primary: true, x: 0, y: 0, width: 1920, height: 1080 }];
+}
+
+async function probeDdagrabSupport(ffmpegBin: string): Promise<boolean> {
+  if (process.platform !== "win32") return false;
+  if (cachedDdagrabAvailable !== null) return cachedDdagrabAvailable;
+  const res = await runFfmpegJob(ffmpegBin, ["-hide_banner", "-h", "filter=ddagrab"], 2500);
+  cachedDdagrabAvailable = res.ok;
+  return res.ok;
+}
+
+function resolveNativeSnipEngineExecutable(): string | null {
+  if (process.platform !== "win32") return null;
+  const cwd = process.cwd();
+  const candidates = [
+    path.join(cwd, "dist", "native", "aiku-snip-engine.exe"),
+    path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "..", "native", "aiku-snip-engine.exe"),
+  ];
+  for (const cand of candidates) {
+    if (fsSync.existsSync(cand)) return cand;
+  }
+  const buildScript = path.join(cwd, "scripts", "build-snip-engine.mjs");
+  if (fsSync.existsSync(buildScript)) {
+    const res = spawnSync(process.execPath, [buildScript], { windowsHide: true, stdio: "ignore", timeout: 12_000 });
+    const built = path.join(cwd, "dist", "native", "aiku-snip-engine.exe");
+    if (res.status === 0 && fsSync.existsSync(built)) {
+      return built;
+    }
+  }
+  return null;
+}
+
+async function probeNativeSnipEngine(): Promise<{
+  available: boolean;
+  wgcSupported: boolean;
+  mfHardwareReady: boolean;
+  systemAudioAvailable: boolean;
+  micAvailable: boolean;
+}> {
+  if (process.platform !== "win32") {
+    return { available: false, wgcSupported: false, mfHardwareReady: false, systemAudioAvailable: false, micAvailable: false };
+  }
+  if (cachedNativeProbe && Date.now() - cachedNativeProbe.fetchedAtMs < 30_000) {
+    return cachedNativeProbe;
+  }
+  const bin = resolveNativeSnipEngineExecutable();
+  if (!bin) {
+    return { available: false, wgcSupported: false, mfHardwareReady: false, systemAudioAvailable: false, micAvailable: false };
+  }
+  const raw = await execBinarySafe(bin, ["probe"], 3500);
+  try {
+    const parsed = JSON.parse(raw || "{}") as Record<string, unknown>;
+    if (parsed["ok"] === true && parsed["mfHardwareReady"] === true) {
+      const info = {
+        available: true,
+        wgcSupported: Boolean(parsed["wgcSupported"]),
+        mfHardwareReady: true,
+        systemAudioAvailable: Boolean(parsed["systemAudioAvailable"]),
+        micAvailable: Boolean(parsed["micAvailable"]),
+        fetchedAtMs: Date.now(),
+      };
+      cachedNativeProbe = info;
+      return info;
+    }
+  } catch {}
+  return { available: false, wgcSupported: false, mfHardwareReady: false, systemAudioAvailable: false, micAvailable: false };
 }
 
 export async function getScreenRecordCapabilities(): Promise<ScreenRecordCapabilities> {
   const recordingsDir = defaultRecordingsDir();
   const ffmpegBin = resolveFfmpegExecutable();
+  const [nativeProbe, displays] = await Promise.all([probeNativeSnipEngine(), listWindowsDisplays()]);
+
   if (!ffmpegBin) {
+    const encoders = nativeProbe.available ? [WGC_MF_HARDWARE_ENCODER] : [];
     return {
       ffmpegAvailable: false,
-      bestEncoder: CPU_FALLBACK_ENCODER,
-      encoders: [],
+      ddagrabAvailable: false,
+      nativeEngineAvailable: nativeProbe.available,
+      wgcAvailable: nativeProbe.wgcSupported,
+      systemAudioAvailable: nativeProbe.systemAudioAvailable,
+      bestEncoder: nativeProbe.available ? WGC_MF_HARDWARE_ENCODER : CPU_FALLBACK_ENCODER,
+      encoders,
       audioDevices: [],
+      videoDevices: [],
+      displays,
       recordingsDir,
     };
   }
-  const [encoders, audioDevices] = await Promise.all([
+  const [encoders, dshow, ddagrabAvailable] = await Promise.all([
     probeAvailableVideoEncoders(ffmpegBin),
-    listDirectShowAudioDevices(ffmpegBin),
+    listDirectShowDevices(ffmpegBin),
+    probeDdagrabSupport(ffmpegBin),
   ]);
-  if (encoders.length === 0) {
-    return {
-      ffmpegAvailable: false,
-      bestEncoder: CPU_FALLBACK_ENCODER,
-      encoders: [],
-      audioDevices: [],
-      recordingsDir,
-    };
-  }
+  const mergedEncoders = nativeProbe.available ? [WGC_MF_HARDWARE_ENCODER, ...encoders] : encoders;
+  const bestEncoder =
+    nativeProbe.available
+      ? encoders.find((e) => e.isHardware) ?? WGC_MF_HARDWARE_ENCODER
+      : encoders[0] ?? CPU_FALLBACK_ENCODER;
+
   return {
-    ffmpegAvailable: true,
-    bestEncoder: encoders[0] ?? CPU_FALLBACK_ENCODER,
-    encoders,
-    audioDevices,
+    ffmpegAvailable: encoders.length > 0,
+    ddagrabAvailable,
+    nativeEngineAvailable: nativeProbe.available,
+    wgcAvailable: nativeProbe.wgcSupported,
+    systemAudioAvailable: nativeProbe.systemAudioAvailable,
+    bestEncoder,
+    encoders: mergedEncoders,
+    audioDevices: dshow.audio,
+    videoDevices: dshow.video,
+    displays,
     recordingsDir,
   };
 }
@@ -716,6 +1109,7 @@ export async function getScreenRecordCapabilities(): Promise<ScreenRecordCapabil
 export interface RecordableWindow {
   title: string;
   processName: string;
+  hwnd?: number;
 }
 
 export async function listRecordableWindows(): Promise<RecordableWindow[]> {
@@ -723,7 +1117,7 @@ export async function listRecordableWindows(): Promise<RecordableWindow[]> {
   const ps = `
 $ErrorActionPreference='SilentlyContinue'
 $items = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and -not [string]::IsNullOrWhiteSpace($_.MainWindowTitle) } |
-  Select-Object @{N='processName';E={$_.ProcessName}}, @{N='title';E={$_.MainWindowTitle}}
+  Select-Object @{N='processName';E={$_.ProcessName}}, @{N='title';E={$_.MainWindowTitle}}, @{N='hwnd';E={[int64]$_.MainWindowHandle}}
 if ($null -eq $items) { '[]' } else { @($items) | ConvertTo-Json -Compress }
 `.trim();
   try {
@@ -737,9 +1131,10 @@ if ($null -eq $items) { '[]' } else { @($items) | ConvertTo-Json -Compress }
       const r = row as Record<string, unknown>;
       const title = String(r["title"] ?? "").trim();
       const processName = String(r["processName"] ?? "").trim();
+      const hwnd = Number(r["hwnd"] ?? 0) || 0;
       if (!title || /^aiku/i.test(title) || seen.has(title)) continue;
       seen.add(title);
-      out.push({ title, processName });
+      out.push({ title, processName, ...(hwnd ? { hwnd } : {}) });
     }
     return out.slice(0, 30);
   } catch {
@@ -747,59 +1142,512 @@ if ($null -eq $items) { '[]' } else { @($items) | ConvertTo-Json -Compress }
   }
 }
 
-function buildSegmentCaptureArgs(session: ActiveNativeRecordingSession, segmentPath: string): string[] {
-  const args: string[] = [
-    "-y",
-    "-hide_banner",
-    "-loglevel",
-    "error",
-    "-thread_queue_size",
-    "512",
-    "-f",
-    "gdigrab",
-    "-framerate",
-    String(session.fps),
-    "-draw_mouse",
-    session.drawMouse ? "1" : "0",
-  ];
+function resolveEncoderPixelFormat(encoderId: string): string {
+  return encoderId === "h264_amf" || encoderId === "h264_qsv" || encoderId === "h264_mf"
+    ? "nv12"
+    : "yuv420p";
+}
 
-  if (session.targetMode === "region" && session.region) {
-    args.push(
-      "-offset_x",
-      String(session.region.x),
-      "-offset_y",
-      String(session.region.y),
-      "-video_size",
-      `${session.region.width}x${session.region.height}`,
-      "-i",
-      "desktop"
+function buildEncoderCodecOnlyArgs(
+  encoderId: string,
+  bitrate: number,
+  rateControl: ScreenRecordRateControl = "cbr",
+  qualityCqp = 21
+): string[] {
+  const full = buildEncoderVideoArgs(encoderId, "null", bitrate, rateControl, qualityCqp);
+  // Buang pasangan ["-vf", "..."] di awal agar dapat dipakai bersama -filter_complex
+  return full[0] === "-vf" ? full.slice(2) : full;
+}
+
+function escapeDrawtext(text: string): string {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/:/g, "\\:")
+    .replace(/'/g, "")
+    .replace(/[\r\n]/g, " ")
+    .trim()
+    .slice(0, 48);
+}
+
+export function buildObsOverlayExpr(pos: ScreenRecordWebcamPosition, margin = 24): string {
+  switch (pos) {
+    case "tl":
+      return `${margin}:${margin}`;
+    case "tr":
+      return `W-w-${margin}:${margin}`;
+    case "bl":
+      return `${margin}:H-h-${margin}`;
+    case "br":
+    default:
+      return `W-w-${margin}:H-h-${margin}`;
+  }
+}
+
+/**
+ * Membangun source filter DXGI Desktop Duplication (`ddagrab`) berbasis Direct3D11 GPU
+ * (API yang sama dengan OBS Studio — 4-5x lebih ringan CPU dibanding gdigrab legacy).
+ */
+export function buildDxgiSourceFilterExpr(opts: {
+  displayIndex: number;
+  fps: number;
+  drawMouse: boolean;
+  region?: ScreenRecordRegion | null;
+}): string {
+  const parts = [
+    `output_idx=${Math.max(0, opts.displayIndex)}`,
+    `framerate=${Math.min(60, Math.max(12, Math.round(opts.fps || 30)))}`,
+    `draw_mouse=${opts.drawMouse ? 1 : 0}`,
+    "output_fmt=bgra",
+    "allow_fallback=1",
+    "dup_frames=1",
+  ];
+  if (opts.region) {
+    parts.push(
+      `offset_x=${opts.region.x}`,
+      `offset_y=${opts.region.y}`,
+      `video_size=${opts.region.width}x${opts.region.height}`
     );
-  } else if (session.targetMode === "window" && session.windowTitle) {
-    args.push("-i", `title=${session.windowTitle}`);
+  }
+  return `ddagrab=${parts.join(":")},hwdownload,format=bgra`;
+}
+
+/**
+ * Menyusun filter_complex FFmpeg bergaya OBS Studio:
+ * - Mendukung DXGI Desktop Duplication (`ddagrab`) maupun `gdigrab`
+ * - Video Base + Webcam PiP (overlay sudut br/bl/tr/tl dengan skala proporsional) + Watermark
+ * - Dual-Track Audio Mixer (Mic/Aux + Desktop Audio dengan gain independen & amix)
+ */
+export function buildObsFilterComplexArgs(opts: {
+  encoderId: string;
+  vfBase: string;
+  dxgiSourceExpr?: string;
+  hasWebcam: boolean;
+  webcamInputIndex: number;
+  webcamPosition: ScreenRecordWebcamPosition;
+  webcamScale: number;
+  micInputIndex: number | null;
+  micGain: number;
+  voiceClarity: boolean;
+  desktopInputIndex: number | null;
+  desktopGain: number;
+  watermarkText?: string;
+}): {
+  filterComplex: string;
+  mapVideo: string;
+  mapAudio: string | null;
+} {
+  const pixFmt = resolveEncoderPixelFormat(opts.encoderId);
+  const filters: string[] = [];
+  const safeWm = opts.watermarkText ? escapeDrawtext(opts.watermarkText) : "";
+  const wmFilter = safeWm
+    ? `,drawtext=text='${safeWm}':x=20:y=h-th-18:fontsize=18:fontcolor=white@0.82:box=1:boxcolor=black@0.48:boxborderw=6`
+    : "";
+
+  const baseChain = opts.dxgiSourceExpr
+    ? `${opts.dxgiSourceExpr},${opts.vfBase}`
+    : `[0:v]${opts.vfBase}`;
+
+  if (opts.hasWebcam && opts.webcamInputIndex >= 0) {
+    const camRatio = Math.min(0.38, Math.max(0.14, opts.webcamScale || 0.22));
+    const camWidthPx = Math.max(160, Math.round((1280 * camRatio) / 2) * 2);
+    const overlayXY = buildObsOverlayExpr(opts.webcamPosition, 24);
+    filters.push(`${baseChain}[base]`);
+    filters.push(`[${opts.webcamInputIndex}:v]scale=${camWidthPx}:-2:flags=fast_bilinear[cam]`);
+    filters.push(`[base][cam]overlay=${overlayXY}:shortest=0${wmFilter},format=${pixFmt}[vout]`);
   } else {
-    args.push("-i", "desktop");
+    filters.push(`${baseChain}${wmFilter},format=${pixFmt}[vout]`);
   }
 
-  if (session.audioDevice) {
-    args.push("-thread_queue_size", "512", "-f", "dshow", "-i", `audio=${session.audioDevice}`);
+  const audioLabels: string[] = [];
+  if (opts.micInputIndex !== null) {
+    const g = Math.min(2.0, Math.max(0.0, opts.micGain)).toFixed(2);
+    const chain = opts.voiceClarity
+      ? `highpass=f=80,lowpass=f=14500,volume=${g}`
+      : `volume=${g}`;
+    filters.push(`[${opts.micInputIndex}:a]${chain}[amic]`);
+    audioLabels.push("[amic]");
+  }
+  if (opts.desktopInputIndex !== null) {
+    const g = Math.min(2.0, Math.max(0.0, opts.desktopGain)).toFixed(2);
+    filters.push(`[${opts.desktopInputIndex}:a]volume=${g}[adesk]`);
+    audioLabels.push("[adesk]");
+  }
+
+  let mapAudio: string | null = null;
+  if (audioLabels.length === 2) {
+    filters.push(`${audioLabels[0]}${audioLabels[1]}amix=inputs=2:duration=longest:dropout_transition=2[aout]`);
+    mapAudio = "[aout]";
+  } else if (audioLabels.length === 1) {
+    mapAudio = audioLabels[0] ?? null;
+  }
+
+  return {
+    filterComplex: filters.join(";"),
+    mapVideo: "[vout]",
+    mapAudio,
+  };
+}
+
+function buildSegmentCaptureArgs(session: ActiveNativeRecordingSession, segmentPath: string): string[] {
+  const useDxgi = session.captureBackend === "dxgi" && session.targetMode !== "window";
+  const args: string[] = ["-y", "-hide_banner", "-loglevel", "error"];
+
+  let nextInputIdx = 0;
+  let dxgiSourceExpr: string | undefined;
+
+  if (useDxgi) {
+    args.push("-init_hw_device", "d3d11va");
+    dxgiSourceExpr = buildDxgiSourceFilterExpr({
+      displayIndex: session.displayIndex,
+      fps: session.fps,
+      drawMouse: session.drawMouse,
+      region: session.targetMode === "region" || session.targetMode === "freeform" ? session.region : null,
+    });
+  } else {
+    args.push(
+      "-thread_queue_size",
+      "512",
+      "-f",
+      "gdigrab",
+      "-framerate",
+      String(session.fps),
+      "-draw_mouse",
+      session.drawMouse ? "1" : "0"
+    );
+
+    if ((session.targetMode === "region" || session.targetMode === "freeform") && session.region) {
+      args.push(
+        "-offset_x",
+        String(session.region.x),
+        "-offset_y",
+        String(session.region.y),
+        "-video_size",
+        `${session.region.width}x${session.region.height}`,
+        "-i",
+        "desktop"
+      );
+    } else if (session.targetMode === "window" && session.windowTitle) {
+      args.push("-i", `title=${session.windowTitle}`);
+    } else if (session.displayRegion) {
+      args.push(
+        "-offset_x",
+        String(session.displayRegion.x),
+        "-offset_y",
+        String(session.displayRegion.y),
+        "-video_size",
+        `${session.displayRegion.width}x${session.displayRegion.height}`,
+        "-i",
+        "desktop"
+      );
+    } else {
+      args.push("-i", "desktop");
+    }
+    nextInputIdx = 1;
+  }
+
+  let webcamInputIdx = -1;
+  if (session.webcamDevice) {
+    // Biarkan DirectShow memilih resolusi & FPS native kamera (menghindari error [in#1/dshow] pada kamera USB/laptop!)
+    args.push(
+      "-thread_queue_size",
+      "256",
+      "-rtbufsize",
+      "100M",
+      "-f",
+      "dshow",
+      "-i",
+      `video=${session.webcamDevice}`
+    );
+    webcamInputIdx = nextInputIdx++;
+  }
+
+  let micInputIdx: number | null = null;
+  if (session.audioDevice && session.audioDevice !== "default-mic" && session.micGain > 0.01) {
+    args.push("-thread_queue_size", "512", "-rtbufsize", "32M", "-f", "dshow", "-i", `audio=${session.audioDevice}`);
+    micInputIdx = nextInputIdx++;
+  }
+
+  let desktopInputIdx: number | null = null;
+  if (
+    session.desktopAudioDevice &&
+    session.desktopAudioDevice !== "wasapi-loopback" &&
+    session.desktopGain > 0.01 &&
+    session.desktopAudioDevice !== session.audioDevice
+  ) {
+    args.push("-thread_queue_size", "512", "-rtbufsize", "32M", "-f", "dshow", "-i", `audio=${session.desktopAudioDevice}`);
+    desktopInputIdx = nextInputIdx++;
   }
 
   const vfBase =
-    session.height > 0 && session.targetMode !== "region"
+    session.height > 0 && session.targetMode !== "region" && session.targetMode !== "freeform"
       ? `scale=-2:${session.height}:flags=fast_bilinear`
       : "scale=trunc(iw/2)*2:trunc(ih/2)*2:flags=fast_bilinear";
 
-  args.push(...buildEncoderVideoArgs(session.encoder.id, vfBase, session.bitrate));
+  const useComplexGraph =
+    Boolean(dxgiSourceExpr) ||
+    webcamInputIdx >= 0 ||
+    desktopInputIdx !== null ||
+    Boolean(session.watermarkText) ||
+    (micInputIdx !== null && Math.abs(session.micGain - 1) > 0.04);
 
-  if (session.audioDevice) {
-    if (session.voiceClarity) {
-      args.push("-af", "highpass=f=80,lowpass=f=14500");
+  if (useComplexGraph) {
+    const graph = buildObsFilterComplexArgs({
+      encoderId: session.encoder.id,
+      vfBase,
+      ...(dxgiSourceExpr ? { dxgiSourceExpr } : {}),
+      hasWebcam: webcamInputIdx >= 0,
+      webcamInputIndex: webcamInputIdx,
+      webcamPosition: session.webcamPosition,
+      webcamScale: session.webcamScale,
+      micInputIndex: micInputIdx,
+      micGain: session.micGain,
+      voiceClarity: session.voiceClarity,
+      desktopInputIndex: desktopInputIdx,
+      desktopGain: session.desktopGain,
+      ...(session.watermarkText ? { watermarkText: session.watermarkText } : {}),
+    });
+    args.push("-filter_complex", graph.filterComplex, "-map", graph.mapVideo);
+    args.push(
+      ...buildEncoderCodecOnlyArgs(
+        session.encoder.id,
+        session.bitrate,
+        session.rateControl,
+        session.qualityCqp
+      )
+    );
+    if (graph.mapAudio) {
+      args.push("-map", graph.mapAudio, "-c:a", "aac", "-b:a", "160k");
     }
-    args.push("-c:a", "aac", "-b:a", "128k");
+  } else {
+    args.push(
+      ...buildEncoderVideoArgs(
+        session.encoder.id,
+        vfBase,
+        session.bitrate,
+        session.rateControl,
+        session.qualityCqp
+      )
+    );
+    if (micInputIdx !== null) {
+      if (session.voiceClarity) {
+        args.push("-af", "highpass=f=80,lowpass=f=14500");
+      }
+      args.push("-c:a", "aac", "-b:a", "160k");
+    }
   }
 
+  // Kunci Constant Frame Rate (CFR) + keyframe interval 2 detik seperti OBS agar tidak patah-patah/drift
+  args.push("-fps_mode", "cfr", "-r", String(session.fps), "-g", String(Math.max(24, session.fps * 2)));
   args.push(segmentPath);
   return args;
+}
+
+/**
+ * Membuka overlay interaktif 4-mode ala Windows 11 Snipping Tool:
+ * 1. Rectangular (Area Kotak)
+ * 2. Freeform (Area Bebas / Lasso dengan Alpha/Studio Mask)
+ * 3. Window (Hover & klik jendela aplikasi langsung via DWM HWND)
+ * 4. Fullscreen (Pilih layar penuh)
+ * Mendukung mode Rekam Video ("video") maupun Tangkap Gambar ("snip" -> PNG + Clipboard).
+ */
+export async function pickNativeScreenRegion(opts?: {
+  mode?: SnipPickerMode;
+  kind?: SnipCaptureKind;
+}): Promise<{
+  cancelled: boolean;
+  mode?: SnipPickerMode;
+  region?: ScreenRecordRegion;
+  hwnd?: number;
+  windowTitle?: string;
+  displayIndex?: number;
+  maskPath?: string;
+  snipSaved?: boolean;
+  filePath?: string;
+  fileName?: string;
+  sizeBytes?: number;
+}> {
+  if (process.platform !== "win32") {
+    return { cancelled: true };
+  }
+
+  const reqMode: SnipPickerMode = opts?.mode ?? "rect";
+  const reqKind: SnipCaptureKind = opts?.kind ?? "video";
+  const nativeBin = resolveNativeSnipEngineExecutable();
+
+  if (nativeBin) {
+    const outDir = defaultRecordingsDir();
+    await fs.mkdir(outDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const snipFileName = `aiku-snip-${stamp}.png`;
+    const snipFilePath = path.join(outDir, snipFileName);
+
+    const cliArgs = ["pick", "--mode", reqMode, "--kind", reqKind];
+    if (reqKind === "snip") {
+      cliArgs.push("--out", snipFilePath);
+    }
+
+    const raw = await new Promise<string>((resolve) => {
+      const child = spawn(nativeBin, cliArgs, {
+        shell: false,
+        windowsHide: false,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      let out = "";
+      const timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {}
+        resolve('{"cancelled":true}');
+      }, 90_000);
+      child.stdout?.on("data", (d: Buffer) => {
+        out += d.toString("utf8");
+      });
+      child.once("error", () => {
+        clearTimeout(timer);
+        resolve('{"cancelled":true}');
+      });
+      child.once("close", () => {
+        clearTimeout(timer);
+        resolve(out.trim());
+      });
+    });
+
+    try {
+      const lastLine = raw.split(/\r?\n/).filter(Boolean).pop() ?? '{"cancelled":true}';
+      const parsed = JSON.parse(lastLine) as {
+        cancelled?: boolean;
+        mode?: string;
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+        hwnd?: number;
+        windowTitle?: string;
+        displayIndex?: number;
+        maskPath?: string;
+        snipSaved?: boolean;
+        filePath?: string;
+        sizeBytes?: number;
+      };
+      if (parsed.cancelled || typeof parsed.width !== "number" || typeof parsed.height !== "number") {
+        return { cancelled: true };
+      }
+      const pickedMode: SnipPickerMode =
+        parsed.mode === "freeform" || parsed.mode === "window" || parsed.mode === "fullscreen"
+          ? parsed.mode
+          : "rect";
+
+      return {
+        cancelled: false,
+        mode: pickedMode,
+        region: sanitizeCaptureRegion({
+          x: parsed.x ?? 0,
+          y: parsed.y ?? 0,
+          width: parsed.width,
+          height: parsed.height,
+        }),
+        ...(parsed.hwnd ? { hwnd: Number(parsed.hwnd) } : {}),
+        ...(parsed.windowTitle ? { windowTitle: String(parsed.windowTitle) } : {}),
+        ...(typeof parsed.displayIndex === "number" ? { displayIndex: parsed.displayIndex } : {}),
+        ...(parsed.maskPath ? { maskPath: String(parsed.maskPath) } : {}),
+        ...(parsed.snipSaved
+          ? {
+              snipSaved: true,
+              filePath: snipFilePath,
+              fileName: snipFileName,
+              sizeBytes: Number(parsed.sizeBytes ?? 0) || 0,
+            }
+          : {}),
+      };
+    } catch {
+      return { cancelled: true };
+    }
+  }
+
+  return { cancelled: true };
+}
+
+export async function captureNativeScreenSnapshot(
+  opts?: {
+    targetMode?: ScreenRecordTargetMode;
+    windowTitle?: string;
+    windowHwnd?: number;
+    displayIndex?: number;
+    region?: ScreenRecordRegion;
+    drawMouse?: boolean;
+  },
+  baseDir = defaultRecordingsDir()
+): Promise<{ ok: boolean; filePath: string; fileName: string; sizeBytes: number; copiedToClipboard?: boolean }> {
+  const outDir = baseDir;
+  await fs.mkdir(outDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const fileName = `aiku-snip-${stamp}.png`;
+  const filePath = path.join(outDir, fileName);
+
+  const nativeBin = resolveNativeSnipEngineExecutable();
+  if (nativeBin) {
+    const modeArg =
+      opts?.targetMode === "window"
+        ? "window"
+        : opts?.targetMode === "region" || opts?.targetMode === "freeform"
+          ? "rect"
+          : "fullscreen";
+    const cliArgs = [
+      "snip",
+      "--mode",
+      modeArg,
+      "--out",
+      filePath,
+      "--cursor",
+      opts?.drawMouse === false ? "0" : "1",
+    ];
+    if (opts?.windowHwnd) {
+      cliArgs.push("--hwnd", String(Math.trunc(opts.windowHwnd)));
+    }
+    if (typeof opts?.displayIndex === "number" && opts.displayIndex >= 0) {
+      cliArgs.push("--display", String(Math.trunc(opts.displayIndex)));
+    }
+    if ((opts?.targetMode === "region" || opts?.targetMode === "freeform") && opts.region) {
+      const r = sanitizeCaptureRegion(opts.region);
+      cliArgs.push("--x", String(r.x), "--y", String(r.y), "--w", String(r.width), "--h", String(r.height));
+    }
+
+    const raw = await execBinarySafe(nativeBin, cliArgs, 8000);
+    if (fsSync.existsSync(filePath)) {
+      const st = await fs.stat(filePath);
+      if (st.size > 0) {
+        let copied = true;
+        try {
+          const j = JSON.parse(raw || "{}") as Record<string, unknown>;
+          copied = Boolean(j["copiedToClipboard"] ?? true);
+        } catch {}
+        return { ok: true, filePath, fileName, sizeBytes: st.size, copiedToClipboard: copied };
+      }
+    }
+  }
+
+  const ffmpegBin = resolveFfmpegExecutable();
+  if (!ffmpegBin) {
+    throw new Error("Engine tangkapan layar tidak ditemukan.");
+  }
+
+  const args = ["-y", "-hide_banner", "-loglevel", "error", "-f", "gdigrab", "-draw_mouse", opts?.drawMouse === false ? "0" : "1"];
+  if ((opts?.targetMode === "region" || opts?.targetMode === "freeform") && opts.region) {
+    const r = sanitizeCaptureRegion(opts.region);
+    args.push("-offset_x", String(r.x), "-offset_y", String(r.y), "-video_size", `${r.width}x${r.height}`, "-i", "desktop");
+  } else if (opts?.targetMode === "window" && opts.windowTitle?.trim()) {
+    args.push("-i", `title=${opts.windowTitle.trim()}`);
+  } else {
+    args.push("-i", "desktop");
+  }
+  args.push("-frames:v", "1", filePath);
+
+  const res = await runFfmpegJob(ffmpegBin, args, 10_000);
+  if (!res.ok) {
+    throw new Error(res.stderr || "Gagal mengambil snapshot layar.");
+  }
+  const st = await fs.stat(filePath);
+  return { ok: true, filePath, fileName, sizeBytes: st.size };
 }
 
 async function closeFfmpegProcessGracefully(proc: ChildProcess): Promise<void> {
@@ -834,6 +1682,284 @@ async function closeFfmpegProcessGracefully(proc: ChildProcess): Promise<void> {
   });
 }
 
+async function closeNativeMfProcessGracefully(
+  session: ActiveNativeRecordingSession,
+  proc: ChildProcess
+): Promise<void> {
+  if (proc.exitCode !== null || proc.killed) return;
+  await new Promise<void>((resolve) => {
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    const killTimer = setTimeout(() => {
+      try {
+        proc.kill();
+      } catch {}
+      finish();
+    }, 6000);
+
+    proc.once("exit", () => {
+      clearTimeout(killTimer);
+      finish();
+    });
+
+    try {
+      proc.stdin?.write("STOP\n");
+      proc.stdin?.end();
+    } catch {
+      try {
+        proc.kill();
+      } catch {}
+    }
+  });
+  void session;
+}
+
+async function spawnNativeMfRecordingProcess(
+  session: ActiveNativeRecordingSession,
+  nativeBin: string
+): Promise<void> {
+  const targetMp4 =
+    session.format === "mp4"
+      ? session.finalFilePath
+      : path.join(session.stagingDir, "native_master.mp4");
+  session.nativeMp4SourcePath = targetMp4;
+  await fs.mkdir(path.dirname(targetMp4), { recursive: true });
+
+  const modeFlag =
+    session.targetMode === "window"
+      ? "window"
+      : session.targetMode === "freeform"
+        ? "freeform"
+        : session.targetMode === "region"
+          ? "rect"
+          : "desktop";
+
+  const cliArgs: string[] = [
+    "record",
+    "--out",
+    targetMp4,
+    "--fps",
+    String(session.fps),
+    "--height",
+    String(session.height),
+    "--bitrate",
+    String(session.bitrate),
+    "--mode",
+    modeFlag,
+    "--display",
+    String(Math.max(0, session.displayIndex)),
+    "--cursor",
+    session.drawMouse ? "1" : "0",
+    "--audio",
+    session.format === "gif" ? "none" : session.audioMode,
+    "--mic-gain",
+    session.micGain.toFixed(2),
+    "--sys-gain",
+    session.desktopGain.toFixed(2),
+  ];
+
+  if (session.windowHwnd > 0) {
+    cliArgs.push("--hwnd", String(Math.trunc(session.windowHwnd)));
+  }
+  if (session.windowTitle) {
+    cliArgs.push("--window-title", session.windowTitle);
+  }
+  if (session.region && (session.targetMode === "region" || session.targetMode === "freeform" || session.targetMode === "window")) {
+    cliArgs.push(
+      "--x",
+      String(session.region.x),
+      "--y",
+      String(session.region.y),
+      "--w",
+      String(session.region.width),
+      "--h",
+      String(session.region.height)
+    );
+  }
+  if (session.maskPath && session.targetMode === "freeform") {
+    cliArgs.push("--mask", session.maskPath);
+  }
+  if (session.zoomMode !== "off") {
+    cliArgs.push(
+      "--zoom-mode",
+      session.zoomMode,
+      "--zoom-scale",
+      session.zoomScale.toFixed(2),
+      "--zoom-speed",
+      session.zoomSpeed
+    );
+  }
+  if (session.scenes.length > 0) {
+    cliArgs.push("--scenes-b64", encodeStudioScenesBase64(session.scenes));
+  }
+  if (session.activeSceneId) {
+    cliArgs.push("--active-scene", session.activeSceneId);
+  }
+  if (session.previewOpen) {
+    cliArgs.push("--preview", "1");
+    cliArgs.push("--preview-in-record", session.showPreviewInRecord ? "1" : "0");
+    if (studioPreviewState.bounds && studioPreviewState.bounds.width >= 500) {
+      const b = studioPreviewState.bounds;
+      cliArgs.push("--preview-bounds", `${b.x},${b.y},${b.width},${b.height}`);
+    }
+  } else {
+    cliArgs.push("--preview-in-record", session.showPreviewInRecord ? "1" : "0");
+  }
+
+  const proc = spawn(nativeBin, cliArgs, {
+    shell: false,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+
+  if (proc.pid && process.platform === "win32") {
+    try {
+      os.setPriority(proc.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
+    } catch {}
+  }
+
+  session.proc = proc;
+  session.activeSegmentPath = targetMp4;
+  session.segments = [targetMp4];
+  session.segmentStartedAtMs = Date.now();
+  session.lastStderr = "";
+
+  let stdoutBuf = "";
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const startTimer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      try {
+        proc.kill();
+      } catch {}
+      reject(new Error("Waktu inisialisasi perekam WGC/MF habis."));
+    }, 6500);
+
+    proc.stdout?.on("data", (chunk: Buffer) => {
+      stdoutBuf += chunk.toString("utf8");
+      let nl = stdoutBuf.indexOf("\n");
+      while (nl >= 0) {
+        const line = stdoutBuf.slice(0, nl).trim();
+        stdoutBuf = stdoutBuf.slice(nl + 1);
+        if (line.startsWith("{")) {
+          try {
+            const ev = JSON.parse(line) as Record<string, unknown>;
+            const evType = String(ev["event"] ?? "");
+            if (evType === "started" && !settled) {
+              settled = true;
+              clearTimeout(startTimer);
+              const backendStr = String(ev["backend"] ?? "WGC D3D11 + Hardware H.264");
+              session.encoder = {
+                id: "wgc_mf_hw",
+                label: backendStr,
+                isHardware: true,
+              };
+              if (typeof ev["activeSceneId"] === "string" && ev["activeSceneId"]) {
+                session.activeSceneId = ev["activeSceneId"];
+                studioPreviewState.activeSceneId = ev["activeSceneId"];
+              }
+              if (typeof ev["previewOpen"] === "boolean") {
+                session.previewOpen = ev["previewOpen"];
+                studioPreviewState.previewOpen = ev["previewOpen"];
+              }
+              resolve();
+            } else if (evType === "sceneChanged") {
+              const sid = String(ev["sceneId"] ?? "").trim();
+              if (sid) {
+                session.activeSceneId = sid;
+                studioPreviewState.activeSceneId = sid;
+              }
+            } else if (evType === "previewCaptureChanged") {
+              const vis = Boolean(ev["showInRecord"]);
+              session.showPreviewInRecord = vis;
+              studioPreviewState.showPreviewInRecord = vis;
+            } else if (evType === "previewClosed") {
+              session.previewOpen = false;
+              studioPreviewState.previewOpen = false;
+              const pw = Number(ev["width"] ?? 0);
+              const ph = Number(ev["height"] ?? 0);
+              if (pw >= 500 && ph >= 340) {
+                studioPreviewState.bounds = {
+                  x: Math.round(Number(ev["x"] ?? 0)),
+                  y: Math.round(Number(ev["y"] ?? 0)),
+                  width: Math.round(pw),
+                  height: Math.round(ph),
+                };
+              }
+            } else if (evType === "pauseChanged") {
+              const nowPaused = Boolean(ev["paused"]);
+              if (nowPaused && session.status === "recording") {
+                session.accumulatedMs += Math.max(0, Date.now() - session.segmentStartedAtMs);
+                session.status = "paused";
+              } else if (!nowPaused && session.status === "paused") {
+                session.segmentStartedAtMs = Date.now();
+                session.status = "recording";
+              }
+            } else if (evType === "zoomChanged") {
+              session.zoomLatched = Boolean(ev["active"]);
+            } else if (evType === "stopRequested") {
+              session.stopRequestedFromPreview = true;
+            } else if (evType === "stopped") {
+              const pw = Number(ev["previewW"] ?? 0);
+              const ph = Number(ev["previewH"] ?? 0);
+              if (pw >= 500 && ph >= 340) {
+                studioPreviewState.bounds = {
+                  x: Math.round(Number(ev["previewX"] ?? 0)),
+                  y: Math.round(Number(ev["previewY"] ?? 0)),
+                  width: Math.round(pw),
+                  height: Math.round(ph),
+                };
+              }
+              session.lastStopJson = {
+                saved: Boolean(ev["saved"]),
+                sizeBytes: Number(ev["sizeBytes"] ?? 0),
+                frames: Number(ev["frames"] ?? 0),
+                durationMs: Number(ev["durationMs"] ?? 0),
+                backend: String(ev["backend"] ?? ""),
+                previewWasOpen: Boolean(ev["previewWasOpen"]),
+                previewX: Number(ev["previewX"] ?? 0),
+                previewY: Number(ev["previewY"] ?? 0),
+                previewW: pw,
+                previewH: ph,
+              };
+            }
+          } catch {}
+        }
+        nl = stdoutBuf.indexOf("\n");
+      }
+    });
+
+    proc.stderr?.on("data", (buf: Buffer) => {
+      session.lastStderr = (session.lastStderr + buf.toString("utf8")).slice(-800);
+    });
+
+    proc.once("error", (err) => {
+      if (session.proc === proc) session.proc = null;
+      if (!settled) {
+        settled = true;
+        clearTimeout(startTimer);
+        reject(err);
+      }
+    });
+
+    proc.once("exit", (code) => {
+      if (session.proc === proc) session.proc = null;
+      if (!settled) {
+        settled = true;
+        clearTimeout(startTimer);
+        reject(new Error(session.lastStderr.trim() || `Engine native berhenti (kode ${code}).`));
+      }
+    });
+  });
+
+  session.status = "recording";
+}
+
 async function spawnRecordingSegment(session: ActiveNativeRecordingSession): Promise<void> {
   const segIndex = String(session.segments.length + 1).padStart(3, "0");
   const segPath = path.join(session.stagingDir, `part_${segIndex}.mkv`);
@@ -845,6 +1971,18 @@ async function spawnRecordingSegment(session: ActiveNativeRecordingSession): Pro
       windowsHide: true,
       stdio: ["pipe", "ignore", "pipe"],
     });
+
+    if (proc.pid && process.platform === "win32") {
+      try {
+        // Penting: batalkan pewarisan PRIORITY_BELOW_NORMAL dari proses worker agar perekaman tidak pernah patah-patah!
+        os.setPriority(
+          proc.pid,
+          session.qualityProfile === "light"
+            ? os.constants.priority.PRIORITY_NORMAL
+            : os.constants.priority.PRIORITY_ABOVE_NORMAL
+        );
+      } catch {}
+    }
 
     session.proc = proc;
     session.activeSegmentPath = segPath;
@@ -869,14 +2007,42 @@ async function spawnRecordingSegment(session: ActiveNativeRecordingSession): Pro
       }
     });
 
-    await new Promise((r) => setTimeout(r, 420));
+    await new Promise((r) => setTimeout(r, 450));
     return earlyExitError;
   };
 
   let errMsg = await trySpawnOnce();
+
+  if (errMsg && session.captureBackend === "dxgi" && /ddagrab|duplication|d3d11|fc#|access denied/i.test(errMsg)) {
+    session.captureBackend = "gdigrab";
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.webcamDevice) {
+    session.webcamDevice = null;
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.desktopAudioDevice) {
+    session.desktopAudioDevice = null;
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.watermarkText) {
+    session.watermarkText = "";
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.rateControl === "cqp") {
+    session.rateControl = "cbr";
+    errMsg = await trySpawnOnce();
+  }
   if (errMsg && session.encoder.isHardware) {
-    // Fallback mulus otomatis ke CPU UltraFast bila driver GPU menolak kombinasi resolusi tertentu
     session.encoder = CPU_FALLBACK_ENCODER;
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.captureBackend === "dxgi") {
+    session.captureBackend = "gdigrab";
+    errMsg = await trySpawnOnce();
+  }
+  if (errMsg && session.audioDevice && /dshow|audio|in#/i.test(errMsg)) {
+    session.audioDevice = null;
     errMsg = await trySpawnOnce();
   }
 
@@ -888,28 +2054,390 @@ async function spawnRecordingSegment(session: ActiveNativeRecordingSession): Pro
   session.status = "recording";
 }
 
-export async function startNativeScreenRecord(opts: {
-  fps: number;
-  height: number;
-  bitrate: number;
-  audioMode: "mic" | "system" | "both" | "none";
-  audioDevice?: string;
-  voiceClarity?: boolean;
-  drawMouse?: boolean;
-  format?: ScreenRecordFormat;
-  encoderPreference?: ScreenRecordEncoderPref;
-  targetMode?: ScreenRecordTargetMode;
-  windowTitle?: string;
-  region?: ScreenRecordRegion;
+async function closeIdleStudioPreviewProcess(): Promise<void> {
+  const proc = studioPreviewState.idleProc;
+  if (!proc) return;
+  studioPreviewState.idleProc = null;
+  if (proc.exitCode !== null || proc.killed) return;
+  await new Promise<void>((resolve) => {
+    let finished = false;
+    const finish = (): void => {
+      if (finished) return;
+      finished = true;
+      resolve();
+    };
+    const t = setTimeout(() => {
+      try {
+        proc.kill();
+      } catch {}
+      finish();
+    }, 1500);
+    proc.once("exit", () => {
+      clearTimeout(t);
+      finish();
+    });
+    try {
+      proc.stdin?.write("CLOSE\n");
+      proc.stdin?.end();
+    } catch {
+      try {
+        proc.kill();
+      } catch {}
+    }
+  });
+}
+
+async function spawnIdleStudioPreviewProcess(): Promise<boolean> {
+  const nativeBin = resolveNativeSnipEngineExecutable();
+  if (!nativeBin) return false;
+  if (studioPreviewState.idleProc && studioPreviewState.idleProc.exitCode === null) {
+    studioPreviewState.previewOpen = true;
+    return true;
+  }
+
+  const cliArgs: string[] = [
+    "preview",
+    "--preview-in-record",
+    studioPreviewState.showPreviewInRecord ? "1" : "0",
+  ];
+  if (studioPreviewState.scenes.length > 0) {
+    cliArgs.push("--scenes-b64", encodeStudioScenesBase64(studioPreviewState.scenes));
+  }
+  if (studioPreviewState.activeSceneId) {
+    cliArgs.push("--active-scene", studioPreviewState.activeSceneId);
+  }
+  if (studioPreviewState.bounds && studioPreviewState.bounds.width >= 500 && studioPreviewState.bounds.height >= 340) {
+    const b = studioPreviewState.bounds;
+    cliArgs.push("--preview-bounds", `${b.x},${b.y},${b.width},${b.height}`);
+  }
+
+  const proc = spawn(nativeBin, cliArgs, {
+    shell: false,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  studioPreviewState.idleProc = proc;
+
+  let stdoutBuf = "";
+  const started = await new Promise<boolean>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(proc.exitCode === null);
+      }
+    }, 2800);
+
+    proc.stdout?.on("data", (chunk: Buffer) => {
+      stdoutBuf += chunk.toString("utf8");
+      let nl = stdoutBuf.indexOf("\n");
+      while (nl >= 0) {
+        const line = stdoutBuf.slice(0, nl).trim();
+        stdoutBuf = stdoutBuf.slice(nl + 1);
+        if (line.startsWith("{")) {
+          try {
+            const ev = JSON.parse(line) as Record<string, unknown>;
+            const evType = String(ev["event"] ?? "");
+            if (evType === "started") {
+              studioPreviewState.previewOpen = true;
+              if (!settled) {
+                settled = true;
+                clearTimeout(timer);
+                resolve(true);
+              }
+            } else if (evType === "sceneChanged") {
+              const sid = String(ev["sceneId"] ?? "").trim();
+              if (sid) studioPreviewState.activeSceneId = sid;
+            } else if (evType === "previewCaptureChanged") {
+              studioPreviewState.showPreviewInRecord = Boolean(ev["showInRecord"]);
+            } else if (evType === "startRequested") {
+              const sid = String(ev["sceneId"] ?? "").trim();
+              if (sid) studioPreviewState.activeSceneId = sid;
+              if (typeof ev["showInRecord"] === "boolean") {
+                studioPreviewState.showPreviewInRecord = ev["showInRecord"];
+              }
+              const pw = Number(ev["width"] ?? 0);
+              const ph = Number(ev["height"] ?? 0);
+              if (pw >= 500 && ph >= 340) {
+                studioPreviewState.bounds = {
+                  x: Math.round(Number(ev["x"] ?? 0)),
+                  y: Math.round(Number(ev["y"] ?? 0)),
+                  width: Math.round(pw),
+                  height: Math.round(ph),
+                };
+              }
+              studioPreviewState.pendingStartRequest = true;
+            } else if (evType === "previewClosed" || evType === "stopped") {
+              const pw = Number(ev["width"] ?? ev["previewW"] ?? 0);
+              const ph = Number(ev["height"] ?? ev["previewH"] ?? 0);
+              if (pw >= 500 && ph >= 340) {
+                studioPreviewState.bounds = {
+                  x: Math.round(Number(ev["x"] ?? ev["previewX"] ?? 0)),
+                  y: Math.round(Number(ev["y"] ?? ev["previewY"] ?? 0)),
+                  width: Math.round(pw),
+                  height: Math.round(ph),
+                };
+              }
+              if (studioPreviewState.idleProc === proc) {
+                studioPreviewState.previewOpen = false;
+              }
+            }
+          } catch {}
+        }
+        nl = stdoutBuf.indexOf("\n");
+      }
+    });
+
+    proc.once("error", () => {
+      if (studioPreviewState.idleProc === proc) {
+        studioPreviewState.idleProc = null;
+        studioPreviewState.previewOpen = false;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    });
+
+    proc.once("exit", () => {
+      if (studioPreviewState.idleProc === proc) {
+        studioPreviewState.idleProc = null;
+        studioPreviewState.previewOpen = false;
+      }
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    });
+  });
+
+  studioPreviewState.previewOpen = started;
+  return started;
+}
+
+export async function setStudioPreviewWindow(opts: {
+  open?: boolean;
+  showInRecord?: boolean;
+  activeSceneId?: string;
+  scenes?: StudioSceneSpec[];
 }): Promise<{
+  ok: boolean;
+  previewOpen: boolean;
+  showInRecord: boolean;
+  activeSceneId: string;
+}> {
+  if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+    studioPreviewState.scenes = opts.scenes;
+  }
+  if (typeof opts.activeSceneId === "string" && opts.activeSceneId.trim()) {
+    studioPreviewState.activeSceneId = opts.activeSceneId.trim();
+  }
+  if (typeof opts.showInRecord === "boolean") {
+    studioPreviewState.showPreviewInRecord = opts.showInRecord;
+  }
+
+  const rec = activeNativeRec;
+  if (rec) {
+    if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+      rec.scenes = opts.scenes;
+    }
+    if (typeof opts.showInRecord === "boolean") {
+      rec.showPreviewInRecord = opts.showInRecord;
+    }
+    if (rec.engineKind === "native-mf" && rec.proc && rec.proc.exitCode === null) {
+      try {
+        if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+          rec.proc.stdin?.write(`SCENES ${encodeStudioScenesBase64(opts.scenes)}\n`);
+        }
+        if (typeof opts.activeSceneId === "string" && opts.activeSceneId.trim() && opts.activeSceneId.trim() !== rec.activeSceneId) {
+          rec.activeSceneId = opts.activeSceneId.trim();
+          rec.proc.stdin?.write(`SCENE_SELECT ${rec.activeSceneId}\n`);
+        }
+        if (typeof opts.showInRecord === "boolean") {
+          rec.proc.stdin?.write(`PREVIEW_CAPTURE ${opts.showInRecord ? "1" : "0"}\n`);
+        }
+        if (opts.open === true && !rec.previewOpen) {
+          const b = studioPreviewState.bounds;
+          const bArg = b && b.width >= 500 ? ` ${b.x},${b.y},${b.width},${b.height}` : "";
+          rec.proc.stdin?.write(`PREVIEW_OPEN${bArg}\n`);
+          rec.previewOpen = true;
+          studioPreviewState.previewOpen = true;
+        } else if (opts.open === false && rec.previewOpen) {
+          rec.proc.stdin?.write("PREVIEW_CLOSE\n");
+          rec.previewOpen = false;
+          studioPreviewState.previewOpen = false;
+        }
+      } catch {}
+    }
+    return {
+      ok: true,
+      previewOpen: rec.previewOpen,
+      showInRecord: rec.showPreviewInRecord,
+      activeSceneId: rec.activeSceneId,
+    };
+  }
+
+  // Idle state (not recording)
+  if (opts.open === false) {
+    await closeIdleStudioPreviewProcess();
+    studioPreviewState.previewOpen = false;
+  } else if (opts.open === true) {
+    if (studioPreviewState.idleProc && studioPreviewState.idleProc.exitCode === null) {
+      try {
+        if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+          studioPreviewState.idleProc.stdin?.write(`SCENES ${encodeStudioScenesBase64(opts.scenes)}\n`);
+        }
+        if (typeof opts.activeSceneId === "string" && opts.activeSceneId.trim()) {
+          studioPreviewState.idleProc.stdin?.write(`SCENE_SELECT ${studioPreviewState.activeSceneId}\n`);
+        }
+        if (typeof opts.showInRecord === "boolean") {
+          studioPreviewState.idleProc.stdin?.write(`PREVIEW_CAPTURE ${studioPreviewState.showPreviewInRecord ? "1" : "0"}\n`);
+        }
+      } catch {}
+      studioPreviewState.previewOpen = true;
+    } else {
+      await spawnIdleStudioPreviewProcess();
+    }
+  } else if (studioPreviewState.idleProc && studioPreviewState.idleProc.exitCode === null) {
+    try {
+      if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+        studioPreviewState.idleProc.stdin?.write(`SCENES ${encodeStudioScenesBase64(opts.scenes)}\n`);
+      }
+      if (typeof opts.activeSceneId === "string" && opts.activeSceneId.trim()) {
+        studioPreviewState.idleProc.stdin?.write(`SCENE_SELECT ${studioPreviewState.activeSceneId}\n`);
+      }
+      if (typeof opts.showInRecord === "boolean") {
+        studioPreviewState.idleProc.stdin?.write(`PREVIEW_CAPTURE ${studioPreviewState.showPreviewInRecord ? "1" : "0"}\n`);
+      }
+    } catch {}
+  }
+
+  return {
+    ok: true,
+    previewOpen: studioPreviewState.previewOpen,
+    showInRecord: studioPreviewState.showPreviewInRecord,
+    activeSceneId: studioPreviewState.activeSceneId,
+  };
+}
+
+export async function selectStudioScene(opts: {
+  sceneId: string;
+  scenes?: StudioSceneSpec[];
+}): Promise<{
+  ok: boolean;
+  activeSceneId: string;
+  recording: boolean;
+  previewOpen: boolean;
+}> {
+  const targetId = opts.sceneId.trim();
+  if (!targetId) {
+    throw new Error("ID Scene tidak boleh kosong.");
+  }
+  if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+    studioPreviewState.scenes = opts.scenes;
+  }
+  studioPreviewState.activeSceneId = targetId;
+
+  const rec = activeNativeRec;
+  if (rec) {
+    if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+      rec.scenes = opts.scenes;
+    }
+    rec.activeSceneId = targetId;
+    const matched = rec.scenes.find((s) => s.id === targetId);
+    if (matched) {
+      rec.targetMode = matched.targetMode;
+      if (typeof matched.displayIndex === "number") rec.displayIndex = matched.displayIndex;
+      if (matched.windowTitle !== undefined) rec.windowTitle = matched.windowTitle;
+      if (matched.windowHwnd !== undefined) rec.windowHwnd = matched.windowHwnd;
+      if (matched.zoomMode) rec.zoomMode = matched.zoomMode;
+      if (typeof matched.zoomScale === "number") rec.zoomScale = matched.zoomScale;
+    }
+    if (rec.engineKind === "native-mf" && rec.proc && rec.proc.exitCode === null) {
+      try {
+        if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+          rec.proc.stdin?.write(`SCENES ${encodeStudioScenesBase64(opts.scenes)}\n`);
+        }
+        rec.proc.stdin?.write(`SCENE_SELECT ${targetId}\n`);
+      } catch {}
+    }
+    return {
+      ok: true,
+      activeSceneId: targetId,
+      recording: true,
+      previewOpen: rec.previewOpen,
+    };
+  }
+
+  if (studioPreviewState.idleProc && studioPreviewState.idleProc.exitCode === null) {
+    try {
+      if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+        studioPreviewState.idleProc.stdin?.write(`SCENES ${encodeStudioScenesBase64(opts.scenes)}\n`);
+      }
+      studioPreviewState.idleProc.stdin?.write(`SCENE_SELECT ${targetId}\n`);
+    } catch {}
+  }
+
+  return {
+    ok: true,
+    activeSceneId: targetId,
+    recording: false,
+    previewOpen: studioPreviewState.previewOpen,
+  };
+}
+
+export async function startNativeScreenRecord(
+  opts: {
+    fps: number;
+    height: number;
+    bitrate: number;
+    rateControl?: ScreenRecordRateControl;
+    qualityCqp?: number;
+    qualityProfile?: ScreenRecordQualityProfile;
+    displayIndex?: number;
+    watermarkText?: string;
+    audioMode: "mic" | "system" | "both" | "none";
+    audioDevice?: string;
+    micGain?: number;
+    desktopAudioDevice?: string;
+    desktopGain?: number;
+    webcamDevice?: string;
+    webcamPosition?: ScreenRecordWebcamPosition;
+    webcamScale?: number;
+    voiceClarity?: boolean;
+    drawMouse?: boolean;
+    format?: ScreenRecordFormat;
+    encoderPreference?: ScreenRecordEncoderPref;
+    targetMode?: ScreenRecordTargetMode;
+    windowTitle?: string;
+    windowHwnd?: number;
+    maskPath?: string;
+    zoomMode?: ScreenRecordZoomMode;
+    zoomScale?: number;
+    zoomSpeed?: ScreenRecordZoomSpeed;
+    region?: ScreenRecordRegion;
+    scenes?: StudioSceneSpec[];
+    activeSceneId?: string;
+    openPreview?: boolean;
+    showPreviewInRecord?: boolean;
+  },
+  baseDir?: string
+): Promise<{
   recording: boolean;
   paused: boolean;
   filePath: string;
   fileName: string;
   format: ScreenRecordFormat;
   audioAttached: boolean;
+  webcamAttached: boolean;
+  captureBackend: ScreenRecordCaptureBackend;
   encoderLabel: string;
   isHardware: boolean;
+  activeSceneId: string;
+  previewOpen: boolean;
+  showPreviewInRecord: boolean;
 }> {
   if (activeNativeRec !== null) {
     return {
@@ -918,27 +2446,55 @@ export async function startNativeScreenRecord(opts: {
       filePath: activeNativeRec.finalFilePath,
       fileName: activeNativeRec.finalFileName,
       format: activeNativeRec.format,
-      audioAttached: Boolean(activeNativeRec.audioDevice),
+      audioAttached: activeNativeRec.audioMode !== "none",
+      webcamAttached: Boolean(activeNativeRec.webcamDevice),
+      captureBackend: activeNativeRec.captureBackend,
       encoderLabel: activeNativeRec.encoder.label,
       isHardware: activeNativeRec.encoder.isHardware,
+      activeSceneId: activeNativeRec.activeSceneId,
+      previewOpen: activeNativeRec.previewOpen,
+      showPreviewInRecord: activeNativeRec.showPreviewInRecord,
     };
   }
 
-  const caps = await getScreenRecordCapabilities();
-  const ffmpegBin = resolveFfmpegExecutable();
-  if (!ffmpegBin || !caps.ffmpegAvailable) {
-    throw new Error("ffmpeg tidak ditemukan. Instal via terminal: winget install Gyan.FFmpeg");
+  studioPreviewState.pendingStartRequest = false;
+  const wasIdlePreviewOpen = studioPreviewState.previewOpen;
+  if (studioPreviewState.idleProc) {
+    await closeIdleStudioPreviewProcess();
   }
 
-  const outDir = caps.recordingsDir;
+  if (Array.isArray(opts.scenes) && opts.scenes.length > 0) {
+    studioPreviewState.scenes = opts.scenes;
+  }
+  if (typeof opts.activeSceneId === "string" && opts.activeSceneId.trim()) {
+    studioPreviewState.activeSceneId = opts.activeSceneId.trim();
+  }
+  if (typeof opts.showPreviewInRecord === "boolean") {
+    studioPreviewState.showPreviewInRecord = opts.showPreviewInRecord;
+  }
+
+  const wantPreviewInSession =
+    typeof opts.openPreview === "boolean" ? opts.openPreview : wasIdlePreviewOpen;
+
+  const caps = await getScreenRecordCapabilities();
+  const nativeBin = resolveNativeSnipEngineExecutable();
+  const ffmpegBin = resolveFfmpegExecutable() ?? "ffmpeg";
+
+  if (!nativeBin && !caps.ffmpegAvailable) {
+    throw new Error("Engine perekam layar tidak tersedia. Pastikan Windows Media Foundation atau FFmpeg terpasang.");
+  }
+
+  const outDir = baseDir ?? caps.recordingsDir;
+  await fs.mkdir(outDir, { recursive: true });
   const sessionId = `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
   const stagingDir = path.join(outDir, ".staging", sessionId);
   await fs.mkdir(stagingDir, { recursive: true });
 
   const format: ScreenRecordFormat = opts.format ?? "mp4";
-  const fps = Math.min(60, Math.max(12, Math.round(opts.fps || (format === "gif" ? 15 : 30))));
-  const bitrate = Math.min(30_000_000, Math.max(1_000_000, Math.round(opts.bitrate || 6_000_000)));
-  const height = Math.max(0, Math.round(opts.height ?? 1080));
+  const fps = Math.min(60, Math.max(12, Math.round(opts.fps || (format === "gif" ? 15 : 60))));
+  const defaultBitrate = fps >= 60 ? 14_000_000 : 8_000_000;
+  const bitrate = Math.min(40_000_000, Math.max(2_000_000, Math.round(opts.bitrate || defaultBitrate)));
+  const height = Math.max(0, Math.round(opts.height ?? 0));
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const finalFileName = `aiku-rec-${stamp}-${fps}fps.${format}`;
   const finalFilePath = path.join(outDir, finalFileName);
@@ -947,24 +2503,110 @@ export async function startNativeScreenRecord(opts: {
   const chosenEncoder =
     pref === "cpu"
       ? CPU_FALLBACK_ENCODER
-      : caps.encoders.find((e) => e.isHardware) ?? CPU_FALLBACK_ENCODER;
+      : caps.encoders.find((e) => e.isHardware && e.id !== "wgc_mf_hw") ?? caps.bestEncoder;
+
+  const micGain = Math.min(2.0, Math.max(0, opts.micGain ?? 1.0));
+  const desktopGain = Math.min(2.0, Math.max(0, opts.desktopGain ?? 1.0));
 
   let chosenAudio: string | null = null;
-  if (opts.audioMode !== "none" && format !== "gif") {
+  if ((opts.audioMode === "mic" || opts.audioMode === "both") && format !== "gif" && micGain > 0.01) {
     const requestedDev = opts.audioDevice?.trim();
     if (requestedDev && caps.audioDevices.includes(requestedDev)) {
       chosenAudio = requestedDev;
     } else {
-      chosenAudio = caps.audioDevices[0] ?? null;
+      chosenAudio = caps.audioDevices[0] ?? "default-mic";
+    }
+  }
+
+  let chosenDesktopAudio: string | null = null;
+  if ((opts.audioMode === "system" || opts.audioMode === "both") && format !== "gif" && desktopGain > 0.01) {
+    const reqDesk = opts.desktopAudioDevice?.trim();
+    if (reqDesk && caps.audioDevices.includes(reqDesk)) {
+      chosenDesktopAudio = reqDesk;
+    } else if (caps.systemAudioAvailable) {
+      chosenDesktopAudio = "wasapi-loopback";
+    } else {
+      const loopback = caps.audioDevices.find((d) => /stereo\s*mix|loopback|cable|voicemeeter|what\s*u\s*hear/i.test(d));
+      chosenDesktopAudio = loopback ?? null;
+    }
+  }
+
+  let chosenWebcam: string | null = null;
+  const reqCam = opts.webcamDevice?.trim();
+  if (reqCam && format !== "gif") {
+    if (caps.videoDevices.includes(reqCam)) {
+      chosenWebcam = reqCam;
+    } else if (reqCam === "auto" && caps.videoDevices[0]) {
+      chosenWebcam = caps.videoDevices[0];
     }
   }
 
   const targetMode: ScreenRecordTargetMode = opts.targetMode ?? "desktop";
-  const region = targetMode === "region" ? sanitizeCaptureRegion(opts.region) : null;
+  const region =
+    targetMode === "region" || targetMode === "freeform" || (targetMode === "window" && opts.region)
+      ? sanitizeCaptureRegion(opts.region)
+      : null;
+
+  let displayRegion: ScreenRecordRegion | null = null;
+  if (targetMode === "desktop" && typeof opts.displayIndex === "number" && opts.displayIndex >= 0) {
+    const mon = caps.displays.find((d) => d.index === opts.displayIndex);
+    if (mon && caps.displays.length > 1) {
+      displayRegion = sanitizeCaptureRegion({
+        x: Math.max(0, mon.x),
+        y: Math.max(0, mon.y),
+        width: mon.width,
+        height: mon.height,
+      });
+    }
+  }
+
+  const qualityProfile: ScreenRecordQualityProfile = opts.qualityProfile ?? (fps >= 60 ? "gaming" : "balanced");
+  const rateControl: ScreenRecordRateControl = opts.rateControl ?? "cqp";
+  const defaultCqp =
+    qualityProfile === "light" ? 24 : qualityProfile === "ultra" ? 18 : qualityProfile === "gaming" ? 20 : 21;
+  const qualityCqp = Math.min(30, Math.max(15, Math.round(opts.qualityCqp ?? defaultCqp)));
+  const resolvedDisplayIdx = typeof opts.displayIndex === "number" && opts.displayIndex >= 0 ? opts.displayIndex : 0;
+  const watermarkText = (opts.watermarkText ?? "").trim().slice(0, 48);
+
+  const preferNativeMf =
+    Boolean(nativeBin) &&
+    caps.nativeEngineAvailable &&
+    pref !== "cpu" &&
+    !chosenWebcam &&
+    !watermarkText;
+
+  const useDxgiDefault =
+    caps.ddagrabAvailable &&
+    targetMode !== "window" &&
+    targetMode !== "freeform" &&
+    !(opts.displayIndex === -1 && caps.displays.length > 1);
+
+  const captureBackend: ScreenRecordCaptureBackend = preferNativeMf
+    ? "wgc-mf"
+    : useDxgiDefault
+      ? "dxgi"
+      : "gdigrab";
+
+  let resolvedHwnd = Math.max(0, Math.trunc(opts.windowHwnd ?? 0));
+  if (targetMode === "window" && resolvedHwnd === 0 && opts.windowTitle?.trim()) {
+    const wins = await listRecordableWindows();
+    const matched = wins.find((w) => w.title === opts.windowTitle?.trim());
+    if (matched?.hwnd) resolvedHwnd = matched.hwnd;
+  }
+
+  const effectiveScenes =
+    opts.scenes && opts.scenes.length > 0 ? opts.scenes : studioPreviewState.scenes;
+  const effectiveActiveSceneId =
+    opts.activeSceneId?.trim() ||
+    studioPreviewState.activeSceneId ||
+    effectiveScenes[0]?.id ||
+    "scene-1";
 
   const session: ActiveNativeRecordingSession = {
     sessionId,
+    engineKind: preferNativeMf ? "native-mf" : "ffmpeg",
     ffmpegBin,
+    nativeMp4SourcePath: null,
     stagingDir,
     finalFilePath,
     finalFileName,
@@ -972,13 +2614,38 @@ export async function startNativeScreenRecord(opts: {
     fps,
     height,
     bitrate,
+    rateControl,
+    qualityCqp,
+    qualityProfile,
+    captureBackend,
+    displayIndex: resolvedDisplayIdx,
     drawMouse: opts.drawMouse !== false,
     voiceClarity: opts.voiceClarity !== false,
     targetMode,
     windowTitle: (opts.windowTitle ?? "").trim(),
+    windowHwnd: resolvedHwnd,
+    maskPath: opts.maskPath?.trim() || null,
+    zoomMode: opts.zoomMode ?? "off",
+    zoomScale: Math.min(4.0, Math.max(1.2, Number(opts.zoomScale ?? 2.0) || 2.0)),
+    zoomSpeed: opts.zoomSpeed ?? "balanced",
+    zoomLatched: opts.zoomMode === "always",
+    scenes: effectiveScenes,
+    activeSceneId: effectiveActiveSceneId,
+    previewOpen: wantPreviewInSession,
+    showPreviewInRecord: studioPreviewState.showPreviewInRecord,
+    stopRequestedFromPreview: false,
     region,
+    displayRegion,
+    watermarkText,
+    audioMode: opts.audioMode,
     audioDevice: chosenAudio,
-    encoder: chosenEncoder,
+    micGain,
+    desktopAudioDevice: chosenDesktopAudio,
+    desktopGain,
+    webcamDevice: chosenWebcam,
+    webcamPosition: opts.webcamPosition ?? "br",
+    webcamScale: Math.min(0.38, Math.max(0.14, opts.webcamScale ?? 0.22)),
+    encoder: preferNativeMf ? WGC_MF_HARDWARE_ENCODER : chosenEncoder,
     segments: [],
     proc: null,
     activeSegmentPath: null,
@@ -986,13 +2653,31 @@ export async function startNativeScreenRecord(opts: {
     accumulatedMs: 0,
     segmentStartedAtMs: Date.now(),
     lastStderr: "",
+    lastStopJson: null,
   };
 
   activeNativeRec = session;
+  studioPreviewState.previewOpen = wantPreviewInSession;
   try {
-    await spawnRecordingSegment(session);
+    if (preferNativeMf && nativeBin) {
+      try {
+        await spawnNativeMfRecordingProcess(session, nativeBin);
+      } catch (nativeErr) {
+        if (!caps.ffmpegAvailable) throw nativeErr;
+        session.engineKind = "ffmpeg";
+        session.captureBackend = useDxgiDefault ? "dxgi" : "gdigrab";
+        session.encoder = chosenEncoder;
+        session.segments = [];
+        session.previewOpen = false;
+        await spawnRecordingSegment(session);
+      }
+    } else {
+      session.previewOpen = false;
+      await spawnRecordingSegment(session);
+    }
   } catch (err) {
     activeNativeRec = null;
+    studioPreviewState.previewOpen = false;
     await fs.rm(stagingDir, { recursive: true, force: true }).catch(() => {});
     throw err;
   }
@@ -1003,9 +2688,36 @@ export async function startNativeScreenRecord(opts: {
     filePath: finalFilePath,
     fileName: finalFileName,
     format,
-    audioAttached: Boolean(chosenAudio),
+    audioAttached: format !== "gif" && opts.audioMode !== "none",
+    webcamAttached: Boolean(chosenWebcam),
+    captureBackend: session.captureBackend,
     encoderLabel: session.encoder.label,
     isHardware: session.encoder.isHardware,
+    activeSceneId: session.activeSceneId,
+    previewOpen: session.previewOpen,
+    showPreviewInRecord: session.showPreviewInRecord,
+  };
+}
+
+export async function toggleNativeScreenRecordZoom(opts?: {
+  active?: boolean;
+}): Promise<{ ok: boolean; zoomActive: boolean; zoomMode: ScreenRecordZoomMode; zoomScale: number }> {
+  const rec = activeNativeRec;
+  if (!rec) {
+    throw new Error("Tidak ada sesi perekaman layar yang aktif.");
+  }
+  const nextActive = typeof opts?.active === "boolean" ? opts.active : !rec.zoomLatched;
+  rec.zoomLatched = nextActive;
+  if (rec.engineKind === "native-mf" && rec.proc && rec.proc.exitCode === null) {
+    try {
+      rec.proc.stdin?.write(nextActive ? "ZOOM_ON\n" : "ZOOM_OFF\n");
+    } catch {}
+  }
+  return {
+    ok: true,
+    zoomActive: rec.zoomLatched,
+    zoomMode: rec.zoomMode,
+    zoomScale: rec.zoomScale,
   };
 }
 
@@ -1018,6 +2730,14 @@ export async function pauseNativeScreenRecord(): Promise<{
     throw new Error("Tidak ada perekaman layar yang sedang aktif.");
   }
   if (rec.status === "paused") {
+    return { paused: true, elapsedMs: rec.accumulatedMs };
+  }
+  if (rec.engineKind === "native-mf" && rec.proc && rec.proc.exitCode === null) {
+    rec.status = "paused";
+    rec.accumulatedMs += Math.max(0, Date.now() - rec.segmentStartedAtMs);
+    try {
+      rec.proc.stdin?.write("PAUSE\n");
+    } catch {}
     return { paused: true, elapsedMs: rec.accumulatedMs };
   }
   if (rec.proc) {
@@ -1048,6 +2768,19 @@ export async function resumeNativeScreenRecord(): Promise<{
       encoderLabel: rec.encoder.label,
     };
   }
+  if (rec.engineKind === "native-mf" && rec.proc && rec.proc.exitCode === null) {
+    rec.segmentStartedAtMs = Date.now();
+    rec.status = "recording";
+    try {
+      rec.proc.stdin?.write("RESUME\n");
+    } catch {}
+    return {
+      recording: true,
+      paused: false,
+      elapsedMs: rec.accumulatedMs,
+      encoderLabel: rec.encoder.label,
+    };
+  }
   await spawnRecordingSegment(rec);
   return {
     recording: true,
@@ -1072,9 +2805,22 @@ export async function getNativeScreenRecordStatus(): Promise<{
   fileName: string;
   filePath: string;
   audioAttached: boolean;
+  activeSceneId: string;
+  previewOpen: boolean;
+  showPreviewInRecord: boolean;
+  zoomActive: boolean;
+  startRequested: boolean;
+  stopRequested: boolean;
 }> {
+  const startReq = studioPreviewState.pendingStartRequest;
+  studioPreviewState.pendingStartRequest = false;
+
   const rec = activeNativeRec;
   if (!rec) {
+    const idleAlive = Boolean(studioPreviewState.idleProc && studioPreviewState.idleProc.exitCode === null);
+    if (!idleAlive) {
+      studioPreviewState.previewOpen = false;
+    }
     return {
       active: false,
       recording: false,
@@ -1085,11 +2831,17 @@ export async function getNativeScreenRecordStatus(): Promise<{
       encoderLabel: "",
       isHardware: false,
       format: "mp4",
-      fps: 30,
+      fps: 60,
       targetMode: "desktop",
       fileName: "",
       filePath: "",
       audioAttached: false,
+      activeSceneId: studioPreviewState.activeSceneId,
+      previewOpen: studioPreviewState.previewOpen,
+      showPreviewInRecord: studioPreviewState.showPreviewInRecord,
+      zoomActive: false,
+      startRequested: startReq,
+      stopRequested: false,
     };
   }
 
@@ -1101,6 +2853,10 @@ export async function getNativeScreenRecordStatus(): Promise<{
       totalBytes += st.size;
     } catch {}
   }
+
+  const autoStoppedFromPreview =
+    rec.stopRequestedFromPreview ||
+    (rec.engineKind === "native-mf" && rec.proc === null && rec.lastStopJson !== null);
 
   return {
     active: true,
@@ -1116,7 +2872,13 @@ export async function getNativeScreenRecordStatus(): Promise<{
     targetMode: rec.targetMode,
     fileName: rec.finalFileName,
     filePath: rec.finalFilePath,
-    audioAttached: Boolean(rec.audioDevice),
+    audioAttached: rec.audioMode !== "none" && rec.format !== "gif",
+    activeSceneId: rec.activeSceneId,
+    previewOpen: rec.previewOpen,
+    showPreviewInRecord: rec.showPreviewInRecord,
+    zoomActive: rec.zoomLatched,
+    startRequested: false,
+    stopRequested: autoStoppedFromPreview,
   };
 }
 
@@ -1158,6 +2920,7 @@ export async function stopNativeScreenRecord(): Promise<{
   sizeBytes: number;
   durationMs: number;
   encoderLabel: string;
+  previewOpen: boolean;
 }> {
   const rec = activeNativeRec;
   if (!rec) {
@@ -1169,9 +2932,84 @@ export async function stopNativeScreenRecord(): Promise<{
       sizeBytes: 0,
       durationMs: 0,
       encoderLabel: "",
+      previewOpen: studioPreviewState.previewOpen,
     };
   }
   activeNativeRec = null;
+
+  if (rec.engineKind === "native-mf") {
+    const keepPreviewAfterStop = rec.previewOpen;
+    if (rec.proc) {
+      const proc = rec.proc;
+      rec.proc = null;
+      if (rec.status === "recording") {
+        rec.accumulatedMs += Math.max(0, Date.now() - rec.segmentStartedAtMs);
+      }
+      rec.status = "finalizing";
+      await closeNativeMfProcessGracefully(rec, proc);
+    }
+
+    try {
+      const srcMp4 = rec.nativeMp4SourcePath ?? rec.finalFilePath;
+      if (rec.format === "gif" && fsSync.existsSync(srcMp4)) {
+        const okGif = await convertVideoToAdaptiveGif(
+          rec.ffmpegBin,
+          srcMp4,
+          rec.finalFilePath,
+          Math.min(rec.fps, 18)
+        );
+        if (!okGif) {
+          const fallbackMp4Name = rec.finalFileName.replace(/\.gif$/i, ".mp4");
+          const fallbackMp4Path = path.join(path.dirname(rec.finalFilePath), fallbackMp4Name);
+          await fs.rename(srcMp4, fallbackMp4Path);
+          rec.finalFileName = fallbackMp4Name;
+          rec.finalFilePath = fallbackMp4Path;
+          rec.format = "mp4";
+        }
+      } else if (rec.format === "mkv" && fsSync.existsSync(srcMp4)) {
+        const remux = await runFfmpegJob(
+          rec.ffmpegBin,
+          ["-y", "-hide_banner", "-loglevel", "error", "-i", srcMp4, "-c", "copy", rec.finalFilePath],
+          30_000
+        );
+        if (!remux.ok) {
+          const fallbackMp4Name = rec.finalFileName.replace(/\.mkv$/i, ".mp4");
+          const fallbackMp4Path = path.join(path.dirname(rec.finalFilePath), fallbackMp4Name);
+          await fs.rename(srcMp4, fallbackMp4Path);
+          rec.finalFileName = fallbackMp4Name;
+          rec.finalFilePath = fallbackMp4Path;
+          rec.format = "mp4";
+        }
+      }
+
+      let sizeBytes = 0;
+      try {
+        const st = await fs.stat(rec.finalFilePath);
+        sizeBytes = st.size;
+      } catch {
+        sizeBytes = 0;
+      }
+
+      if (keepPreviewAfterStop || rec.lastStopJson?.previewWasOpen) {
+        await spawnIdleStudioPreviewProcess().catch(() => false);
+      } else {
+        studioPreviewState.previewOpen = false;
+      }
+
+      return {
+        saved: sizeBytes > 256,
+        filePath: rec.finalFilePath,
+        fileName: rec.finalFileName,
+        format: rec.format,
+        sizeBytes,
+        durationMs: rec.lastStopJson?.durationMs || rec.accumulatedMs,
+        encoderLabel: rec.encoder.label,
+        previewOpen: studioPreviewState.previewOpen,
+      };
+    } finally {
+      await fs.rm(rec.stagingDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
 
   if (rec.proc) {
     const proc = rec.proc;
@@ -1201,6 +3039,7 @@ export async function stopNativeScreenRecord(): Promise<{
         sizeBytes: 0,
         durationMs: rec.accumulatedMs,
         encoderLabel: rec.encoder.label,
+        previewOpen: studioPreviewState.previewOpen,
       };
     }
 
@@ -1234,41 +3073,72 @@ export async function stopNativeScreenRecord(): Promise<{
         ]);
       }
     } else if (rec.format === "mp4") {
-      if (validSegments.length === 1 && validSegments[0]) {
-        await runFfmpegJob(rec.ffmpegBin, [
-          "-y",
-          "-hide_banner",
-          "-loglevel",
-          "error",
-          "-i",
-          validSegments[0],
-          "-c",
-          "copy",
-          "-movflags",
-          "+faststart",
-          rec.finalFilePath,
-        ]);
-      } else {
-        await runFfmpegJob(rec.ffmpegBin, [
-          "-y",
-          "-hide_banner",
-          "-loglevel",
-          "error",
-          "-f",
-          "concat",
-          "-safe",
-          "0",
-          "-i",
-          concatListPath,
-          "-c",
-          "copy",
-          "-movflags",
-          "+faststart",
-          rec.finalFilePath,
-        ]);
+      const remuxArgs =
+        validSegments.length === 1 && validSegments[0]
+          ? [
+              "-y",
+              "-hide_banner",
+              "-loglevel",
+              "error",
+              "-i",
+              validSegments[0],
+              "-c",
+              "copy",
+              "-movflags",
+              "+faststart",
+              rec.finalFilePath,
+            ]
+          : [
+              "-y",
+              "-hide_banner",
+              "-loglevel",
+              "error",
+              "-f",
+              "concat",
+              "-safe",
+              "0",
+              "-i",
+              concatListPath,
+              "-c",
+              "copy",
+              "-movflags",
+              "+faststart",
+              rec.finalFilePath,
+            ];
+      const remuxRes = await runFfmpegJob(rec.ffmpegBin, remuxArgs, 45_000);
+      if (!remuxRes.ok) {
+        const fallbackIn =
+          validSegments.length === 1 && validSegments[0]
+            ? ["-i", validSegments[0]]
+            : ["-f", "concat", "-safe", "0", "-i", concatListPath];
+        await runFfmpegJob(
+          rec.ffmpegBin,
+          [
+            "-y",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            ...fallbackIn,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "21",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "160k",
+            "-movflags",
+            "+faststart",
+            rec.finalFilePath,
+          ],
+          60_000
+        );
       }
     } else {
-      // GIF Animasi (Adaptive Lanczos Palette)
       let mergedVideo = validSegments[0] ?? "";
       if (validSegments.length > 1) {
         mergedVideo = path.join(rec.stagingDir, "merged_src.mkv");
@@ -1307,9 +3177,176 @@ export async function stopNativeScreenRecord(): Promise<{
       sizeBytes,
       durationMs: rec.accumulatedMs,
       encoderLabel: rec.encoder.label,
+      previewOpen: studioPreviewState.previewOpen,
     };
   } finally {
     await fs.rm(rec.stagingDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+interface ActiveWgcStreamSession {
+  sessionId: string;
+  stagingDir: string;
+  tempFilePath: string;
+  finalFilePath: string;
+  finalFileName: string;
+  targetFormat: ScreenRecordFormat;
+  sourceExt: "mp4" | "webm";
+  fps: number;
+  bytesWritten: number;
+}
+
+const activeWgcStreams = new Map<string, ActiveWgcStreamSession>();
+
+export async function startWgcRecordingFile(
+  opts: {
+    format: ScreenRecordFormat;
+    mimeType: string;
+    fps: number;
+  },
+  baseDir = defaultRecordingsDir()
+): Promise<{ sessionId: string; fileName: string }> {
+  const outDir = baseDir;
+  const sessionId = `wgc_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+  const stagingDir = path.join(outDir, ".staging", sessionId);
+  await fs.mkdir(stagingDir, { recursive: true });
+
+  const isMp4Source = /mp4/i.test(opts.mimeType);
+  const sourceExt: "mp4" | "webm" = isMp4Source ? "mp4" : "webm";
+  const fps = Math.min(60, Math.max(12, Math.round(opts.fps || 30)));
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const targetFormat: ScreenRecordFormat = opts.format ?? "mp4";
+  const finalExt = targetFormat === "gif" ? "gif" : targetFormat === "mkv" ? "mkv" : "mp4";
+  const finalFileName = `aiku-rec-${stamp}-${fps}fps.${finalExt}`;
+  const finalFilePath = path.join(outDir, finalFileName);
+  const tempFilePath = path.join(stagingDir, `stream.${sourceExt}`);
+
+  await fs.writeFile(tempFilePath, Buffer.alloc(0));
+  activeWgcStreams.set(sessionId, {
+    sessionId,
+    stagingDir,
+    tempFilePath,
+    finalFilePath,
+    finalFileName,
+    targetFormat,
+    sourceExt,
+    fps,
+    bytesWritten: 0,
+  });
+
+  return { sessionId, fileName: finalFileName };
+}
+
+export async function appendWgcRecordingChunk(opts: {
+  sessionId: string;
+  chunkBase64: string;
+}): Promise<{ bytesWritten: number }> {
+  const sess = activeWgcStreams.get(opts.sessionId);
+  if (!sess) {
+    throw new Error("Sesi rekaman WGC tidak ditemukan.");
+  }
+  const buf = Buffer.from(opts.chunkBase64, "base64");
+  if (buf.length > 0) {
+    await fs.appendFile(sess.tempFilePath, buf);
+    sess.bytesWritten += buf.length;
+  }
+  return { bytesWritten: sess.bytesWritten };
+}
+
+export async function finishWgcRecordingFile(opts: {
+  sessionId: string;
+  durationMs: number;
+  cancel?: boolean;
+}): Promise<{
+  saved: boolean;
+  filePath: string;
+  fileName: string;
+  format: string;
+  sizeBytes: number;
+  durationMs: number;
+}> {
+  const sess = activeWgcStreams.get(opts.sessionId);
+  if (!sess) {
+    return { saved: false, filePath: "", fileName: "", format: "mp4", sizeBytes: 0, durationMs: 0 };
+  }
+  activeWgcStreams.delete(opts.sessionId);
+
+  try {
+    if (opts.cancel || sess.bytesWritten < 256) {
+      return { saved: false, filePath: "", fileName: "", format: sess.targetFormat, sizeBytes: 0, durationMs: 0 };
+    }
+
+    await fs.mkdir(path.dirname(sess.finalFilePath), { recursive: true });
+    let finalPath = sess.finalFilePath;
+    let finalName = sess.finalFileName;
+    let finalFmt: string = sess.targetFormat;
+
+    const ffmpegBin = resolveFfmpegExecutable();
+
+    if (sess.targetFormat === "gif" && ffmpegBin) {
+      const okGif = await convertVideoToAdaptiveGif(ffmpegBin, sess.tempFilePath, finalPath, Math.min(sess.fps, 15));
+      if (!okGif) {
+        finalName = sess.finalFileName.replace(/\.gif$/i, `.${sess.sourceExt}`);
+        finalPath = path.join(path.dirname(sess.finalFilePath), finalName);
+        finalFmt = sess.sourceExt;
+        await fs.rename(sess.tempFilePath, finalPath);
+      }
+    } else if (sess.sourceExt === "mp4" && sess.targetFormat === "mp4") {
+      // Langsung pindah atomik <5ms tanpa re-encode!
+      await fs.rename(sess.tempFilePath, finalPath);
+    } else if (ffmpegBin) {
+      // Remux cepat lossless (-c:v copy) dari WebM H.264/VP9 ke MP4/MKV (<0.4 dtk), fallback simpan WebM murni
+      const remuxArgs =
+        sess.targetFormat === "mkv"
+          ? ["-y", "-hide_banner", "-loglevel", "error", "-i", sess.tempFilePath, "-c", "copy", finalPath]
+          : [
+              "-y",
+              "-hide_banner",
+              "-loglevel",
+              "error",
+              "-i",
+              sess.tempFilePath,
+              "-c:v",
+              "copy",
+              "-c:a",
+              "aac",
+              "-b:a",
+              "160k",
+              "-movflags",
+              "+faststart",
+              finalPath,
+            ];
+      const remux = await runFfmpegJob(ffmpegBin, remuxArgs, 30_000);
+      if (!remux.ok) {
+        // Jika codec WebM adalah VP8/VP9 yang tidak bisa stream-copy ke MP4, simpan langsung sebagai WebM murni (0% beban CPU!)
+        finalName = sess.finalFileName.replace(/\.(mp4|mkv)$/i, ".webm");
+        finalPath = path.join(path.dirname(sess.finalFilePath), finalName);
+        finalFmt = "webm";
+        await fs.rename(sess.tempFilePath, finalPath);
+      }
+    } else {
+      finalName = sess.finalFileName.replace(/\.(mp4|mkv|gif)$/i, `.${sess.sourceExt}`);
+      finalPath = path.join(path.dirname(sess.finalFilePath), finalName);
+      finalFmt = sess.sourceExt;
+      await fs.rename(sess.tempFilePath, finalPath);
+    }
+
+    let sizeBytes = 0;
+    try {
+      const st = await fs.stat(finalPath);
+      sizeBytes = st.size;
+    } catch {}
+
+    return {
+      saved: sizeBytes > 0,
+      filePath: finalPath,
+      fileName: finalName,
+      format: finalFmt,
+      sizeBytes,
+      durationMs: Math.max(0, Math.round(opts.durationMs || 0)),
+    };
+  } finally {
+    await fs.rm(sess.stagingDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -1325,7 +3362,7 @@ export function resolveSafeRecordingFile(fileName: string, baseDir = defaultReco
     throw new Error("Nama file rekaman tidak valid atau di luar folder rekaman.");
   }
   const ext = path.extname(trimmed).toLowerCase();
-  if (![".mp4", ".gif", ".mkv", ".webm"].includes(ext)) {
+  if (![".mp4", ".gif", ".mkv", ".webm", ".png"].includes(ext)) {
     throw new Error("Format file rekaman tidak didukung.");
   }
   const resolvedBase = path.resolve(baseDir);
@@ -1345,7 +3382,7 @@ export async function listSavedRecordings(baseDir = defaultRecordingsDir()): Pro
     for (const d of dirents) {
       if (!d.isFile() || d.name.startsWith(".")) continue;
       const ext = path.extname(d.name).toLowerCase();
-      if (![".mp4", ".gif", ".mkv", ".webm"].includes(ext)) continue;
+      if (![".mp4", ".gif", ".mkv", ".webm", ".png"].includes(ext)) continue;
       const fullPath = path.join(baseDir, d.name);
       try {
         const st = await fs.stat(fullPath);
@@ -1414,6 +3451,9 @@ export async function runSavedRecordingAction(
       const ext = path.extname(opts.fileName).toLowerCase();
       if (ext === ".gif") {
         return { ok: true, message: "File ini sudah berformat GIF.", gifFileName: opts.fileName };
+      }
+      if (ext === ".png") {
+        throw new Error("File tangkapan gambar PNG tidak dapat dikonversi ke GIF video.");
       }
       const ffmpegBin = resolveFfmpegExecutable();
       if (!ffmpegBin) {

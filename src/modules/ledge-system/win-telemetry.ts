@@ -22,6 +22,7 @@ export interface SystemTelemetrySnapshot {
 
 export const LedgeControlActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("SET_VOLUME"), value: z.number().min(0).max(100) }),
+  z.object({ action: z.literal("SET_BRIGHTNESS"), value: z.number().min(5).max(100) }),
   z.object({ action: z.literal("CYCLE_BRIGHTNESS") }),
   z.object({ action: z.literal("TAKE_SCREENSHOT") }),
   z.object({ action: z.literal("TOGGLE_DARK_MODE") }),
@@ -184,7 +185,8 @@ while (($cmdLine = [Console]::In.ReadLine()) -ne $null) {
     try {
       $scalar = [float]::Parse($valStr, [System.Globalization.CultureInfo]::InvariantCulture)
       [AikuAudio]::SetVol($scalar)
-      [Console]::Out.WriteLine('{"ok":true}')
+      $actual = try { [AikuAudio]::GetVol() } catch { [int][Math]::Round($scalar * 100) }
+      [Console]::Out.WriteLine((@{ ok = $true; vol = $actual } | ConvertTo-Json -Compress))
     } catch {
       [Console]::Out.WriteLine('{"ok":false}')
     }
@@ -533,11 +535,53 @@ export class WindowsTelemetryService {
     switch (cmd.action) {
       case "SET_VOLUME": {
         const clamped = Math.max(0, Math.min(100, Math.round(cmd.value)));
-        this.cachedSlow.volumePercent = clamped;
-        this.cachedSlow.volumeMuted = clamped === 0;
         const scalar = (clamped / 100).toFixed(3);
-        await sendWinBridgeCommand(`SET_VOL:${scalar}`, 2500);
-        return { ok: true, message: `Volume diatur ke ${clamped}%`, value: clamped };
+        const raw = await sendWinBridgeCommand(`SET_VOL:${scalar}`, 5500);
+        let appliedOk = false;
+        let actualVol = clamped;
+        try {
+          const parsed = JSON.parse(raw) as { ok?: boolean; vol?: number };
+          if (parsed.ok) {
+            appliedOk = true;
+            if (typeof parsed.vol === "number" && Number.isFinite(parsed.vol)) {
+              actualVol = Math.max(0, Math.min(100, Math.round(parsed.vol)));
+            }
+          }
+        } catch {}
+
+        // Fallback sekali jalan jika daemon baru saja dingin/restart
+        if (!appliedOk && process.platform === "win32") {
+          const retryRaw = await sendWinBridgeCommand(`SET_VOL:${scalar}`, 6000);
+          try {
+            const parsed2 = JSON.parse(retryRaw) as { ok?: boolean; vol?: number };
+            if (parsed2.ok) {
+              appliedOk = true;
+              if (typeof parsed2.vol === "number" && Number.isFinite(parsed2.vol)) {
+                actualVol = Math.max(0, Math.min(100, Math.round(parsed2.vol)));
+              }
+            }
+          } catch {}
+        }
+
+        this.cachedSlow.volumePercent = actualVol;
+        this.cachedSlow.volumeMuted = actualVol === 0;
+        return {
+          ok: appliedOk || process.platform !== "win32",
+          message: appliedOk
+            ? `Volume Windows berhasil diatur ke ${actualVol}%`
+            : `Gagal mengubah volume Windows (perangkat audio tidak merespons)`,
+          value: actualVol,
+        };
+      }
+
+      case "SET_BRIGHTNESS": {
+        const target = Math.max(5, Math.min(100, Math.round(cmd.value)));
+        this.brightnessStep = target;
+        await runOneShotPowerShell(
+          `(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction SilentlyContinue).WmiSetBrightness(1, ${target})`,
+          3500
+        );
+        return { ok: true, message: `Kecerahan layar diatur ke ${target}%`, value: target };
       }
 
       case "CYCLE_BRIGHTNESS": {

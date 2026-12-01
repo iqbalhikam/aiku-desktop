@@ -81,7 +81,7 @@ function hasDiscreteNvidiaDriver(): boolean {
  * System Prompt Agentik Penuh untuk aiKu (Mendukung Qwen 2.5 3B Full Desktop Agent).
  * Tetap 100% statis pada posisi prefix ke-0 sehingga selalu tertahan hangat di KV-Cache!
  */
-const STATIC_CHAT_SYSTEM_PROMPT = [
+export const STATIC_CHAT_SYSTEM_PROMPT = [
   "Namamu adalah aiku, asisten pribadi AI lokal yang cerdas, tenang, lugas, dan serbabisa di Windows 11 milik pengguna.",
   "ATURAN GAYA BICARA NATURAL (ANTI-TEMPLATE):",
   "1. Gunakan Bahasa Indonesia yang mengalir alami, cerdas, dan variatif seperti rekan kerja yang sigap ('aku' dan 'kamu').",

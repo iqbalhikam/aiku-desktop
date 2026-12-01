@@ -13,6 +13,7 @@ import {
 import { IntegrityViolationError, SafeExecutor } from "../src/core/security/safe-executor.js";
 import { AiFileSuggestionSchema } from "../src/core/security/schemas.js";
 import { scanHygieneIssues } from "../src/modules/file-manager/hygiene-detector.js";
+import { previewCompareSandboxFiles } from "../src/modules/file-manager/file-preview.js";
 import {
   convertUnitExpression,
   evaluateSafeMathExpression,
@@ -157,14 +158,88 @@ describe("P0 Security Architecture - Unit Tests", () => {
       expect(scan.duplicateGroupsCount).toBe(1);
       expect(scan.proposals).toHaveLength(1);
       expect(scan.proposals[0]?.destination).toContain("_AI_Karantina");
+      expect(scan.proposals[0]?.issueKind).toBe("DUPLICATE");
+      expect(scan.proposals[0]?.duplicateOf).toBe(fileA);
+      expect(scan.proposals[0]?.sizeBytes).toBeGreaterThan(0);
 
       const plan = await executor.createPlan(scan.proposals);
+      expect(plan.operations[0]?.duplicateOf).toBe(fileA);
+      expect(plan.operations[0]?.issueKind).toBe("DUPLICATE");
       await executor.executePlan(plan, { dryRun: false });
 
       // File asli tetap ada, file duplikat pindah ke _AI_Karantina (tidak dihapus)
       expect(await fs.readFile(fileA, "utf8")).toBe("ISI_DOKUMEN_IDENTIK_12345");
       const quarantinedPath = path.join(sandboxDir, "_AI_Karantina", "laporan_copy.txt");
       expect(await fs.readFile(quarantinedPath, "utf8")).toBe("ISI_DOKUMEN_IDENTIK_12345");
+    });
+
+    it("mengabaikan folder repositori proyek koding dan binary runtime (seperti piper.exe) saat scan hygiene", async () => {
+      // Buat proyek aplikasi di dalam sandbox (meniru Desktop/aiKu/models/voice/piper/piper.exe)
+      const projectDir = path.join(sandboxDir, "aiKuApp");
+      const piperDir = path.join(projectDir, "models", "voice", "piper");
+      await fs.mkdir(piperDir, { recursive: true });
+      await fs.writeFile(path.join(projectDir, "package.json"), '{"name":"aiku"}', "utf8");
+      const piperExe = path.join(piperDir, "piper.exe");
+      await fs.writeFile(piperExe, "RUNTIME_BINARY_DO_NOT_QUARANTINE", "utf8");
+
+      // Buat installer lama asli di folder biasa dalam sandbox
+      const dlDir = path.join(sandboxDir, "Unduhan");
+      await fs.mkdir(dlDir, { recursive: true });
+      const oldInst = path.join(dlDir, "RobloxPlayerInstaller.exe");
+      await fs.writeFile(oldInst, "REAL_INSTALLER_PAYLOAD", "utf8");
+
+      const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
+      await fs.utimes(piperExe, sixtyDaysAgo, sixtyDaysAgo);
+      await fs.utimes(oldInst, sixtyDaysAgo, sixtyDaysAgo);
+
+      const scan = await scanHygieneIssues({
+        sandboxDir,
+        quarantineDirName: "_AI_Karantina",
+        oldInstallerDays: 30,
+        safeExecutor: executor,
+      });
+
+      expect(scan.proposals).toHaveLength(1);
+      expect(scan.proposals[0]?.source).toBe(oldInst);
+      expect(scan.proposals[0]?.issueKind).toBe("OLD_INSTALLER");
+      expect(scan.proposals.some((p) => p.source.includes("piper.exe"))).toBe(false);
+    });
+
+    it("memverifikasi kesamaan isi byte-per-byte secara presisi dan mendeteksi perbedaan 1 karakter saja", async () => {
+      const f1 = path.join(sandboxDir, "laporan_keuangan_1.csv");
+      const f2Same = path.join(sandboxDir, "laporan_keuangan_2.csv");
+      const f3Diff = path.join(sandboxDir, "laporan_keuangan_3.csv");
+
+      await fs.writeFile(f1, "tanggal,nominal\n2026-11-01,150000\n", "utf8");
+      await fs.writeFile(f2Same, "tanggal,nominal\n2026-11-01,150000\n", "utf8");
+      await fs.writeFile(f3Diff, "tanggal,nominal\n2026-11-01,150001\n", "utf8");
+
+      const cmpSame = await previewCompareSandboxFiles({
+        leftPath: f1,
+        rightPath: f2Same,
+        pathGuard: executor.getPathGuard(),
+      });
+      expect(cmpSame.byteIdentical).toBe(true);
+      expect(cmpSame.firstDiffByteOffset).toBeNull();
+      expect(cmpSame.left.previewKind).toBe("text");
+      expect(cmpSame.left.textPreview).toContain("150000");
+
+      const cmpDiff = await previewCompareSandboxFiles({
+        leftPath: f1,
+        rightPath: f3Diff,
+        pathGuard: executor.getPathGuard(),
+      });
+      expect(cmpDiff.byteIdentical).toBe(false);
+      expect(cmpDiff.firstDiffByteOffset).toBe(32);
+
+      // Pastikan file yang berbeda 1 digit tidak pernah masuk sebagai duplikat di scanHygieneIssues
+      const scan = await scanHygieneIssues({
+        sandboxDir,
+        quarantineDirName: "_AI_Karantina",
+        oldInstallerDays: 30,
+        safeExecutor: executor,
+      });
+      expect(scan.proposals.some((p) => p.source === f3Diff)).toBe(false);
     });
   });
 

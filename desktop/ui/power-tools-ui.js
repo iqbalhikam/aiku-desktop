@@ -6,33 +6,40 @@
    ============================================================================ */
 
 (function () {
-  const NAV_PIN_STORAGE_KEY = "aiku_navbar_pins_v1";
-  const DEFAULT_NAV_PINS = ["home", "timer", "clipboard"];
+  const NAV_PIN_STORAGE_KEY = "aiku_navbar_pins_v2";
+  const DEFAULT_NAV_PINS = ["home", "timer", "clipboard", "screen-rec", "pdf-tools", "img-conv"];
   const MAX_NAV_TOTAL = 8; // 2 ikon tetap (aiku + Semua Fitur) + maksimal 6 pin kustom = 8
   const MAX_CUSTOM_PINS = MAX_NAV_TOTAL - 2;
 
   const AI_NAV_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13.5 11.2a3.8 3.8 0 1 0 0 5.6v-5.6ZM13.5 14v3.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /><path d="M16.9 10.6a5.4 5.4 0 0 1 0 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /><path d="M19.5 8.4a8.4 8.4 0 0 1 0 11.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6" /></svg>';
+    '<svg viewBox="0 0 20 18" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="2.2" height="7" rx="1.1" fill="currentColor" /><rect x="6.6" y="2" width="2.2" height="14" rx="1.1" fill="currentColor" /><rect x="11.2" y="4" width="2.2" height="10" rx="1.1" fill="currentColor" /><rect x="15.8" y="6.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.65" /></svg>';
   const ALL_FEATURES_NAV_SVG =
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity="0.65" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity="0.65" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></svg>';
 
   const DRAWER_CATALOG = [
     {
-      category: "Inti & Kontrol",
+      category: "DOKUMEN",
       items: [
         {
-          id: "home",
-          title: "Home",
-          desc: "Media player, kontrol cepat, kecerahan & volume sistem",
-          keywords: "home media volume brightness kontrol cepat",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/></svg>',
+          id: "pdf-tools",
+          title: "DocForge PDF",
+          desc: "Konversi JPG/Word/PPT/Excel/HTML ↔ PDF, Gabung, Potong & Kompres lokal",
+          keywords: "docforge pdf word docx excel xlsx powerpoint pptx jpg html pdfa gabung merge potong split kompres",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg>',
         },
         {
-          id: "timer",
-          title: "Timer & Fokus",
-          desc: "Pomodoro & countdown melingkar langsung di Dynamic Island",
-          keywords: "timer fokus pomodoro countdown jam",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg>',
+          id: "ocr",
+          title: "OCR Offline",
+          desc: "Paste screenshot (Ctrl+V) atau drop gambar untuk ekstrak teks tanpa internet",
+          keywords: "ocr teks gambar screenshot ekstrak baca",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
+        },
+        {
+          id: "img-conv",
+          title: "Gambar & Tray",
+          desc: "Kompres gambar WEBP/JPG/PNG berdampingan dengan rak simpan cepat File Tray",
+          keywords: "kompres gambar foto convert webp png jpg file tray rak",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
         },
         {
           id: "clipboard",
@@ -41,125 +48,85 @@
           keywords: "clipboard copy paste salin riwayat",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1.2"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
         },
-        {
-          id: "ledge-settings",
-          title: "Tema & Pengaturan",
-          desc: "Ganti tema (Mono / Ledge / Ice / Rose), ukuran notch, Voice Studio & SKILL.md",
-          keywords: "settings pengaturan tema warna ukuran voice skill",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>',
-        },
       ],
     },
     {
-      category: "Media & Dokumen",
+      category: "MEDIA & BAHASA",
       items: [
         {
           id: "screen-rec",
-          title: "Screen Recorder Studio Pro",
-          desc: "Rekam layar, area kustom & jendela via GPU (AMF/NVENC) + Pause/Resume, GIF & Stealth aiKu",
-          keywords: "rekam layar screen recorder video gif gpu pause area stealth",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="14" height="14" rx="2.5"/><polygon points="22 7 16 12 22 17 22 7"/></svg>',
+          title: "Snip & Screen Recorder",
+          desc: "4 Mode Snipping Tool (Rectangular, Freeform, Window, Fullscreen) · 60 FPS WGC GPU & WASAPI Audio",
+          keywords: "rekam layar screen recorder snipping tool freeform window rectangular fullscreen video gif gpu pause stealth",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>',
         },
-        {
-          id: "ocr",
-          title: "OCR Gambar & Screenshot Offline",
-          desc: "Paste screenshot (Ctrl+V) atau drop gambar untuk ekstrak teks tanpa internet",
-          keywords: "ocr teks gambar screenshot ekstrak baca",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
-        },
-        {
-          id: "img-conv",
-          title: "Image Compressor & Converter",
-          desc: "Kompres ukuran foto hingga 80% lebih ringan & konversi PNG / WEBP / JPG",
-          keywords: "kompres gambar foto convert webp png jpg ukuran",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
-        },
-        {
-          id: "pdf-tools",
-          title: "DocForge PDF",
-          desc: "Konversi JPG/Word/PPT/Excel/HTML ↔ PDF, PDF/A, Gabung, Potong, Kompres, Putar & Watermark lokal",
-          keywords: "docforge pdf word docx excel xlsx powerpoint pptx jpg html pdfa gabung merge potong split kompres watermark putar",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg>',
-        },
-        {
-          id: "tray",
-          title: "File Tray (Rak Simpan Cepat)",
-          desc: "Tarik & simpan sementara file kerja penting agar gampang diakses",
-          keywords: "file tray rak drop shelf simpan",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
-        },
-      ],
-    },
-    {
-      category: "AI, Catatan & Produktivitas",
-      items: [
         {
           id: "translate",
-          title: "Quick Translate & Paraphrase",
-          desc: "Terjemah Indo ↔ Inggris & perhalus kalimat (Formal, Santai, Ringkas) via Qwen3",
+          title: "Translate",
+          desc: "Terjemah Indo ↔ Inggris & perhalus kalimat real-time via AI Lokal / Cloud Pool",
           keywords: "translate terjemah inggris indonesia formal paraphrase",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>',
         },
         {
-          id: "converter",
-          title: "Smart Converter, Password & UUID",
-          desc: "Konversi satuan instan (px/rem, MB/GB, suhu) + generator Password aman & UUID v4",
-          keywords: "converter konversi kalkulator password uuid px rem suhu",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="16" x2="12" y2="16"/></svg>',
+          id: "home",
+          title: "Home & Media",
+          desc: "Media player, volume & kontrol cepat sistem Windows 11",
+          keywords: "home media volume brightness kontrol cepat",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/></svg>',
         },
         {
-          id: "notes",
-          title: "Scratchpad Notes",
-          desc: "Catatan cepat bebas gangguan yang tersimpan otomatis saat mengetik",
-          keywords: "notes catatan scratchpad memo tulis",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
-        },
-        {
-          id: "calendar",
-          title: "Kalender & Jam",
-          desc: "Lihat tanggal hari ini, minggu ke-berapa, dan kalender bulanan interaktif",
-          keywords: "kalender calendar tanggal jam jadwal",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+          id: "timer",
+          title: "Timer & Fokus",
+          desc: "Pomodoro countdown dengan cincin Amber langsung di Dynamic Island",
+          keywords: "timer fokus pomodoro countdown jam",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg>',
         },
       ],
     },
     {
-      category: "Developer, Jaringan & Sistem",
+      category: "DEVELOPER & ALAT",
       items: [
         {
+          id: "notes",
+          title: "Scratchpad & Jam",
+          desc: "Catatan cepat otomatis berdampingan dengan Kalender & Jam live",
+          keywords: "notes catatan scratchpad kalender calendar tanggal jam",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        },
+        {
+          id: "converter",
+          title: "Smart Converter",
+          desc: "Konversi satuan instan (px/rem, MB/GB, suhu) + Password & UUID v4",
+          keywords: "converter konversi kalkulator password uuid px rem suhu",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="16" x2="12" y2="16"/></svg>',
+        },
+        {
           id: "ports",
-          title: "Dev Port & Process Manager",
-          desc: "Pantau port lokal yang aktif (3000, 5173, 8080) & matikan proses nyangkut 1-klik",
+          title: "Dev Port Manager",
+          desc: "Pantau port TCP lokal yang aktif (3000, 5432, 8080) & matikan proses 1-klik",
           keywords: "port process kill localhost 3000 5173 8080 node pid",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
         },
         {
           id: "net-diag",
-          title: "Network Ping, IP Lokal & Wi-Fi",
-          desc: "Cek kualitas ping (ms), jitter, nama Wi-Fi, IPv4 lokal, & server DNS",
-          keywords: "network ping wifi ip internet dns latency rto",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>',
-        },
-        {
-          id: "diff",
-          title: "Diff Checker (Bandingkan Kode / Teks)",
-          desc: "Bandingkan dua versi teks atau kode untuk melihat baris yang ditambah & dihapus",
-          keywords: "diff bandingkan compare kode teks perbedaan",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v18M3 8h6M6 5v6M15 16h6"/></svg>',
-        },
-        {
-          id: "monitor",
-          title: "System Monitor (CPU, RAM & Disk)",
-          desc: "Grafik live penggunaan CPU, Memory, kecepatan Network, baterai & disk C:",
-          keywords: "system monitor cpu ram memory baterai disk",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
-        },
-        {
-          id: "action:graph-widget",
-          title: "Knowledge Graph Widget",
-          desc: "Buka/tutup widget peta pengetahuan lintas-AI (Lokal, Antigravity & Gemini)",
-          keywords: "graph widget node peta ai",
+          title: "Dev Toolkit",
+          desc: "Ping & Wi-Fi Diagnostics, Diff Checker kode, serta Knowledge Graph interaktif",
+          keywords: "network ping wifi diff compare kode graph widget",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.8"/><path d="M8.2 7.2 15.6 7.1M7.3 8.2l3.4 7.3M16.7 9.2l-3.3 6.3"/></svg>',
+        },
+        {
+          id: "ledge-settings",
+          title: "Pengaturan & Tema",
+          desc: "Tema kapsul (Mono / Ledge / Ice / Rose), ukuran pill, Auto-hide & Multi-API Hub",
+          keywords: "settings pengaturan tema warna ukuran api provider",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>',
+        },
+        {
+          id: "action:ai-hub",
+          title: "Multi-Provider AI Hub",
+          desc: "Atur AI Lokal (.gguf) atau kombinasikan banyak API Key dari semua provider",
+          keywords: "ai api key provider gemini openai claude groq openrouter deepseek ollama lokal",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.3 6.8L21 11l-6.7 2.2L12 20l-2.3-6.8L3 11l6.7-2.2L12 2z"/></svg>',
         },
       ],
     },
@@ -329,6 +296,7 @@
       drawerList.innerHTML = "";
       drawerList.classList.toggle("pin-editing", pinEditMode);
 
+      let totalVisible = 0;
       DRAWER_CATALOG.forEach((sec) => {
         const matched = sec.items.filter(
           (it) =>
@@ -338,22 +306,23 @@
             it.keywords.includes(q)
         );
         if (matched.length === 0) return;
+        totalVisible += matched.length;
 
         const secEl = document.createElement("div");
         secEl.className = "af-section";
         secEl.innerHTML = `<div class="af-sec-title">${sec.category}</div>`;
 
         const gridEl = document.createElement("div");
-        gridEl.className = "af-icon-grid";
+        gridEl.className = "af-mod-grid";
 
         matched.forEach((it) => {
           const isPinned = pinnedNavIds.includes(it.id);
           const btn = document.createElement("button");
           btn.type = "button";
-          btn.className = `af-icon-tile${isPinned ? " is-pinned" : ""}`;
+          btn.className = `af-mod-pill${isPinned ? " is-pinned" : ""}`;
           btn.dataset.tip = `${it.title} — ${it.desc}`;
           btn.setAttribute("aria-label", it.title);
-          btn.innerHTML = `${it.svg}${isPinned ? '<span class="af-pin-dot" aria-hidden="true"></span>' : ""}`;
+          btn.innerHTML = `${it.svg}<span class="af-mod-label">${it.title}</span>${isPinned ? '<span class="af-pin-dot" aria-hidden="true"></span>' : ""}`;
 
           btn.addEventListener("mouseenter", () => {
             const suffix = pinEditMode
@@ -361,7 +330,7 @@
                 ? " (Klik untuk lepas dari navbar)"
                 : " (Klik untuk pin ke navbar)"
               : isPinned
-                ? " • Terpasang di Navbar"
+                ? " · Terpasang di Navbar"
                 : "";
             setHoverPreview(it.title, `${it.desc}${suffix}`);
           });
@@ -381,6 +350,10 @@
               document.getElementById("btn-palette-graph")?.click();
               return;
             }
+            if (it.id === "action:ai-hub") {
+              document.getElementById("btn-open-security")?.click();
+              return;
+            }
             bridge.switchTab(it.id);
           });
 
@@ -396,8 +369,23 @@
         drawerList.appendChild(secEl);
       });
 
+      const modCountEl = document.getElementById("af-mod-count");
+      if (modCountEl) modCountEl.textContent = `${totalVisible} modul`;
       resetHoverPreview();
     }
+
+    document.querySelector(".af-top-tabs")?.addEventListener("click", (ev) => {
+      const btn = ev.target?.closest?.("[data-af-jump]");
+      if (!btn) return;
+      const dest = btn.dataset.afJump;
+      if (dest === "monitor") bridge.switchTab("monitor");
+      else if (dest === "ledge-settings") bridge.switchTab("ledge-settings");
+      else if (dest === "ai-hub") document.getElementById("btn-open-security")?.click();
+    });
+
+    document.getElementById("af-open-ports-full")?.addEventListener("click", () => {
+      bridge.switchTab("ports");
+    });
 
     pinModeBtn?.addEventListener("click", () => {
       pinEditMode = !pinEditMode;
@@ -423,23 +411,120 @@
     renderDrawer();
 
     // -------------------------------------------------------------------------
-    // 2. SCREEN RECORDER STUDIO PRO (GPU ENCODING, PAUSE/RESUME, REGION, GIF, STEALTH)
+    // 2. SNIPPING & SCREEN RECORDER STUDIO PRO (4 SNIPPING MODES + 60 FPS WGC D3D11 + WASAPI)
     // -------------------------------------------------------------------------
     const tauriInvoke = window.__TAURI__?.core?.invoke;
-    let srTargetMode = "desktop"; // "desktop" | "region" | "window"
+    let srTargetMode = "region"; // "region" | "freeform" | "window" | "desktop"
+    let srCaptureKind = "video"; // "video" | "snip"
     let srEncoderPref = "auto"; // "auto" | "cpu"
-    let srBestGpuLabel = "Auto GPU";
-    let srHasHardwareGpu = false;
+    let srBestGpuLabel = "WGC · 60 FPS";
+    let srHasHardwareGpu = true;
     let srSelectedRegion = { x: 120, y: 90, width: 1280, height: 720 };
-    let srStealthEnabled = true;
+    let srLockedHwnd = 0;
+    let srLockedWindowTitle = "";
+    let srFreeformMaskPath = "";
+    let srWindowHwndMap = new Map();
+    let srStealthEnabled = true; // true = Dynamic Island disembunyikan dari record, false = ditampilkan di record
+    let srShowIslandInRecord = false;
+    let srPreviewOpen = false;
+    let srShowPreviewInRecord = false;
     let srCursorEnabled = true;
     let srClarityEnabled = true;
     let srCountdownEnabled = false;
+    let srZoomEnabled = false;
+    let srZoomManualLatched = false;
     let srLibraryOpen = false;
+    let idlePreviewSyncTimer = null;
+
+    const STUDIO_SCENES_STORAGE_KEY = "aiku_studio_scenes_v2";
+    const DEFAULT_STUDIO_SCENES = [
+      {
+        id: "scene-full",
+        name: "Layar Penuh",
+        targetMode: "desktop",
+        displayIndex: 0,
+        x: 120,
+        y: 90,
+        width: 1280,
+        height: 720,
+        windowTitle: "",
+        windowHwnd: 0,
+        maskPath: "",
+        zoomMode: "off",
+        zoomScale: 2.0,
+        zoomSpeed: "balanced",
+      },
+      {
+        id: "scene-zoom",
+        name: "Fokus Zoom",
+        targetMode: "desktop",
+        displayIndex: 0,
+        x: 120,
+        y: 90,
+        width: 1280,
+        height: 720,
+        windowTitle: "",
+        windowHwnd: 0,
+        maskPath: "",
+        zoomMode: "auto",
+        zoomScale: 2.0,
+        zoomSpeed: "balanced",
+      },
+      {
+        id: "scene-rect",
+        name: "Area Kotak",
+        targetMode: "region",
+        displayIndex: 0,
+        x: 120,
+        y: 90,
+        width: 1280,
+        height: 720,
+        windowTitle: "",
+        windowHwnd: 0,
+        maskPath: "",
+        zoomMode: "off",
+        zoomScale: 2.0,
+        zoomSpeed: "balanced",
+      },
+      {
+        id: "scene-win",
+        name: "Jendela App",
+        targetMode: "window",
+        displayIndex: 0,
+        x: 120,
+        y: 90,
+        width: 1280,
+        height: 720,
+        windowTitle: "",
+        windowHwnd: 0,
+        maskPath: "",
+        zoomMode: "off",
+        zoomScale: 2.0,
+        zoomSpeed: "balanced",
+      },
+    ];
+    let srScenes = (() => {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STUDIO_SCENES_STORAGE_KEY) || "null");
+        if (Array.isArray(raw) && raw.length >= 1) return raw.slice(0, 9);
+      } catch {}
+      return DEFAULT_STUDIO_SCENES.map((s) => ({ ...s }));
+    })();
+    let srActiveSceneId = srScenes[0]?.id || "scene-full";
 
     let isNativeRecording = false;
     let isNativePaused = false;
     let isStoppingRec = false;
+    let activeRecEngine = "none"; // "wgc" | "ffmpeg" | "none"
+    let wgcMediaRecorder = null;
+    let wgcSessionId = "";
+    let wgcChunkQueue = Promise.resolve();
+    let wgcMixAudioCtx = null;
+    let wgcMicStream = null;
+    let wgcCompositeCanvas = null;
+    let wgcCompositeRaf = null;
+    let wgcMicGainNode = null;
+    let wgcDeskGainNode = null;
     let lastSavedRecPath = "";
     let recBaseElapsedMs = 0;
     let recResumedAtMs = 0;
@@ -450,11 +535,18 @@
     let recStatusTick = 0;
     let countdownCancel = false;
 
+    const srNewSnipBtn = document.getElementById("sr-btn-new-snip");
+    const srCaptureKindPills = document.getElementById("sr-capture-kind");
     const srModePills = document.getElementById("sr-mode-pills");
     const srRegionBar = document.getElementById("sr-region-bar");
+    const srCtxModeTag = document.getElementById("sr-ctx-mode-tag");
     const srRegionLabel = document.getElementById("sr-region-label");
     const srPickRegionBtn = document.getElementById("sr-btn-pick-region");
     const srWindowBar = document.getElementById("sr-window-bar");
+    const srDesktopBar = document.getElementById("sr-desktop-bar");
+    const srPickWindowBtn = document.getElementById("sr-btn-pick-window");
+    const srPickScreenBtn = document.getElementById("sr-btn-pick-screen");
+    const srVideoParamsGrid = document.getElementById("sr-video-params");
     const srTargetSel = document.getElementById("sr-target");
     const srRefreshWinBtn = document.getElementById("sr-btn-refresh-win");
     const srHwBadge = document.getElementById("sr-hw-badge");
@@ -471,9 +563,23 @@
     const srAudioSel = document.getElementById("sr-audio");
 
     const srOptStealth = document.getElementById("sr-opt-stealth");
+    const srOptIslandRecLabel = document.getElementById("sr-opt-island-rec-label");
+    const srOptPreviewRec = document.getElementById("sr-opt-preview-rec");
+    const srOptPreviewRecLabel = document.getElementById("sr-opt-preview-rec-label");
+    const srFloatPreviewBtn = document.getElementById("sr-btn-float-preview");
+    const srScenesStrip = document.getElementById("sr-scenes-strip");
+    const srScenesListEl = document.getElementById("sr-scenes-list");
+    const srAddSceneBtn = document.getElementById("sr-btn-add-scene");
+    const srDelSceneBtn = document.getElementById("sr-btn-del-scene");
     const srOptCursor = document.getElementById("sr-opt-cursor");
     const srOptClarity = document.getElementById("sr-opt-clarity");
     const srOptCountdown = document.getElementById("sr-opt-countdown");
+    const srOptZoom = document.getElementById("sr-opt-zoom");
+    const srZoomBar = document.getElementById("sr-zoom-bar");
+    const srZoomModeSel = document.getElementById("sr-zoom-mode");
+    const srZoomScaleSel = document.getElementById("sr-zoom-scale");
+    const srZoomSpeedSel = document.getElementById("sr-zoom-speed");
+    const srZoomLiveBtn = document.getElementById("sr-btn-zoom-live");
 
     const srBtn = document.getElementById("sr-btn-toggle");
     const srPauseBtn = document.getElementById("sr-btn-pause");
@@ -489,9 +595,64 @@
       return `${mm}:${ss}`;
     }
 
+    function targetModeToSnipMode(mode) {
+      if (mode === "freeform") return "freeform";
+      if (mode === "window") return "window";
+      if (mode === "desktop") return "fullscreen";
+      return "rect";
+    }
+
+    function snipModeToTargetMode(snipMode) {
+      if (snipMode === "freeform") return "freeform";
+      if (snipMode === "window") return "window";
+      if (snipMode === "fullscreen") return "desktop";
+      return "region";
+    }
+
     function updateRegionLabelUi() {
       if (!srRegionLabel) return;
-      srRegionLabel.textContent = `${srSelectedRegion.width} × ${srSelectedRegion.height} px @ (${srSelectedRegion.x}, ${srSelectedRegion.y})`;
+      if (srCtxModeTag) {
+        srCtxModeTag.textContent = srTargetMode === "freeform" ? "BEBAS" : "RECT";
+      }
+      if (srTargetMode === "freeform") {
+        srRegionLabel.textContent = srFreeformMaskPath
+          ? `Bentuk bebas terkunci (${srSelectedRegion.width} × ${srSelectedRegion.height} px)`
+          : "Klik + Baru atau Gambar Bentuk di layar";
+      } else {
+        srRegionLabel.textContent = `${srSelectedRegion.width} × ${srSelectedRegion.height} px @ (${srSelectedRegion.x}, ${srSelectedRegion.y})`;
+      }
+      if (srPickRegionBtn) {
+        srPickRegionBtn.textContent = srTargetMode === "freeform" ? "Gambar Bentuk" : "Pilih di Layar";
+      }
+      srRegionBar?.querySelectorAll(".sr-preset-chip").forEach((c) => {
+        c.classList.toggle("hidden", srTargetMode === "freeform");
+      });
+    }
+
+    function syncPrimaryActionButtonLabel() {
+      if (!srBtn || isNativeRecording) return;
+      srBtn.textContent = srCaptureKind === "snip" ? "✂ Ambil Snip" : "● Mulai Rekam";
+    }
+
+    function setCaptureKindUi(nextKind) {
+      srCaptureKind = nextKind === "snip" ? "snip" : "video";
+      srCaptureKindPills?.querySelectorAll(".quiet-seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.srKind === srCaptureKind);
+      });
+      srScenesStrip?.classList.toggle("hidden", srCaptureKind === "snip");
+      srVideoParamsGrid?.classList.toggle("hidden", srCaptureKind === "snip");
+      srOptCountdown?.classList.toggle("hidden", srCaptureKind === "snip");
+      srOptZoom?.classList.toggle("hidden", srCaptureKind === "snip");
+      srOptPreviewRec?.classList.toggle("hidden", srCaptureKind === "snip");
+      srZoomBar?.classList.toggle("hidden", srCaptureKind === "snip" || !srZoomEnabled);
+      syncPrimaryActionButtonLabel();
+      if (srStatus && !isNativeRecording) {
+        srStatus.textContent =
+          srCaptureKind === "snip"
+            ? "SNIP PNG · Tersimpan ke Galeri & otomatis disalin ke Clipboard (Ctrl+V)"
+            : `SIAP · ${srBestGpuLabel} · WASAPI Audio`;
+      }
+      bridge.trackHitBox(280);
     }
 
     function applyCenteredRegionPreset(w, h) {
@@ -507,12 +668,282 @@
         height: evenH,
       };
       updateRegionLabelUi();
+      saveCurrentControlsIntoActiveScene();
     }
 
     function syncCaptureStealth(enabled) {
       if (typeof tauriInvoke === "function") {
         void tauriInvoke("set_capture_stealth", { enabled: Boolean(enabled) }).catch(() => {});
       }
+    }
+
+    function syncVisibilityChipsUi() {
+      srOptPreviewRec?.classList.toggle("active", srShowPreviewInRecord);
+      if (srOptPreviewRecLabel) {
+        srOptPreviewRecLabel.textContent = srShowPreviewInRecord ? "Preview: Tampil Rec" : "Preview: Sembunyi";
+      }
+      srOptStealth?.classList.toggle("active", srShowIslandInRecord);
+      if (srOptIslandRecLabel) {
+        srOptIslandRecLabel.textContent = srShowIslandInRecord ? "Island: Tampil Rec" : "Island: Sembunyi";
+      }
+      srFloatPreviewBtn?.classList.toggle("active", srPreviewOpen);
+      if (srDelSceneBtn) {
+        srDelSceneBtn.disabled = srScenes.length <= 1 || isNativeRecording;
+      }
+    }
+
+    function persistStudioScenes() {
+      try {
+        localStorage.setItem(STUDIO_SCENES_STORAGE_KEY, JSON.stringify(srScenes.slice(0, 9)));
+      } catch {}
+    }
+
+    function saveCurrentControlsIntoActiveScene({ pushPreview = true } = {}) {
+      if (isNativeRecording) return;
+      const sc = srScenes.find((s) => s.id === srActiveSceneId) || srScenes[0];
+      if (!sc) return;
+      const dispVal = Number(document.getElementById("obs-display-select")?.value ?? 0) || 0;
+      const winTitle = srTargetSel?.value || srLockedWindowTitle || "";
+      const winHwnd = srLockedHwnd || srWindowHwndMap.get(winTitle) || 0;
+      sc.targetMode = srTargetMode;
+      sc.displayIndex = Math.max(0, dispVal);
+      sc.x = srSelectedRegion.x;
+      sc.y = srSelectedRegion.y;
+      sc.width = srSelectedRegion.width;
+      sc.height = srSelectedRegion.height;
+      sc.windowTitle = winTitle;
+      sc.windowHwnd = winHwnd;
+      sc.maskPath = srTargetMode === "freeform" ? srFreeformMaskPath : "";
+      sc.zoomMode = srZoomEnabled ? (srZoomModeSel?.value || "auto") : "off";
+      sc.zoomScale = Number.parseFloat(srZoomScaleSel?.value || "2.0") || 2.0;
+      sc.zoomSpeed = srZoomSpeedSel?.value || "balanced";
+      persistStudioScenes();
+      if (pushPreview && srPreviewOpen) {
+        void bridge
+          .rpc("screenRecSetPreview", {
+            activeSceneId: srActiveSceneId,
+            scenes: srScenes,
+          })
+          .catch(() => {});
+      }
+    }
+
+    function renderStudioScenesBar() {
+      if (!srScenesListEl) return;
+      srScenesListEl.innerHTML = "";
+      srScenes.forEach((sc, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `sr-scene-pill${sc.id === srActiveSceneId ? " active" : ""}`;
+        btn.title = isNativeRecording
+          ? `Klik atau tekan Alt+${idx + 1} untuk pindah live ke "${sc.name}"`
+          : `Klik pilih "${sc.name}" (Alt+${idx + 1}) · Klik 2× ubah nama`;
+
+        const numEl = document.createElement("span");
+        numEl.className = "sr-scene-num mono";
+        numEl.textContent = String(idx + 1);
+
+        const nameEl = document.createElement("span");
+        nameEl.textContent = sc.name;
+
+        btn.append(numEl, nameEl);
+
+        btn.addEventListener("click", () => {
+          void selectStudioSceneUi(sc.id, { syncBackend: true, announceLive: isNativeRecording });
+        });
+
+        btn.addEventListener("dblclick", (ev) => {
+          ev.stopPropagation();
+          if (isNativeRecording) return;
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.value = sc.name;
+          inp.maxLength = 26;
+          inp.style.cssText =
+            "width:92px;height:18px;border:none;outline:none;border-radius:4px;padding:0 4px;font-size:10.5px;background:#09090d;color:#fff;";
+          nameEl.replaceWith(inp);
+          inp.focus();
+          inp.select();
+          const commit = () => {
+            const nextName = inp.value.trim();
+            if (nextName) {
+              sc.name = nextName;
+              persistStudioScenes();
+              if (srPreviewOpen) {
+                void bridge.rpc("screenRecSetPreview", { scenes: srScenes, activeSceneId: srActiveSceneId }).catch(() => {});
+              }
+            }
+            renderStudioScenesBar();
+          };
+          inp.addEventListener("blur", commit, { once: true });
+          inp.addEventListener("keydown", (ke) => {
+            if (ke.key === "Enter") {
+              ke.preventDefault();
+              inp.blur();
+            } else if (ke.key === "Escape") {
+              inp.value = sc.name;
+              inp.blur();
+            }
+          });
+        });
+
+        srScenesListEl.appendChild(btn);
+      });
+      syncVisibilityChipsUi();
+    }
+
+    async function selectStudioSceneUi(sceneId, { syncBackend = true, announceLive = false } = {}) {
+      const sc = srScenes.find((s) => s.id === sceneId);
+      if (!sc) return;
+      srActiveSceneId = sc.id;
+
+      if (isNativeRecording) {
+        const hasZoom = Boolean(sc.zoomMode && sc.zoomMode !== "off");
+        srZoomEnabled = hasZoom;
+        if (srZoomLiveBtn) {
+          srZoomLiveBtn.classList.toggle("hidden", !hasZoom);
+        }
+        renderStudioScenesBar();
+        renderLiveRecordingHud();
+        if (syncBackend) {
+          try {
+            await bridge.rpc("screenRecSelectScene", {
+              sceneId: sc.id,
+              scenes: srScenes,
+            });
+            if (announceLive) {
+              bridge.showToast(`Scene aktif: ${sc.name}`, "info");
+            }
+          } catch (err) {
+            bridge.showToast(`Gagal pindah scene: ${err}`, "err");
+          }
+        }
+        return;
+      }
+
+      // Idle mode: muat konfigurasi scene ke dalam kontrol UI
+      srSelectedRegion = {
+        x: Number(sc.x ?? 120),
+        y: Number(sc.y ?? 90),
+        width: Number(sc.width ?? 1280),
+        height: Number(sc.height ?? 720),
+      };
+      srLockedWindowTitle = sc.windowTitle || "";
+      srLockedHwnd = Number(sc.windowHwnd || 0) || 0;
+      srFreeformMaskPath = sc.maskPath || "";
+      const dispSel = document.getElementById("obs-display-select");
+      if (dispSel && typeof sc.displayIndex === "number") {
+        dispSel.value = String(sc.displayIndex);
+      }
+      if (srTargetSel && srLockedWindowTitle) {
+        let opt = Array.from(srTargetSel.options).find((o) => o.value === srLockedWindowTitle);
+        if (!opt) {
+          opt = document.createElement("option");
+          opt.value = srLockedWindowTitle;
+          opt.textContent = srLockedWindowTitle.slice(0, 56);
+          srTargetSel.prepend(opt);
+        }
+        srTargetSel.value = srLockedWindowTitle;
+      }
+
+      srZoomEnabled = Boolean(sc.zoomMode && sc.zoomMode !== "off");
+      srOptZoom?.classList.toggle("active", srZoomEnabled);
+      if (srZoomModeSel && sc.zoomMode && sc.zoomMode !== "off") {
+        srZoomModeSel.value = sc.zoomMode;
+      }
+      if (srZoomScaleSel && sc.zoomScale) {
+        srZoomScaleSel.value = Number(sc.zoomScale).toFixed(1);
+      }
+      if (srZoomSpeedSel && sc.zoomSpeed) {
+        srZoomSpeedSel.value = sc.zoomSpeed;
+      }
+      srZoomBar?.classList.toggle("hidden", !srZoomEnabled || srCaptureKind === "snip");
+
+      setCaptureModeUi(sc.targetMode || "desktop", { skipAutoSave: true });
+      renderStudioScenesBar();
+
+      if (syncBackend && srPreviewOpen) {
+        void bridge
+          .rpc("screenRecSelectScene", {
+            sceneId: sc.id,
+            scenes: srScenes,
+          })
+          .catch(() => {});
+      }
+    }
+
+    function cycleNextStudioSceneLive() {
+      if (srScenes.length <= 1) return;
+      const curIdx = srScenes.findIndex((s) => s.id === srActiveSceneId);
+      const nextIdx = (curIdx + 1) % srScenes.length;
+      const nextScene = srScenes[nextIdx];
+      if (nextScene) {
+        void selectStudioSceneUi(nextScene.id, { syncBackend: true, announceLive: true });
+      }
+    }
+
+    function applyBackendStatusSnapshot(st) {
+      if (!st || typeof st !== "object") return;
+      let visDirty = false;
+      if (typeof st.previewOpen === "boolean" && st.previewOpen !== srPreviewOpen) {
+        srPreviewOpen = st.previewOpen;
+        visDirty = true;
+      }
+      if (typeof st.showPreviewInRecord === "boolean" && st.showPreviewInRecord !== srShowPreviewInRecord) {
+        srShowPreviewInRecord = st.showPreviewInRecord;
+        visDirty = true;
+      }
+      if (visDirty) syncVisibilityChipsUi();
+
+      if (typeof st.activeSceneId === "string" && st.activeSceneId && st.activeSceneId !== srActiveSceneId) {
+        const exists = srScenes.some((s) => s.id === st.activeSceneId);
+        if (exists) {
+          void selectStudioSceneUi(st.activeSceneId, { syncBackend: false, announceLive: false });
+        }
+      }
+
+      if (isNativeRecording && st.active) {
+        recLiveBytes = Number(st.sizeBytes || 0);
+        if (typeof st.paused === "boolean" && st.paused !== isNativePaused) {
+          isNativePaused = st.paused;
+          recBaseElapsedMs = Number(st.elapsedMs ?? recBaseElapsedMs);
+          recResumedAtMs = Date.now();
+          if (srPauseBtn) srPauseBtn.textContent = isNativePaused ? "Lanjut" : "Jeda";
+        }
+        if (typeof st.zoomActive === "boolean" && st.zoomActive !== srZoomManualLatched) {
+          srZoomManualLatched = st.zoomActive;
+          if (srZoomLiveBtn) {
+            srZoomLiveBtn.classList.toggle("active", srZoomManualLatched);
+            srZoomLiveBtn.textContent = srZoomManualLatched ? "Zoom On" : "Zoom";
+          }
+        }
+        if (st.stopRequested && !isStoppingRec) {
+          void stopAndSaveScreenRec();
+        }
+      } else if (!isNativeRecording && st.startRequested) {
+        void executeNativeVideoRecordStart();
+      }
+    }
+
+    function ensureIdlePreviewSyncLoop() {
+      if (idlePreviewSyncTimer) {
+        clearInterval(idlePreviewSyncTimer);
+        idlePreviewSyncTimer = null;
+      }
+      if (!srPreviewOpen || isNativeRecording) return;
+      idlePreviewSyncTimer = setInterval(async () => {
+        if (!srPreviewOpen || isNativeRecording) {
+          if (idlePreviewSyncTimer) {
+            clearInterval(idlePreviewSyncTimer);
+            idlePreviewSyncTimer = null;
+          }
+          return;
+        }
+        try {
+          const st = await bridge.rpc("screenRecStatus");
+          applyBackendStatusSnapshot(st);
+        } catch {}
+      }, 650);
     }
 
     function syncHwBadgeUi() {
@@ -522,26 +953,156 @@
       srHwLabel.textContent = srEncoderPref === "cpu" ? "CPU x264" : srBestGpuLabel;
     }
 
-    function setCaptureModeUi(nextMode) {
-      srTargetMode = nextMode;
-      srModePills?.querySelectorAll(".ls-pill").forEach((b) => {
-        b.classList.toggle("active", b.dataset.srMode === nextMode);
+    function setCaptureModeUi(nextMode, { skipAutoSave = false } = {}) {
+      const valid = ["region", "freeform", "window", "desktop"];
+      srTargetMode = valid.includes(nextMode) ? nextMode : "region";
+      srModePills?.querySelectorAll(".sr-snip-card, .ls-pill, .quiet-seg-btn, .obs-mini-pill").forEach((b) => {
+        b.classList.toggle("active", b.dataset.srMode === srTargetMode);
       });
-      srRegionBar?.classList.toggle("hidden", nextMode !== "region");
-      srWindowBar?.classList.toggle("hidden", nextMode !== "window");
+      const isAreaLike = srTargetMode === "region" || srTargetMode === "freeform";
+      srRegionBar?.classList.toggle("hidden", !isAreaLike);
+      srWindowBar?.classList.toggle("hidden", srTargetMode !== "window");
+      srDesktopBar?.classList.toggle("hidden", srTargetMode !== "desktop");
       if (srResSel) {
-        srResSel.disabled = nextMode === "region";
+        srResSel.disabled = isAreaLike;
       }
-      if (nextMode === "window") {
+      if (srTargetMode === "window") {
         void refreshRecordableWindows();
       }
-      bridge.trackHitBox(280);
+      updateRegionLabelUi();
+      if (!skipAutoSave) {
+        saveCurrentControlsIntoActiveScene();
+      }
+      bridge.trackHitBox(300);
     }
 
+    async function launchInteractiveSnipOverlay({ forceSnipMode, autoStartAfterPick = false } = {}) {
+      if (isNativeRecording) return false;
+      const overlayMode = forceSnipMode || targetModeToSnipMode(srTargetMode);
+      if (srNewSnipBtn) srNewSnipBtn.disabled = true;
+      if (srPickRegionBtn) srPickRegionBtn.disabled = true;
+
+      if (srStealthEnabled) syncCaptureStealth(true);
+      bridge.setIslandState("idle");
+      await new Promise((r) => setTimeout(r, 140));
+
+      try {
+        const res = await bridge.rpc("screenRecPickRegion", {
+          mode: overlayMode,
+          kind: srCaptureKind,
+        });
+
+        if (!res || res.cancelled) {
+          if (!isNativeRecording) syncCaptureStealth(false);
+          bridge.setIslandState("palette");
+          bridge.switchTab("screen-rec");
+          return false;
+        }
+
+        const resolvedTarget = snipModeToTargetMode(res.mode || overlayMode);
+        setCaptureModeUi(resolvedTarget);
+
+        if (res.region) {
+          srSelectedRegion = res.region;
+        }
+        if (resolvedTarget === "freeform") {
+          srFreeformMaskPath = res.maskPath || "";
+        } else {
+          srFreeformMaskPath = "";
+        }
+        if (resolvedTarget === "window") {
+          srLockedHwnd = Number(res.hwnd || 0) || 0;
+          srLockedWindowTitle = String(res.windowTitle || "");
+          if (srTargetSel && srLockedWindowTitle) {
+            let opt = Array.from(srTargetSel.options).find((o) => o.value === srLockedWindowTitle);
+            if (!opt) {
+              opt = document.createElement("option");
+              opt.value = srLockedWindowTitle;
+              opt.textContent = srLockedWindowTitle.slice(0, 56);
+              srTargetSel.prepend(opt);
+            }
+            srTargetSel.value = srLockedWindowTitle;
+            if (srLockedHwnd > 0) srWindowHwndMap.set(srLockedWindowTitle, srLockedHwnd);
+          }
+        }
+        const dispSel = document.getElementById("obs-display-select");
+        if (dispSel && typeof res.displayIndex === "number") {
+          dispSel.value = String(res.displayIndex);
+        }
+        updateRegionLabelUi();
+        saveCurrentControlsIntoActiveScene();
+
+        if (srCaptureKind === "snip") {
+          syncCaptureStealth(false);
+          if (res.snipSaved && res.fileName) {
+            lastSavedRecPath = res.filePath || lastSavedRecPath;
+            if (srStatus) {
+              srStatus.textContent = `Snip tersimpan & disalin ke Clipboard: ${res.fileName}`;
+            }
+            bridge.showToast(
+              `Snip ${res.region?.width || ""}×${res.region?.height || ""} tersimpan & disalin ke Clipboard!`,
+              "ok"
+            );
+            void refreshRecentRecordings();
+          }
+          bridge.setIslandState("palette");
+          bridge.switchTab("screen-rec");
+          return true;
+        }
+
+        if (autoStartAfterPick) {
+          await executeNativeVideoRecordStart();
+          return true;
+        }
+
+        syncCaptureStealth(false);
+        bridge.setIslandState("palette");
+        bridge.switchTab("screen-rec");
+        const desc =
+          resolvedTarget === "window"
+            ? `Jendela "${(srLockedWindowTitle || "Aplikasi").slice(0, 28)}" dikunci!`
+            : resolvedTarget === "freeform"
+              ? `Bentuk bebas ${srSelectedRegion.width}×${srSelectedRegion.height} px siap direkam!`
+              : `Area ${srSelectedRegion.width}×${srSelectedRegion.height} px siap direkam!`;
+        bridge.showToast(desc, "ok");
+        return true;
+      } catch (err) {
+        if (!isNativeRecording) syncCaptureStealth(false);
+        bridge.setIslandState("palette");
+        bridge.switchTab("screen-rec");
+        bridge.showToast(`Gagal membuka Snipping Overlay: ${err}`, "err");
+        return false;
+      } finally {
+        if (srNewSnipBtn) srNewSnipBtn.disabled = false;
+        if (srPickRegionBtn) srPickRegionBtn.disabled = false;
+      }
+    }
+
+    srCaptureKindPills?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".quiet-seg-btn");
+      if (!btn?.dataset.srKind || isNativeRecording) return;
+      setCaptureKindUi(btn.dataset.srKind);
+    });
+
     srModePills?.addEventListener("click", (e) => {
-      const btn = e.target?.closest?.(".ls-pill");
+      const btn = e.target?.closest?.(".sr-snip-card, .ls-pill, .quiet-seg-btn, .obs-mini-pill");
       if (!btn?.dataset.srMode || isNativeRecording) return;
       setCaptureModeUi(btn.dataset.srMode);
+    });
+
+    srModePills?.addEventListener("dblclick", (e) => {
+      const btn = e.target?.closest?.(".sr-snip-card");
+      if (!btn?.dataset.srMode || isNativeRecording) return;
+      setCaptureModeUi(btn.dataset.srMode);
+      void launchInteractiveSnipOverlay({
+        forceSnipMode: btn.dataset.snipMode || targetModeToSnipMode(btn.dataset.srMode),
+        autoStartAfterPick: true,
+      });
+    });
+
+    srNewSnipBtn?.addEventListener("click", () => {
+      if (isNativeRecording) return;
+      void launchInteractiveSnipOverlay({ autoStartAfterPick: true });
     });
 
     srHwBadge?.addEventListener("click", () => {
@@ -550,8 +1111,8 @@
       syncHwBadgeUi();
       bridge.showToast(
         srEncoderPref === "auto"
-          ? `Akselerasi Hardware diaktifkan (${srBestGpuLabel}).`
-          : "Encoder dikunci ke CPU UltraFast (x264).",
+          ? `Engine Hardware diaktifkan (${srBestGpuLabel}).`
+          : "Encoder dikunci ke CPU Fallback (x264).",
         "info"
       );
     });
@@ -565,30 +1126,139 @@
       bridge.showToast(`Preset area tengah ${srSelectedRegion.width}×${srSelectedRegion.height} dipilih.`, "info");
     });
 
-    srPickRegionBtn?.addEventListener("click", async () => {
-      if (isNativeRecording) return;
-      if (typeof tauriInvoke === "function") {
-        try {
-          const picked = await tauriInvoke("pick_screen_region");
-          if (picked && typeof picked.width === "number" && typeof picked.height === "number") {
-            srSelectedRegion = picked;
-            updateRegionLabelUi();
-            bridge.showToast(`Area ${picked.width}×${picked.height} px berhasil dikunci!`, "ok");
-          }
-        } catch (err) {
-          bridge.showToast(`Gagal membuka pemilih area: ${err}`, "err");
-        }
-      } else {
-        // Fallback interaktif untuk mode web preview
-        applyCenteredRegionPreset(1280, 720);
-        bridge.showToast("Mode Web: Preset area tengah 1280×720 dipilih (gunakan aplikasi Tauri untuk crosshair bebas).", "info");
+    srPickRegionBtn?.addEventListener("click", () => {
+      void launchInteractiveSnipOverlay({
+        forceSnipMode: srTargetMode === "freeform" ? "freeform" : "rect",
+        autoStartAfterPick: false,
+      });
+    });
+
+    srPickWindowBtn?.addEventListener("click", () => {
+      void launchInteractiveSnipOverlay({
+        forceSnipMode: "window",
+        autoStartAfterPick: false,
+      });
+    });
+
+    srPickScreenBtn?.addEventListener("click", () => {
+      void launchInteractiveSnipOverlay({
+        forceSnipMode: "fullscreen",
+        autoStartAfterPick: false,
+      });
+    });
+
+    srTargetSel?.addEventListener("change", () => {
+      const title = srTargetSel.value || "";
+      srLockedWindowTitle = title;
+      srLockedHwnd = srWindowHwndMap.get(title) || 0;
+      saveCurrentControlsIntoActiveScene();
+    });
+
+    document.getElementById("obs-display-select")?.addEventListener("change", () => {
+      saveCurrentControlsIntoActiveScene();
+    });
+
+    [srZoomModeSel, srZoomScaleSel, srZoomSpeedSel].forEach((el) => {
+      el?.addEventListener("change", () => {
+        saveCurrentControlsIntoActiveScene();
+      });
+    });
+
+    srFloatPreviewBtn?.addEventListener("click", async () => {
+      saveCurrentControlsIntoActiveScene({ pushPreview: false });
+      const nextOpen = !srPreviewOpen;
+      srFloatPreviewBtn.disabled = true;
+      try {
+        const res = await bridge.rpc("screenRecSetPreview", {
+          open: nextOpen,
+          showInRecord: srShowPreviewInRecord,
+          activeSceneId: srActiveSceneId,
+          scenes: srScenes,
+        });
+        srPreviewOpen = Boolean(res?.previewOpen);
+        syncVisibilityChipsUi();
+        ensureIdlePreviewSyncLoop();
+        bridge.showToast(
+          srPreviewOpen
+            ? `Jendela Preview Mengambang dibuka (${srShowPreviewInRecord ? "Tampil di Record" : "Tersembunyi dari Record"}).`
+            : "Jendela Preview Mengambang ditutup.",
+          "info"
+        );
+      } catch (err) {
+        bridge.showToast(`Gagal mengatur Preview Mengambang: ${err}`, "err");
+      } finally {
+        srFloatPreviewBtn.disabled = false;
       }
+    });
+
+    srAddSceneBtn?.addEventListener("click", () => {
+      if (srScenes.length >= 9) {
+        bridge.showToast("Maksimal 9 Scene Studio (Alt+1 s/d Alt+9).", "warn");
+        return;
+      }
+      saveCurrentControlsIntoActiveScene({ pushPreview: false });
+      const idx = srScenes.length + 1;
+      const modeShort =
+        srTargetMode === "window"
+          ? "Jendela"
+          : srTargetMode === "freeform"
+            ? "Bebas"
+            : srTargetMode === "region"
+              ? "Kotak"
+              : srZoomEnabled
+                ? "Zoom"
+                : "Layar";
+      const dispVal = Number(document.getElementById("obs-display-select")?.value ?? 0) || 0;
+      const winTitle = srTargetSel?.value || srLockedWindowTitle || "";
+      const winHwnd = srLockedHwnd || srWindowHwndMap.get(winTitle) || 0;
+      const newScene = {
+        id: `scene-${Date.now().toString(36)}`,
+        name: `Scene ${idx} (${modeShort})`,
+        targetMode: srTargetMode,
+        displayIndex: Math.max(0, dispVal),
+        x: srSelectedRegion.x,
+        y: srSelectedRegion.y,
+        width: srSelectedRegion.width,
+        height: srSelectedRegion.height,
+        windowTitle: winTitle,
+        windowHwnd: winHwnd,
+        maskPath: srTargetMode === "freeform" ? srFreeformMaskPath : "",
+        zoomMode: srZoomEnabled ? (srZoomModeSel?.value || "auto") : "off",
+        zoomScale: Number.parseFloat(srZoomScaleSel?.value || "2.0") || 2.0,
+        zoomSpeed: srZoomSpeedSel?.value || "balanced",
+      };
+      srScenes.push(newScene);
+      srActiveSceneId = newScene.id;
+      persistStudioScenes();
+      renderStudioScenesBar();
+      if (srPreviewOpen || isNativeRecording) {
+        void bridge
+          .rpc("screenRecSetPreview", {
+            scenes: srScenes,
+            activeSceneId: srActiveSceneId,
+          })
+          .catch(() => {});
+      }
+      bridge.showToast(`"${newScene.name}" ditambahkan! Klik 2× untuk ubah nama.`, "ok");
+    });
+
+    srDelSceneBtn?.addEventListener("click", () => {
+      if (isNativeRecording || srScenes.length <= 1) return;
+      const idx = srScenes.findIndex((s) => s.id === srActiveSceneId);
+      if (idx < 0) return;
+      const removed = srScenes[idx];
+      srScenes.splice(idx, 1);
+      const next = srScenes[Math.max(0, idx - 1)] || srScenes[0];
+      srActiveSceneId = next.id;
+      persistStudioScenes();
+      void selectStudioSceneUi(srActiveSceneId, { syncBackend: true });
+      bridge.showToast(`Scene "${removed.name}" dihapus.`, "info");
     });
 
     srFormatSel?.addEventListener("change", () => {
       const fmt = srFormatSel.value;
       if (fmt === "gif") {
-        if (srFpsSel && Number(srFpsSel.value) > 24) srFpsSel.value = "15";
+        if (srFpsSel && Number(srFpsSel.value) > 24) srFpsSel.value = "24";
         if (srAudioSel) srAudioSel.disabled = true;
       } else if (srAudioSel) {
         srAudioSel.disabled = false;
@@ -604,16 +1274,36 @@
       });
     }
 
-    wireToggleChip(
-      srOptStealth,
-      () => srStealthEnabled,
-      (v) => {
-        srStealthEnabled = v;
-      },
-      (v) => {
-        if (isNativeRecording) syncCaptureStealth(v);
+    srOptPreviewRec?.addEventListener("click", () => {
+      srShowPreviewInRecord = !srShowPreviewInRecord;
+      syncVisibilityChipsUi();
+      void bridge
+        .rpc("screenRecSetPreview", {
+          showInRecord: srShowPreviewInRecord,
+        })
+        .catch(() => {});
+      bridge.showToast(
+        srShowPreviewInRecord
+          ? "Preview Mengambang akan DITAMPILKAN di hasil rekaman."
+          : "Preview Mengambang DISEMBUNYIKAN dari hasil rekaman.",
+        "info"
+      );
+    });
+
+    srOptStealth?.addEventListener("click", () => {
+      srShowIslandInRecord = !srShowIslandInRecord;
+      srStealthEnabled = !srShowIslandInRecord;
+      syncVisibilityChipsUi();
+      if (isNativeRecording) {
+        syncCaptureStealth(srStealthEnabled);
       }
-    );
+      bridge.showToast(
+        srShowIslandInRecord
+          ? "Dynamic Island akan DITAMPILKAN di hasil rekaman."
+          : "Dynamic Island DISEMBUNYIKAN dari hasil rekaman (Stealth).",
+        "info"
+      );
+    });
     wireToggleChip(
       srOptCursor,
       () => srCursorEnabled,
@@ -635,27 +1325,108 @@
         srCountdownEnabled = v;
       }
     );
+    wireToggleChip(
+      srOptZoom,
+      () => srZoomEnabled,
+      (v) => {
+        srZoomEnabled = v;
+      },
+      (v) => {
+        srZoomBar?.classList.toggle("hidden", !v || srCaptureKind === "snip");
+        saveCurrentControlsIntoActiveScene();
+        bridge.trackHitBox(310);
+      }
+    );
 
     async function refreshScreenRecCapabilities() {
       try {
         const caps = await bridge.rpc("screenRecCapabilities");
         if (caps?.bestEncoder) {
-          srHasHardwareGpu = Boolean(caps.bestEncoder.isHardware);
-          srBestGpuLabel = caps.bestEncoder.label.replace(/\s*\((GPU|HW)\)/i, "");
+          srHasHardwareGpu = Boolean(caps.bestEncoder.isHardware || caps.nativeEngineAvailable);
+          if (caps.nativeEngineAvailable) {
+            srBestGpuLabel = caps.wgcAvailable ? "WGC D3D11 · 60 FPS" : "MF Hardware · 60 FPS";
+          } else {
+            const encShort = caps.bestEncoder.label.replace(/\s*\((GPU|HW)\)/i, "");
+            srBestGpuLabel = caps.ddagrabAvailable ? `DXGI · ${encShort}` : encShort;
+          }
           syncHwBadgeUi();
         }
-        if (srAudioSel && Array.isArray(caps?.audioDevices)) {
-          const prev = srAudioSel.value;
-          srAudioSel.innerHTML =
-            '<option value="mic">Mic Otomatis</option><option value="none">Tanpa Suara</option>';
-          caps.audioDevices.forEach((devName) => {
-            const opt = document.createElement("option");
-            opt.value = `dev:${devName}`;
-            opt.textContent = devName.length > 28 ? `🎙 ${devName.slice(0, 28)}…` : `🎙 ${devName}`;
-            srAudioSel.appendChild(opt);
+        if (srAudioSel) {
+          const prev = srAudioSel.value || "both";
+          const baseOpts = [
+            { val: "both", label: "Sistem + Mic" },
+            { val: "system", label: "Suara PC Saja" },
+            { val: "mic", label: "Mic Saja" },
+            { val: "none", label: "Tanpa Suara" },
+          ];
+          srAudioSel.innerHTML = "";
+          baseOpts.forEach((o) => {
+            const el = document.createElement("option");
+            el.value = o.val;
+            el.textContent = o.label;
+            srAudioSel.appendChild(el);
           });
+          if (Array.isArray(caps?.audioDevices)) {
+            caps.audioDevices.forEach((devName) => {
+              const opt = document.createElement("option");
+              opt.value = `dev:${devName}`;
+              opt.textContent = `Mic: ${devName.length > 18 ? `${devName.slice(0, 18)}…` : devName}`;
+              srAudioSel.appendChild(opt);
+            });
+          }
           if (Array.from(srAudioSel.options).some((o) => o.value === prev)) {
             srAudioSel.value = prev;
+          }
+        }
+        const deskSel = document.getElementById("obs-desk-audio");
+        if (deskSel && Array.isArray(caps?.audioDevices)) {
+          const prevDesk = deskSel.value;
+          deskSel.innerHTML = '<option value="none">Off</option>';
+          caps.audioDevices.forEach((devName) => {
+            const opt = document.createElement("option");
+            opt.value = devName;
+            opt.textContent = devName.length > 22 ? `${devName.slice(0, 22)}…` : devName;
+            deskSel.appendChild(opt);
+          });
+          if (Array.from(deskSel.options).some((o) => o.value === prevDesk)) {
+            deskSel.value = prevDesk;
+          }
+        }
+        const camSel = document.getElementById("obs-webcam-select");
+        if (camSel && Array.isArray(caps?.videoDevices)) {
+          const prevCam = camSel.value;
+          camSel.innerHTML =
+            caps.videoDevices.length > 0
+              ? '<option value="auto">Webcam Auto</option>'
+              : '<option value="">Tidak ada kamera</option>';
+          caps.videoDevices.forEach((devName) => {
+            const opt = document.createElement("option");
+            opt.value = devName;
+            opt.textContent = devName.length > 22 ? `${devName.slice(0, 22)}…` : devName;
+            camSel.appendChild(opt);
+          });
+          if (Array.from(camSel.options).some((o) => o.value === prevCam)) {
+            camSel.value = prevCam;
+          }
+        }
+        const dispSel = document.getElementById("obs-display-select");
+        if (dispSel && Array.isArray(caps?.displays) && caps.displays.length > 0) {
+          const prevDisp = dispSel.value;
+          dispSel.innerHTML = "";
+          caps.displays.forEach((d) => {
+            const opt = document.createElement("option");
+            opt.value = String(d.index);
+            opt.textContent = `${d.name} (${d.width}×${d.height})`;
+            dispSel.appendChild(opt);
+          });
+          if (caps.displays.length > 1) {
+            const allOpt = document.createElement("option");
+            allOpt.value = "-1";
+            allOpt.textContent = "Semua Monitor";
+            dispSel.appendChild(allOpt);
+          }
+          if (Array.from(dispSel.options).some((o) => o.value === prevDisp)) {
+            dispSel.value = prevDisp;
           }
         }
       } catch {}
@@ -667,20 +1438,26 @@
       try {
         const res = await bridge.rpc("screenRecListWindows");
         const list = Array.isArray(res?.windows) ? res.windows : [];
+        srWindowHwndMap.clear();
         srTargetSel.innerHTML = "";
         if (list.length === 0) {
-          srTargetSel.innerHTML = '<option value="">Tidak ada jendela aplikasi lain yang terbuka</option>';
+          srTargetSel.innerHTML = '<option value="">Klik "Hover Jendela" untuk memilih jendela di layar</option>';
           return;
         }
         list.forEach((w) => {
+          if (w.hwnd) srWindowHwndMap.set(w.title, Number(w.hwnd));
           const opt = document.createElement("option");
           opt.value = w.title;
-          const shortTitle = w.title.length > 54 ? `${w.title.slice(0, 54)}…` : w.title;
+          const shortTitle = w.title.length > 50 ? `${w.title.slice(0, 50)}…` : w.title;
           opt.textContent = `${w.processName} — ${shortTitle}`;
           srTargetSel.appendChild(opt);
         });
         if (prevVal && Array.from(srTargetSel.options).some((o) => o.value === prevVal)) {
           srTargetSel.value = prevVal;
+        } else if (list[0]?.title) {
+          srTargetSel.value = list[0].title;
+          srLockedWindowTitle = list[0].title;
+          srLockedHwnd = srWindowHwndMap.get(list[0].title) || 0;
         }
       } catch {}
     }
@@ -695,14 +1472,16 @@
 
         if (files.length === 0) {
           srRecentList.innerHTML =
-            '<div class="sr-empty-row mono">Belum ada rekaman tersimpan di Videos\\aiku-recordings.</div>';
+            '<div class="sr-empty-row mono">Belum ada rekaman / snip di Videos\\aiku-recordings.</div>';
           return;
         }
 
         files.forEach((f) => {
           const row = document.createElement("div");
           row.className = "sr-file-row";
-          const canToGif = f.format !== "GIF";
+          const isImage = f.format === "PNG";
+          const canToGif = f.format !== "GIF" && !isImage;
+          const openLabel = isImage ? "▶ Buka" : "▶ Putar";
           row.innerHTML = `
             <div class="sr-file-left">
               <span class="sr-fmt-tag fmt-${f.format.toLowerCase()} mono">${f.format}</span>
@@ -710,7 +1489,7 @@
               <span class="sr-file-size mono">${formatSize(f.sizeBytes || 0)}</span>
             </div>
             <div class="sr-file-actions">
-              <button type="button" class="sr-act-btn mono" data-act="play" data-tip="Putar rekaman">▶ Putar</button>
+              <button type="button" class="sr-act-btn mono" data-act="play" data-tip="Buka file">${openLabel}</button>
               ${canToGif ? '<button type="button" class="sr-act-btn mono" data-act="to_gif" data-tip="Konversi ke GIF Animasi ringan">GIF</button>' : ""}
               <button type="button" class="sr-act-btn mono" data-act="reveal" data-tip="Tampilkan di Windows Explorer">Folder</button>
               <button type="button" class="sr-act-btn danger mono" data-act="delete" data-tip="Hapus rekaman">×</button>
@@ -778,6 +1557,27 @@
       '<svg viewBox="0 0 24 24" fill="currentColor" width="10" height="10"><path d="M8 5v14l11-7z"/></svg>';
     const SVG_REC_STOP_BTN =
       '<svg viewBox="0 0 24 24" fill="currentColor" width="9.5" height="9.5"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>';
+    const SVG_REC_ZOOM_BTN =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" width="10.5" height="10.5"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
+
+    async function toggleLiveZoomToMouse() {
+      if (!isNativeRecording || isStoppingRec || !srZoomEnabled) return;
+      try {
+        const res = await bridge.rpc("screenRecToggleZoom");
+        srZoomManualLatched = Boolean(res?.zoomActive);
+        if (srZoomLiveBtn) {
+          srZoomLiveBtn.classList.toggle("active", srZoomManualLatched);
+          srZoomLiveBtn.textContent = srZoomManualLatched ? "Zoom On" : "Zoom";
+        }
+        renderLiveRecordingHud();
+      } catch (err) {
+        bridge.showToast(`Gagal mengubah Zoom to Mouse: ${err}`, "err");
+      }
+    }
+
+    srZoomLiveBtn?.addEventListener("click", () => {
+      void toggleLiveZoomToMouse();
+    });
 
     function clearRecTimerUi() {
       if (recTimer) {
@@ -785,10 +1585,16 @@
         recTimer = null;
       }
       isStoppingRec = false;
+      srZoomManualLatched = false;
       window.aikuLiveControls?.remove("screen-rec");
       srStatusDot?.classList.remove("live", "paused");
       srBtn?.classList.remove("is-recording");
       srPauseBtn?.classList.add("hidden");
+      srZoomLiveBtn?.classList.add("hidden");
+      srZoomLiveBtn?.classList.remove("active");
+      if (srZoomLiveBtn) srZoomLiveBtn.textContent = "Zoom";
+      const hudClock = document.getElementById("obs-hud-clock");
+      if (hudClock) hudClock.textContent = "SIAP · 00:00";
       if (idleTimerPill) {
         idleTimerPill.classList.remove("is-rec", "is-rec-paused");
         if (idleTimerPill.textContent?.includes("REC") || idleTimerPill.textContent?.includes("JEDA")) {
@@ -801,6 +1607,22 @@
       if (!isNativeRecording || isStoppingRec) return;
       if (srPauseBtn) srPauseBtn.disabled = true;
       try {
+        if (activeRecEngine === "wgc" && wgcMediaRecorder) {
+          if (!isNativePaused) {
+            if (wgcMediaRecorder.state === "recording") wgcMediaRecorder.pause();
+            isNativePaused = true;
+            recBaseElapsedMs += Math.max(0, Date.now() - recResumedAtMs);
+            if (srPauseBtn) srPauseBtn.textContent = "Lanjut";
+            renderLiveRecordingHud();
+          } else {
+            if (wgcMediaRecorder.state === "paused") wgcMediaRecorder.resume();
+            isNativePaused = false;
+            recResumedAtMs = Date.now();
+            if (srPauseBtn) srPauseBtn.textContent = "Jeda";
+            renderLiveRecordingHud();
+          }
+          return;
+        }
         if (!isNativePaused) {
           const res = await bridge.rpc("screenRecPause");
           isNativePaused = true;
@@ -822,6 +1644,27 @@
       }
     }
 
+    function cleanupWgcRecordingResources() {
+      if (wgcCompositeRaf) {
+        cancelAnimationFrame(wgcCompositeRaf);
+        wgcCompositeRaf = null;
+      }
+      wgcCompositeCanvas = null;
+      if (wgcMicStream) {
+        wgcMicStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        wgcMicStream = null;
+      }
+      if (wgcMixAudioCtx) {
+        try { void wgcMixAudioCtx.close(); } catch {}
+        wgcMixAudioCtx = null;
+      }
+      wgcMicGainNode = null;
+      wgcDeskGainNode = null;
+      wgcMediaRecorder = null;
+    }
+
     async function stopAndSaveScreenRec() {
       if (!isNativeRecording || isStoppingRec) return;
       isStoppingRec = true;
@@ -833,12 +1676,50 @@
       renderLiveRecordingHud();
 
       try {
-        const res = await bridge.rpc("screenRecStop");
+        let res;
+        if (activeRecEngine === "wgc") {
+          const totalElapsedMs = isNativePaused
+            ? recBaseElapsedMs
+            : recBaseElapsedMs + Math.max(0, Date.now() - recResumedAtMs);
+          const mr = wgcMediaRecorder;
+          const sid = wgcSessionId;
+          if (mr && mr.state !== "inactive") {
+            await new Promise((resolve) => {
+              const prevStop = mr.onstop;
+              mr.onstop = (ev) => {
+                try { prevStop?.(ev); } catch {}
+                resolve();
+              };
+              try {
+                if (mr.state === "recording") mr.requestData();
+                mr.stop();
+              } catch {
+                resolve();
+              }
+            });
+          }
+          // Tunggu seluruh chunk streaming terakhir benar-benar tertulis ke disk
+          await wgcChunkQueue;
+          cleanupWgcRecordingResources();
+          res = await bridge.rpc("screenRecWgcFinish", {
+            sessionId: sid,
+            durationMs: totalElapsedMs,
+          });
+          wgcSessionId = "";
+        } else {
+          res = await bridge.rpc("screenRecStop");
+        }
+        activeRecEngine = "none";
         isNativeRecording = false;
         isNativePaused = false;
+        if (typeof res?.previewOpen === "boolean") {
+          srPreviewOpen = res.previewOpen;
+        }
         syncCaptureStealth(false);
         clearRecTimerUi();
-        if (srBtn) srBtn.textContent = "Mulai Rekam";
+        syncPrimaryActionButtonLabel();
+        renderStudioScenesBar();
+        ensureIdlePreviewSyncLoop();
         if (res?.saved) {
           lastSavedRecPath = res.filePath || "";
           if (srStatus) {
@@ -853,11 +1734,15 @@
           srStatus.textContent = "Rekaman dihentikan.";
         }
       } catch (err) {
+        activeRecEngine = "none";
+        cleanupWgcRecordingResources();
         isNativeRecording = false;
         isNativePaused = false;
         syncCaptureStealth(false);
         clearRecTimerUi();
-        if (srBtn) srBtn.textContent = "Mulai Rekam";
+        syncPrimaryActionButtonLabel();
+        renderStudioScenesBar();
+        ensureIdlePreviewSyncLoop();
         bridge.showToast(`Gagal menyimpan rekaman: ${err}`, "err");
       } finally {
         if (srBtn) srBtn.disabled = false;
@@ -872,15 +1757,21 @@
       const clock = formatDurationMmSs(liveMs);
       const sizeStr = recLiveBytes > 0 ? ` • ${formatSize(recLiveBytes)}` : "";
       const encShort = recActiveEncoderLabel ? ` • ${recActiveEncoderLabel}` : "";
+      const activeSceneObj = srScenes.find((s) => s.id === srActiveSceneId) || srScenes[0];
+      const sceneTag = activeSceneObj ? ` • ${activeSceneObj.name}` : "";
 
       if (srStatusDot) {
         srStatusDot.classList.toggle("live", !isNativePaused);
         srStatusDot.classList.toggle("paused", isNativePaused);
       }
+      const hudClock = document.getElementById("obs-hud-clock");
+      if (hudClock) {
+        hudClock.textContent = isNativePaused ? `JEDA · ${clock}` : `REC · ${clock}`;
+      }
       if (srStatus) {
         srStatus.textContent = isNativePaused
-          ? `JEDA ${clock}${sizeStr} • 0% CPU (Klik Lanjut / Simpan)`
-          : `REC ${recActiveFormat.toUpperCase()} ${clock}${sizeStr}${encShort}`;
+          ? `JEDA ${clock}${sceneTag}${sizeStr} • 0% CPU`
+          : `REC ${recActiveFormat.toUpperCase()} ${clock}${sceneTag}${sizeStr}${encShort}`;
       }
       if (idleTimerPill) {
         idleTimerPill.classList.remove("hidden");
@@ -899,7 +1790,9 @@
             ? "Menyimpan..."
             : isNativePaused
               ? "Jeda Rekam"
-              : `Rekam ${recActiveFormat.toUpperCase()}`,
+              : activeSceneObj
+                ? `${activeSceneObj.name}`
+                : `Rekam ${recActiveFormat.toUpperCase()}`,
           meta: clock,
           tip: "Klik untuk membuka Screen Recorder Studio Pro",
           onOpen: () => {
@@ -916,6 +1809,29 @@
                 },
               ]
             : [
+                ...(srScenes.length > 1
+                  ? [
+                      {
+                        id: "scene",
+                        label: "Scene ↻",
+                        tone: "default",
+                        tip: "Pindah ke Scene berikutnya (atau tekan Alt+1..9)",
+                        onClick: () => cycleNextStudioSceneLive(),
+                      },
+                    ]
+                  : []),
+                ...(srZoomEnabled
+                  ? [
+                      {
+                        id: "zoom",
+                        label: srZoomManualLatched ? "Zoom On" : "Zoom",
+                        tone: srZoomManualLatched ? "ok" : "default",
+                        iconHtml: SVG_REC_ZOOM_BTN,
+                        tip: "Toggle Zoom to Mouse (Alt+Z)",
+                        onClick: () => void toggleLiveZoomToMouse(),
+                      },
+                    ]
+                  : []),
                 {
                   id: isNativePaused ? "resume" : "pause",
                   label: isNativePaused ? "Lanjut" : "Jeda",
@@ -949,29 +1865,527 @@
       void togglePauseScreenRec();
     });
 
-    srBtn?.addEventListener("click", async () => {
-      if (countdownCancel) return;
+    // =========================================================================
+    // OBS STUDIO CONTROLLER: Scenes, Webcam PiP, Live Screen Mirror, Audio Mixer + VU Meter, Snapshot
+    // =========================================================================
+    const OBS_SCENES_KEY = "aiku_obs_scenes_v1";
+    const DEFAULT_OBS_SCENES = [
+      { id: "full", name: "Layar Penuh", targetMode: "desktop", webcam: false, camPos: "br", camScale: 0.22, res: "1080", fps: "30" },
+      { id: "present", name: "Presentasi + Cam", targetMode: "desktop", webcam: true, camPos: "br", camScale: 0.22, res: "1080", fps: "30" },
+      { id: "window", name: "Jendela App", targetMode: "window", webcam: false, camPos: "br", camScale: 0.20, res: "1080", fps: "30" },
+      { id: "region", name: "Area 720p", targetMode: "region", webcam: false, camPos: "br", camScale: 0.20, res: "720", fps: "30" },
+    ];
+    let obsScenes = (() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(OBS_SCENES_KEY) || "null");
+        if (Array.isArray(saved) && saved.length >= 2) return saved;
+      } catch {}
+      return [...DEFAULT_OBS_SCENES];
+    })();
+    let obsActiveSceneId = obsScenes[0]?.id || "full";
+    let obsQualityProfile = "balanced"; // "light" | "balanced" | "gaming" | "ultra"
+    let obsQualityCqp = 21;
+    let obsWebcamEnabled = false;
+    let obsWebcamPos = "br";
+    let obsWebcamScale = 0.22;
+    let obsMicMuted = false;
+    let obsMicGainPct = 100;
+    let obsDeskMuted = true;
+    let obsDeskGainPct = 100;
 
-      if (isNativeRecording) {
-        await stopAndSaveScreenRec();
+    const OBS_QUALITY_PROFILES = {
+      light: { label: "Ringan", res: "720", fps: "30", bitrate: "3000000", rateControl: "cqp", cqp: 24 },
+      balanced: { label: "Seimbang", res: "1080", fps: "30", bitrate: "6000000", rateControl: "cqp", cqp: 21 },
+      gaming: { label: "Gaming 60", res: "1080", fps: "60", bitrate: "12000000", rateControl: "cqp", cqp: 20 },
+      ultra: { label: "Ultra", res: "0", fps: "60", bitrate: "20000000", rateControl: "cqp", cqp: 18 },
+    };
+
+    const obsRateControlSel = document.getElementById("obs-rate-control");
+    const obsDisplaySel = document.getElementById("obs-display-select");
+    const obsWatermarkInp = document.getElementById("obs-watermark-input");
+
+    function applyObsQualityProfile(profileId, announce = false) {
+      const p = OBS_QUALITY_PROFILES[profileId] || OBS_QUALITY_PROFILES.balanced;
+      obsQualityProfile = profileId;
+      obsQualityCqp = p.cqp;
+      if (srResSel) srResSel.value = p.res;
+      if (srFpsSel) srFpsSel.value = p.fps;
+      if (srBitrateSel) srBitrateSel.value = p.bitrate;
+      if (obsRateControlSel) obsRateControlSel.value = p.rateControl;
+      document.querySelectorAll("#obs-profile-pills .quiet-seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.obsProf === profileId);
+      });
+      if (typeof updateObsStageMeta === "function") updateObsStageMeta();
+      if (announce) {
+        bridge.showToast(
+          `Preset ${p.label} aktif`,
+          "info",
+          `${p.res === "0" ? "Asli" : `${p.res}p`} · ${p.fps} FPS · CQP ${p.cqp} (tajam & hemat CPU)`
+        );
+      }
+    }
+
+    document.getElementById("obs-profile-pills")?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".quiet-seg-btn");
+      if (!btn?.dataset.obsProf || isNativeRecording) return;
+      applyObsQualityProfile(btn.dataset.obsProf, true);
+    });
+
+    let obsPreviewWebcamStream = null;
+    let obsPreviewScreenStream = null;
+    let obsVuCtx = null;
+    let obsVuStream = null;
+    let obsVuRaf = null;
+
+    const obsScenesListEl = document.getElementById("obs-scenes-list");
+    const obsPipBox = document.getElementById("obs-pip-box");
+    const obsWebcamVideo = document.getElementById("obs-webcam-video");
+    const obsWebcamBtn = document.getElementById("obs-opt-webcam");
+    const obsWebcamSel = document.getElementById("obs-webcam-select");
+    const obsWebcamPosRow = document.getElementById("obs-webcam-pos-row");
+    const obsWebcamScaleSel = document.getElementById("obs-webcam-scale");
+    const obsScreenVideo = document.getElementById("obs-screen-video");
+    const obsStagePlaceholder = document.getElementById("obs-stage-placeholder");
+    const obsBtnLiveMirror = document.getElementById("obs-btn-live-mirror");
+    const obsBtnStopMirror = document.getElementById("obs-btn-stop-mirror");
+    const obsMicGainEl = document.getElementById("obs-mic-gain");
+    const obsMicPctEl = document.getElementById("obs-mic-pct");
+    const obsMicMuteBtn = document.getElementById("obs-mic-mute");
+    const obsDeskGainEl = document.getElementById("obs-desk-gain");
+    const obsDeskPctEl = document.getElementById("obs-desk-pct");
+    const obsDeskMuteBtn = document.getElementById("obs-desk-mute");
+    const obsDeskAudioSel = document.getElementById("obs-desk-audio");
+    const obsVuMicFill = document.getElementById("obs-vu-mic-fill");
+    const obsOutputDrawer = document.getElementById("obs-output-drawer");
+    const obsOutputBtn = document.getElementById("obs-btn-output-toggle");
+    const obsSnapshotBtn = document.getElementById("obs-btn-snapshot");
+
+    function updateObsStageMeta() {
+      const scene = obsScenes.find((s) => s.id === obsActiveSceneId);
+      const titleEl = document.getElementById("obs-stage-scene-title");
+      const subEl = document.getElementById("obs-stage-source-meta");
+      const metricsEl = document.getElementById("obs-status-metrics");
+      const fmt = (srFormatSel?.value || "mp4").toUpperCase();
+      const fps = srFpsSel?.value || "30";
+      const resVal = srResSel?.value || "1080";
+      const resLabel = resVal === "0" ? "Asli" : `${resVal}p`;
+      const rcMode = obsRateControlSel?.value || "cqp";
+      const mbps = Math.round((Number(srBitrateSel?.value) || 6000000) / 1000000);
+      const rcText = rcMode === "cqp" ? `CQP ${obsQualityCqp}` : `${mbps} Mbps`;
+      const modeName =
+        srTargetMode === "region"
+          ? `Region ${srSelectedRegion.width}×${srSelectedRegion.height}`
+          : srTargetMode === "window"
+            ? "Window Capture"
+            : "Display Capture";
+      const camInfo = obsWebcamEnabled ? " + Webcam PiP" : "";
+
+      if (titleEl) titleEl.textContent = `Scene: ${scene?.name || "Layar Penuh"}`;
+      if (subEl) subEl.textContent = `${modeName}${camInfo} · ${resLabel} · ${fps} FPS · ${rcText}`;
+      if (metricsEl) metricsEl.textContent = `${fmt} · ${resLabel} · ${fps} FPS · ${rcText}`;
+    }
+
+    function stopPreviewWebcam() {
+      if (obsPreviewWebcamStream) {
+        obsPreviewWebcamStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        obsPreviewWebcamStream = null;
+      }
+      if (obsWebcamVideo) obsWebcamVideo.srcObject = null;
+    }
+
+    async function startPreviewWebcam() {
+      stopPreviewWebcam();
+      if (!obsWebcamEnabled || isNativeRecording) return;
+      obsPipBox?.classList.remove("hidden");
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: false,
+        });
+        if (!obsWebcamEnabled || isNativeRecording) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        obsPreviewWebcamStream = stream;
+        if (obsWebcamVideo) obsWebcamVideo.srcObject = stream;
+      } catch {}
+    }
+
+    function syncWebcamUi() {
+      obsWebcamBtn?.classList.toggle("active", obsWebcamEnabled);
+      if (obsWebcamBtn) obsWebcamBtn.textContent = obsWebcamEnabled ? "●" : "○";
+      obsWebcamPosRow?.classList.toggle("hidden", !obsWebcamEnabled);
+      obsPipBox?.classList.toggle("hidden", !obsWebcamEnabled);
+      if (obsPipBox) {
+        obsPipBox.className = `obs-pip-box pos-${obsWebcamPos}${obsWebcamEnabled ? "" : " hidden"}`;
+        const wPx = obsWebcamScale >= 0.28 ? 104 : obsWebcamScale <= 0.19 ? 66 : 82;
+        obsPipBox.style.width = `${wPx}px`;
+        obsPipBox.style.height = `${Math.round(wPx * 0.58)}px`;
+      }
+      document.querySelectorAll("#obs-webcam-pos-row .obs-pos-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.camPos === obsWebcamPos);
+      });
+      if (obsWebcamEnabled) void startPreviewWebcam();
+      else stopPreviewWebcam();
+      updateObsStageMeta();
+      bridge.trackHitBox(220);
+    }
+
+    function stopPreviewScreenMirror() {
+      if (obsPreviewScreenStream) {
+        obsPreviewScreenStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        obsPreviewScreenStream = null;
+      }
+      if (obsScreenVideo) {
+        obsScreenVideo.srcObject = null;
+        obsScreenVideo.classList.add("hidden");
+      }
+      obsStagePlaceholder?.classList.remove("hidden");
+      obsBtnStopMirror?.classList.add("hidden");
+    }
+
+    async function pickWgcDisplaySource(fps = 30) {
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        return null;
+      }
+      stopPreviewScreenMirror();
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          frameRate: { ideal: fps, max: 60 },
+          cursor: srCursorEnabled ? "always" : "never",
+        },
+        audio: true,
+      });
+      obsPreviewScreenStream = stream;
+      if (obsScreenVideo) {
+        obsScreenVideo.srcObject = stream;
+        obsScreenVideo.classList.remove("hidden");
+        void obsScreenVideo.play().catch(() => {});
+      }
+      obsStagePlaceholder?.classList.add("hidden");
+      obsBtnStopMirror?.classList.remove("hidden");
+
+      const vTrack = stream.getVideoTracks()[0];
+      const hasSysAudio = stream.getAudioTracks().length > 0;
+      if (hasSysAudio) {
+        obsDeskMuted = false;
+        syncAudioMixerUi();
+      }
+      vTrack?.addEventListener("ended", () => {
+        if (isNativeRecording && activeRecEngine === "wgc") {
+          void stopAndSaveScreenRec();
+        }
+        stopPreviewScreenMirror();
+      });
+      updateObsStageMeta();
+      return stream;
+    }
+
+    obsBtnLiveMirror?.addEventListener("click", async () => {
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        bridge.showToast("WebView tidak mendukung WGC picker. Gunakan mode Area/FFmpeg.", "warn");
         return;
       }
+      try {
+        const fps = Number(srFpsSel?.value) || 30;
+        const stream = await pickWgcDisplaySource(fps);
+        if (stream) {
+          const label = stream.getVideoTracks()[0]?.label || "Layar / Jendela WGC";
+          const audioNote = stream.getAudioTracks().length > 0 ? " + Audio Sistem aktif!" : "";
+          bridge.showToast(`Sumber terkunci: ${label.slice(0, 38)}${audioNote}`, "ok");
+        }
+      } catch {}
+    });
+    obsBtnStopMirror?.addEventListener("click", stopPreviewScreenMirror);
 
-      const format = srFormatSel?.value || "mp4";
-      const fps = Number(srFpsSel?.value) || (format === "gif" ? 15 : 30);
-      const height = Number(srResSel?.value ?? 1080);
-      const bitrate = Number(srBitrateSel?.value) || 6000000;
-      const rawAudio = srAudioSel?.value || "mic";
-      const audioMode = rawAudio === "none" || format === "gif" ? "none" : "mic";
-      const audioDevice = rawAudio.startsWith("dev:") ? rawAudio.slice(4) : undefined;
-      const windowTitle = (srTargetSel?.value || "").trim();
+    obsWebcamBtn?.addEventListener("click", () => {
+      if (isNativeRecording) return;
+      obsWebcamEnabled = !obsWebcamEnabled;
+      syncWebcamUi();
+    });
+    obsWebcamPosRow?.addEventListener("click", (e) => {
+      const b = e.target?.closest?.(".obs-pos-btn");
+      if (!b?.dataset.camPos) return;
+      obsWebcamPos = b.dataset.camPos;
+      syncWebcamUi();
+    });
+    obsWebcamScaleSel?.addEventListener("change", () => {
+      obsWebcamScale = Number.parseFloat(obsWebcamScaleSel.value || "0.22") || 0.22;
+      syncWebcamUi();
+    });
 
-      if (srTargetMode === "window" && !windowTitle) {
-        bridge.showToast("Pilih jendela aplikasi terlebih dahulu.", "warn");
+    function syncAudioMixerUi() {
+      const micEffective = obsMicMuted || srAudioSel?.value === "none" ? 0 : obsMicGainPct;
+      if (obsMicPctEl) obsMicPctEl.textContent = micEffective === 0 ? "Muted" : `${micEffective}%`;
+      if (obsMicMuteBtn) {
+        obsMicMuteBtn.classList.toggle("is-muted", micEffective === 0);
+        obsMicMuteBtn.textContent = micEffective === 0 ? "🔇" : "🔊";
+      }
+      if (wgcMicGainNode) {
+        wgcMicGainNode.gain.value = micEffective / 100;
+      }
+      const hasWgcSysAudio = Boolean(obsPreviewScreenStream?.getAudioTracks?.().length);
+      const deskEffective =
+        obsDeskMuted || (!hasWgcSysAudio && obsDeskAudioSel?.value === "none") ? 0 : obsDeskGainPct;
+      if (obsDeskPctEl) obsDeskPctEl.textContent = deskEffective === 0 ? "Off" : `${deskEffective}%`;
+      if (obsDeskMuteBtn) {
+        obsDeskMuteBtn.classList.toggle("is-muted", deskEffective === 0);
+        obsDeskMuteBtn.textContent = deskEffective === 0 ? "🔇" : "🔊";
+      }
+      if (wgcDeskGainNode) {
+        wgcDeskGainNode.gain.value = deskEffective / 100;
+      }
+    }
+
+    obsMicGainEl?.addEventListener("input", () => {
+      obsMicGainPct = Number(obsMicGainEl.value) || 0;
+      if (obsMicGainPct > 0) obsMicMuted = false;
+      syncAudioMixerUi();
+    });
+    obsMicMuteBtn?.addEventListener("click", () => {
+      obsMicMuted = !obsMicMuted;
+      syncAudioMixerUi();
+    });
+    obsDeskGainEl?.addEventListener("input", () => {
+      obsDeskGainPct = Number(obsDeskGainEl.value) || 0;
+      if (obsDeskGainPct > 0 && obsDeskAudioSel?.value !== "none") obsDeskMuted = false;
+      syncAudioMixerUi();
+    });
+    obsDeskMuteBtn?.addEventListener("click", () => {
+      if (obsDeskAudioSel?.value === "none" && obsDeskAudioSel.options.length > 1) {
+        obsDeskAudioSel.selectedIndex = 1;
+        obsDeskMuted = false;
+      } else {
+        obsDeskMuted = !obsDeskMuted;
+      }
+      syncAudioMixerUi();
+    });
+    obsDeskAudioSel?.addEventListener("change", () => {
+      obsDeskMuted = obsDeskAudioSel.value === "none";
+      syncAudioMixerUi();
+    });
+    srAudioSel?.addEventListener("change", () => {
+      obsMicMuted = srAudioSel.value === "none";
+      syncAudioMixerUi();
+    });
+    [srFormatSel, srFpsSel, srResSel, srBitrateSel].forEach((el) => {
+      el?.addEventListener("change", updateObsStageMeta);
+    });
+
+    function stopLiveMicVuMeter() {
+      if (obsVuRaf) {
+        cancelAnimationFrame(obsVuRaf);
+        obsVuRaf = null;
+      }
+      if (obsVuStream) {
+        obsVuStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        obsVuStream = null;
+      }
+      if (obsVuCtx) {
+        try { void obsVuCtx.close(); } catch {}
+        obsVuCtx = null;
+      }
+      if (obsVuMicFill) obsVuMicFill.style.width = "0%";
+    }
+
+    async function startLiveMicVuMeter() {
+      if (obsVuStream || isNativeRecording || obsMicMuted) return;
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) return;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        obsVuStream = stream;
+        obsVuCtx = new AudioCtx();
+        const src = obsVuCtx.createMediaStreamSource(stream);
+        const analyser = obsVuCtx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+
+        // Throttle VU meter ke ~15 FPS agar pemakaian CPU tetap sangat ringan (<0.1%)
+        let lastVuTickMs = 0;
+        const tick = (ts) => {
+          const paneVisible = document.getElementById("ledge-pane-screen-rec")?.classList.contains("active");
+          if (!paneVisible || isNativeRecording || !obsVuStream) {
+            stopLiveMicVuMeter();
+            return;
+          }
+          if (ts - lastVuTickMs >= 66) {
+            lastVuTickMs = ts;
+            analyser.getByteTimeDomainData(data);
+            let sum = 0;
+            for (let i = 0; i < data.length; i++) {
+              const v = (data[i] - 128) / 128;
+              sum += v * v;
+            }
+            const rms = Math.sqrt(sum / data.length);
+            const pct = obsMicMuted ? 0 : Math.min(100, Math.round(rms * 320 * (obsMicGainPct / 100)));
+            if (obsVuMicFill) obsVuMicFill.style.width = `${pct}%`;
+          }
+          obsVuRaf = requestAnimationFrame(tick);
+        };
+        obsVuRaf = requestAnimationFrame(tick);
+      } catch {}
+    }
+
+    function applyObsScene(scene) {
+      if (!scene || isNativeRecording) return;
+      obsActiveSceneId = scene.id;
+      setCaptureModeUi(scene.targetMode || "desktop");
+      obsWebcamEnabled = Boolean(scene.webcam);
+      obsWebcamPos = scene.camPos || "br";
+      obsWebcamScale = Number(scene.camScale) || 0.22;
+      if (obsWebcamScaleSel) obsWebcamScaleSel.value = String(obsWebcamScale);
+      if (srResSel && scene.res) srResSel.value = String(scene.res);
+      if (srFpsSel && scene.fps) srFpsSel.value = String(scene.fps);
+      syncWebcamUi();
+      renderObsScenesList();
+      updateObsStageMeta();
+    }
+
+    function renderObsScenesList() {
+      if (!obsScenesListEl) return;
+      obsScenesListEl.innerHTML = "";
+      obsScenes.forEach((sc) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `obs-scene-item${sc.id === obsActiveSceneId ? " active" : ""}`;
+        btn.textContent = sc.name;
+        btn.addEventListener("click", () => applyObsScene(sc));
+        obsScenesListEl.appendChild(btn);
+      });
+    }
+
+    document.getElementById("obs-btn-add-scene")?.addEventListener("click", () => {
+      const idx = obsScenes.length + 1;
+      const newScene = {
+        id: `custom_${Date.now()}`,
+        name: `Scene #${idx}${obsWebcamEnabled ? " + Cam" : ""}`,
+        targetMode: srTargetMode,
+        webcam: obsWebcamEnabled,
+        camPos: obsWebcamPos,
+        camScale: obsWebcamScale,
+        res: srResSel?.value || "1080",
+        fps: srFpsSel?.value || "30",
+      };
+      obsScenes.push(newScene);
+      obsActiveSceneId = newScene.id;
+      try {
+        localStorage.setItem(OBS_SCENES_KEY, JSON.stringify(obsScenes.slice(0, 12)));
+      } catch {}
+      renderObsScenesList();
+      updateObsStageMeta();
+      bridge.showToast(`Scene "${newScene.name}" disimpan!`, "ok");
+    });
+
+    obsOutputBtn?.addEventListener("click", () => {
+      const open = obsOutputDrawer?.classList.toggle("hidden") === false;
+      obsOutputBtn.classList.toggle("active", open);
+      bridge.trackHitBox(260);
+    });
+
+    obsSnapshotBtn?.addEventListener("click", async () => {
+      obsSnapshotBtn.disabled = true;
+      const orig = obsSnapshotBtn.textContent;
+      obsSnapshotBtn.textContent = "…";
+      try {
+        const res = await bridge.rpc("screenRecSnapshot", {
+          targetMode: srTargetMode,
+          drawMouse: srCursorEnabled,
+          ...(srTargetMode === "window" && srTargetSel?.value ? { windowTitle: srTargetSel.value } : {}),
+          ...(srTargetMode === "region" ? { region: srSelectedRegion } : {}),
+        });
+        lastSavedRecPath = res?.filePath || lastSavedRecPath;
+        bridge.showToast(`Snapshot PNG tersimpan: ${res?.fileName}`, "ok");
+      } catch (err) {
+        bridge.showToast(`Snapshot gagal: ${err}`, "err");
+      } finally {
+        obsSnapshotBtn.disabled = false;
+        obsSnapshotBtn.textContent = orig;
+      }
+    });
+
+    renderObsScenesList();
+    syncAudioMixerUi();
+    updateObsStageMeta();
+    syncVisibilityChipsUi();
+    renderStudioScenesBar();
+    void selectStudioSceneUi(srActiveSceneId, { syncBackend: false });
+
+    // Hotkey Studio ala OBS saat tab Recorder terbuka (F9 Rekam/Stop, F10 Jeda/Lanjut, F12 Snapshot, Alt+1..9 Pindah Scene)
+    document.addEventListener("keydown", (e) => {
+      const paneActive = document.getElementById("ledge-pane-screen-rec")?.classList.contains("active");
+      if (!paneActive && !isNativeRecording) return;
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName || "")) return;
+      if (e.altKey && !e.ctrlKey && !e.shiftKey && /^[1-9]$/.test(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (srScenes[idx]) {
+          e.preventDefault();
+          void selectStudioSceneUi(srScenes[idx].id, { syncBackend: true, announceLive: isNativeRecording });
+        }
         return;
       }
+      if (e.key === "F9") {
+        e.preventDefault();
+        srBtn?.click();
+      } else if (e.key === "F10" && isNativeRecording) {
+        e.preventDefault();
+        void togglePauseScreenRec();
+      } else if (e.key === "F12") {
+        e.preventDefault();
+        obsSnapshotBtn?.click();
+      }
+    });
 
-      srBtn.disabled = true;
+    obsRateControlSel?.addEventListener("change", updateObsStageMeta);
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || "");
+          const comma = res.indexOf(",");
+          resolve(comma >= 0 ? res.slice(comma + 1) : res);
+        };
+        reader.onerror = () => reject(reader.error || new Error("Gagal membaca chunk rekaman"));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function pickBestWgcMimeType() {
+      if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+        return "";
+      }
+      const candidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4;codecs=avc1",
+        "video/webm;codecs=h264,opus",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm",
+      ];
+      return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    }
+
+    async function startWgcHardwareRecording({ format, fps, height, bitrate, micActive, watermarkText }) {
+      let screenStream = obsPreviewScreenStream;
+      const liveTrack = screenStream?.getVideoTracks?.()[0];
+      if (!screenStream || !liveTrack || liveTrack.readyState !== "live") {
+        screenStream = await pickWgcDisplaySource(fps);
+        if (!screenStream) return false;
+      }
+
       if (srCountdownEnabled) {
         for (let c = 3; c >= 1; c--) {
           srBtn.textContent = `Mulai ${c}...`;
@@ -986,11 +2400,242 @@
         syncCaptureStealth(true);
       }
 
+      // 1. Siapkan Video Track: Zero-Copy Direct GPU (tanpa PiP/Watermark) ATAU WYSIWYG Canvas Compositor (dengan PiP/Watermark)
+      let finalVideoTrack = screenStream.getVideoTracks()[0];
+      const needCanvasCompose = Boolean(obsWebcamEnabled || watermarkText);
+
+      if (needCanvasCompose && obsScreenVideo) {
+        if (obsWebcamEnabled && !obsPreviewWebcamStream) {
+          await startPreviewWebcam();
+        }
+        const settings = finalVideoTrack.getSettings?.() || {};
+        const srcW = settings.width || obsScreenVideo.videoWidth || 1920;
+        const srcH = settings.height || obsScreenVideo.videoHeight || 1080;
+        const scaleRatio = height > 0 && srcH > height ? height / srcH : 1;
+        const outW = Math.max(320, Math.round((srcW * scaleRatio) / 2) * 2);
+        const outH = Math.max(180, Math.round((srcH * scaleRatio) / 2) * 2);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+        wgcCompositeCanvas = canvas;
+
+        const drawIntervalMs = Math.max(15, Math.floor(1000 / Math.max(15, fps)));
+        let lastDraw = 0;
+        const renderLoop = (ts) => {
+          if (!wgcCompositeCanvas || !ctx) return;
+          if (ts - lastDraw >= drawIntervalMs) {
+            lastDraw = ts;
+            if (obsScreenVideo.readyState >= 2) {
+              ctx.drawImage(obsScreenVideo, 0, 0, outW, outH);
+            }
+            if (obsWebcamEnabled && obsWebcamVideo && obsWebcamVideo.readyState >= 2) {
+              const camW = Math.round(outW * Math.min(0.36, Math.max(0.14, obsWebcamScale)));
+              const camH = Math.round((camW * (obsWebcamVideo.videoHeight || 360)) / Math.max(1, obsWebcamVideo.videoWidth || 640));
+              const pad = Math.round(outW * 0.018);
+              const cx = obsWebcamPos === "tl" || obsWebcamPos === "bl" ? pad : outW - camW - pad;
+              const cy = obsWebcamPos === "tl" || obsWebcamPos === "tr" ? pad : outH - camH - pad;
+              ctx.save();
+              ctx.strokeStyle = "rgba(255,255,255,0.45)";
+              ctx.lineWidth = 2;
+              ctx.drawImage(obsWebcamVideo, cx, cy, camW, camH);
+              ctx.strokeRect(cx, cy, camW, camH);
+              ctx.restore();
+            }
+            if (watermarkText) {
+              ctx.save();
+              ctx.font = `600 ${Math.max(14, Math.round(outH * 0.022))}px "Inter", "Segoe UI", sans-serif`;
+              const tw = ctx.measureText(watermarkText).width;
+              const bx = 18;
+              const by = outH - 36;
+              ctx.fillStyle = "rgba(8, 8, 11, 0.58)";
+              ctx.fillRect(bx - 8, by - 18, tw + 16, 26);
+              ctx.fillStyle = "rgba(244, 244, 245, 0.9)";
+              ctx.fillText(watermarkText, bx, by);
+              ctx.restore();
+            }
+          }
+          wgcCompositeRaf = requestAnimationFrame(renderLoop);
+        };
+        wgcCompositeRaf = requestAnimationFrame(renderLoop);
+        finalVideoTrack = canvas.captureStream(fps).getVideoTracks()[0];
+      }
+
+      // 2. Dual-Track Web Audio Mixer (Audio Sistem WGC + Mikrofon dengan Gain & Mute Live!)
+      const finalTracks = [finalVideoTrack];
+      const sysAudioTracks = screenStream.getAudioTracks();
+      let micStream = null;
+      if (micActive && format !== "gif" && navigator.mediaDevices?.getUserMedia) {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: srClarityEnabled,
+              noiseSuppression: srClarityEnabled,
+              autoGainControl: srClarityEnabled,
+            },
+            video: false,
+          });
+          wgcMicStream = micStream;
+        } catch {}
+      }
+
+      const hasSysAudio = sysAudioTracks.length > 0 && format !== "gif";
+      const hasMicAudio = Boolean(micStream?.getAudioTracks?.().length) && format !== "gif";
+
+      if (hasSysAudio || hasMicAudio) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const actx = new AudioCtx();
+          wgcMixAudioCtx = actx;
+          const dest = actx.createMediaStreamDestination();
+
+          if (hasSysAudio) {
+            const sysSrc = actx.createMediaStreamSource(new MediaStream([sysAudioTracks[0]]));
+            const gDesk = actx.createGain();
+            gDesk.gain.value = obsDeskMuted ? 0 : obsDeskGainPct / 100;
+            wgcDeskGainNode = gDesk;
+            sysSrc.connect(gDesk).connect(dest);
+          }
+          if (hasMicAudio && micStream) {
+            const micSrc = actx.createMediaStreamSource(micStream);
+            const gMic = actx.createGain();
+            gMic.gain.value = obsMicMuted ? 0 : obsMicGainPct / 100;
+            wgcMicGainNode = gMic;
+            micSrc.connect(gMic).connect(dest);
+          }
+          const mixedAudioTrack = dest.stream.getAudioTracks()[0];
+          if (mixedAudioTrack) finalTracks.push(mixedAudioTrack);
+        } else if (hasSysAudio) {
+          finalTracks.push(sysAudioTracks[0]);
+        } else if (hasMicAudio && micStream) {
+          finalTracks.push(micStream.getAudioTracks()[0]);
+        }
+      }
+
+      const mimeType = pickBestWgcMimeType();
+      const targetBits =
+        obsQualityProfile === "light"
+          ? 4_000_000
+          : obsQualityProfile === "ultra"
+            ? 20_000_000
+            : obsQualityProfile === "gaming"
+              ? 14_000_000
+              : Math.max(8_000_000, bitrate);
+
+      const startRes = await bridge.rpc("screenRecWgcStart", {
+        format,
+        mimeType: mimeType || "video/webm",
+        fps,
+      });
+      wgcSessionId = startRes.sessionId;
+      wgcChunkQueue = Promise.resolve();
+
+      const combinedStream = new MediaStream(finalTracks);
+      const mr = new MediaRecorder(combinedStream, {
+        ...(mimeType ? { mimeType } : {}),
+        videoBitsPerSecond: targetBits,
+        audioBitsPerSecond: 160_000,
+      });
+      wgcMediaRecorder = mr;
+
+      mr.ondataavailable = (ev) => {
+        if (!ev.data || ev.data.size === 0 || !wgcSessionId) return;
+        const sid = wgcSessionId;
+        const blob = ev.data;
+        wgcChunkQueue = wgcChunkQueue
+          .then(async () => {
+            const b64 = await blobToBase64(blob);
+            const r = await bridge.rpc("screenRecWgcChunk", { sessionId: sid, chunkBase64: b64 });
+            if (typeof r?.bytesWritten === "number") {
+              recLiveBytes = r.bytesWritten;
+            }
+          })
+          .catch(() => {});
+      };
+
+      mr.start(2000);
+
+      activeRecEngine = "wgc";
+      isNativeRecording = true;
+      isNativePaused = false;
+      recActiveFormat = format;
+      recActiveEncoderLabel = needCanvasCompose ? "WGC GPU · Compositor" : "WGC GPU · Zero-Copy";
+      recBaseElapsedMs = 0;
+      recResumedAtMs = Date.now();
+      recLiveBytes = 0;
+      recStatusTick = 0;
+
+      srBtn.classList.add("is-recording");
+      srBtn.textContent = "■ Simpan";
+      if (srPauseBtn) {
+        srPauseBtn.textContent = "❚❚ Jeda";
+        srPauseBtn.classList.remove("hidden");
+      }
+
+      renderLiveRecordingHud();
+      recTimer = setInterval(() => {
+        renderLiveRecordingHud();
+      }, 1000);
+
+      const srcTitle = screenStream.getVideoTracks()[0]?.label || "Layar";
+      bridge.showToast(`Merekam mulus via WGC GPU (${srcTitle.slice(0, 28)})!`, "ok");
+      bridge.setIslandState("idle");
+      return true;
+    }
+
+    async function executeNativeVideoRecordStart() {
+      stopPreviewWebcam();
+      stopLiveMicVuMeter();
+      saveCurrentControlsIntoActiveScene({ pushPreview: false });
+      if (idlePreviewSyncTimer) {
+        clearInterval(idlePreviewSyncTimer);
+        idlePreviewSyncTimer = null;
+      }
+
+      const format = srFormatSel?.value || "mp4";
+      const fps = Number(srFpsSel?.value) || 60;
+      const height = Number(srResSel?.value ?? 0);
+      const bitrate = fps >= 60 ? 16_000_000 : 9_000_000;
+      const rawAudio = srAudioSel?.value || "both";
+      const audioMode =
+        rawAudio === "none"
+          ? "none"
+          : rawAudio === "system"
+            ? "system"
+            : rawAudio === "both"
+              ? "both"
+              : "mic";
+      const audioDevice = rawAudio.startsWith("dev:") ? rawAudio.slice(4) : undefined;
+      const displayIdx = Number(document.getElementById("obs-display-select")?.value ?? 0) || 0;
+      const winTitle = srTargetSel?.value || srLockedWindowTitle || "";
+      const winHwnd = srLockedHwnd || srWindowHwndMap.get(winTitle) || 0;
+      const zoomMode = srZoomEnabled ? (srZoomModeSel?.value || "auto") : "off";
+      const zoomScale = Number.parseFloat(srZoomScaleSel?.value || "2.0") || 2.0;
+      const zoomSpeed = srZoomSpeedSel?.value || "balanced";
+
+      if (srBtn) srBtn.disabled = true;
+      if (srCountdownEnabled) {
+        for (let c = 3; c >= 1; c--) {
+          if (srBtn) srBtn.textContent = `Mulai ${c}...`;
+          if (srStatus) srStatus.textContent = `Bersiap merekam dalam ${c} detik...`;
+          await new Promise((r) => setTimeout(r, 900));
+        }
+      } else if (srBtn) {
+        srBtn.textContent = "Memulai...";
+      }
+
+      syncCaptureStealth(srStealthEnabled);
+
       try {
         const res = await bridge.rpc("screenRecStart", {
           fps,
           height,
           bitrate,
+          rateControl: "cqp",
+          qualityCqp: 20,
+          qualityProfile: fps >= 60 ? "gaming" : "balanced",
+          displayIndex: displayIdx,
           audioMode,
           ...(audioDevice ? { audioDevice } : {}),
           voiceClarity: srClarityEnabled,
@@ -998,12 +2643,27 @@
           format,
           encoderPreference: srEncoderPref,
           targetMode: srTargetMode,
-          ...(srTargetMode === "window" ? { windowTitle } : {}),
-          ...(srTargetMode === "region" ? { region: srSelectedRegion } : {}),
+          zoomMode,
+          zoomScale,
+          zoomSpeed,
+          activeSceneId: srActiveSceneId,
+          openPreview: srPreviewOpen,
+          showPreviewInRecord: srShowPreviewInRecord,
+          scenes: srScenes,
+          ...(srTargetMode === "window" && winTitle ? { windowTitle: winTitle } : {}),
+          ...(srTargetMode === "window" && winHwnd > 0 ? { windowHwnd: winHwnd } : {}),
+          ...(srTargetMode === "freeform" && srFreeformMaskPath ? { maskPath: srFreeformMaskPath } : {}),
+          ...(srTargetMode === "region" || srTargetMode === "freeform" || (srTargetMode === "window" && srSelectedRegion)
+            ? { region: srSelectedRegion }
+            : {}),
         });
+        activeRecEngine = "ffmpeg";
 
         isNativeRecording = Boolean(res?.recording);
         isNativePaused = false;
+        if (typeof res?.previewOpen === "boolean") {
+          srPreviewOpen = res.previewOpen;
+        }
         lastSavedRecPath = res?.filePath || "";
         recActiveFormat = res?.format || format;
         recActiveEncoderLabel = (res?.encoderLabel || srBestGpuLabel).replace(/\s*\((GPU|HW|x264)\)/i, "");
@@ -1012,44 +2672,115 @@
         recLiveBytes = 0;
         recStatusTick = 0;
 
-        srBtn.classList.add("is-recording");
-        srBtn.textContent = "Simpan";
+        if (srBtn) {
+          srBtn.classList.add("is-recording");
+          srBtn.textContent = "■ Simpan";
+        }
         if (srPauseBtn) {
           srPauseBtn.textContent = "Jeda";
           srPauseBtn.classList.remove("hidden");
         }
+        if (srZoomLiveBtn) {
+          srZoomManualLatched = zoomMode === "always";
+          srZoomLiveBtn.textContent = srZoomManualLatched ? "Zoom On" : "Zoom";
+          srZoomLiveBtn.classList.toggle("active", srZoomManualLatched);
+          srZoomLiveBtn.classList.toggle("hidden", zoomMode === "off");
+        }
 
+        renderStudioScenesBar();
         renderLiveRecordingHud();
         recTimer = setInterval(async () => {
           recStatusTick++;
-          if (recStatusTick % 2 === 0) {
-            try {
-              const st = await bridge.rpc("screenRecStatus");
-              if (st?.active) {
-                recLiveBytes = Number(st.sizeBytes || 0);
-              }
-            } catch {}
-          }
+          try {
+            const st = await bridge.rpc("screenRecStatus");
+            applyBackendStatusSnapshot(st);
+          } catch {}
           renderLiveRecordingHud();
         }, 1000);
 
-        const stealthHint = srStealthEnabled && typeof tauriInvoke === "function" ? " • Mode Stealth aktif" : "";
-        bridge.showToast(`Merekam via ${res?.encoderLabel || "Hardware"}${stealthHint}!`, "ok");
-        bridge.setIslandState("idle");
+        const visInfo = srShowIslandInRecord
+          ? " • Island Tampil"
+          : typeof tauriInvoke === "function"
+            ? " • Island Sembunyi"
+            : "";
+        bridge.showToast(`Merekam ${fps} FPS via ${res?.encoderLabel || "WGC Hardware"}${visInfo}!`, "ok");
+        if (!srShowIslandInRecord) {
+          bridge.setIslandState("idle");
+        }
       } catch (err) {
         isNativeRecording = false;
         isNativePaused = false;
         syncCaptureStealth(false);
         clearRecTimerUi();
-        srBtn.textContent = "Mulai Rekam";
+        syncPrimaryActionButtonLabel();
+        renderStudioScenesBar();
+        ensureIdlePreviewSyncLoop();
         if (srStatus) srStatus.textContent = `Gagal merekam: ${err}`;
         bridge.showToast(`Gagal memulai rekaman: ${err}`, "err");
       } finally {
-        srBtn.disabled = false;
+        if (srBtn) srBtn.disabled = false;
       }
+    }
+
+    srBtn?.addEventListener("click", async () => {
+      if (countdownCancel) return;
+
+      if (isNativeRecording) {
+        await stopAndSaveScreenRec();
+        return;
+      }
+
+      // Mode Snip Screenshot (PNG + Clipboard)
+      if (srCaptureKind === "snip") {
+        if (srTargetMode === "desktop") {
+          if (srBtn) srBtn.disabled = true;
+          try {
+            if (srStealthEnabled) syncCaptureStealth(true);
+            bridge.setIslandState("idle");
+            await new Promise((r) => setTimeout(r, 140));
+            const dispIdx = Number(document.getElementById("obs-display-select")?.value ?? 0) || 0;
+            const snapRes = await bridge.rpc("screenRecSnapshot", {
+              targetMode: "desktop",
+              displayIndex: dispIdx,
+              drawMouse: srCursorEnabled,
+            });
+            lastSavedRecPath = snapRes?.filePath || lastSavedRecPath;
+            bridge.setIslandState("palette");
+            bridge.switchTab("screen-rec");
+            if (srStatus) srStatus.textContent = `Snip Layar Penuh tersimpan & disalin ke Clipboard: ${snapRes?.fileName}`;
+            bridge.showToast(`Snip Layar Penuh tersimpan & disalin ke Clipboard!`, "ok");
+            void refreshRecentRecordings();
+          } catch (err) {
+            bridge.setIslandState("palette");
+            bridge.switchTab("screen-rec");
+            bridge.showToast(`Gagal mengambil Snip: ${err}`, "err");
+          } finally {
+            syncCaptureStealth(false);
+            if (srBtn) srBtn.disabled = false;
+          }
+          return;
+        }
+        await launchInteractiveSnipOverlay({ autoStartAfterPick: false });
+        return;
+      }
+
+      // Mode Rekam Video: bila mode Freeform belum digambar atau Window belum dipilih, buka Snipping Overlay interaktif dulu!
+      if (srTargetMode === "freeform" && !srFreeformMaskPath) {
+        await launchInteractiveSnipOverlay({ forceSnipMode: "freeform", autoStartAfterPick: true });
+        return;
+      }
+      if (srTargetMode === "window" && !srLockedHwnd && !(srTargetSel?.value)) {
+        await launchInteractiveSnipOverlay({ forceSnipMode: "window", autoStartAfterPick: true });
+        return;
+      }
+
+      await executeNativeVideoRecordStart();
     });
 
-    updateRegionLabelUi();
+    setCaptureModeUi("region");
+    setCaptureKindUi("video");
+    void refreshScreenRecCapabilities();
+    void refreshRecentRecordings();
 
     // -------------------------------------------------------------------------
     // 3. OFFLINE WINDOWS OCR (PASTE CTRL+V / DROP / PICK)
@@ -1142,6 +2873,17 @@
 
     document.getElementById("ic-btn-pick")?.addEventListener("click", () => {
       document.getElementById("ic-file-input")?.click();
+    });
+    const icDrop = document.getElementById("ic-dropzone");
+    icDrop?.addEventListener("dragover", (e) => {
+      e.preventDefault();
+    });
+    icDrop?.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files?.[0]) {
+        loadedImgFile = e.dataTransfer.files[0];
+        void recomputeImageCompression();
+      }
     });
     document.getElementById("ic-file-input")?.addEventListener("change", (e) => {
       if (e.target.files?.[0]) {
@@ -1515,6 +3257,11 @@
           if (trOut) {
             trOut.value = cleanTranslateOutput(res?.result || streamedRaw).trim();
           }
+          const metaEl = document.getElementById("tr-engine-meta");
+          if (metaEl && res?.meta) {
+            const sec = (Math.max(50, res.meta.latencyMs || 200) / 1000).toFixed(1).replace(".", ",");
+            metaEl.textContent = `${res.meta.engineLabel} · ${sec} dtk`;
+          }
         } else {
           const res = await bridge.rpc("quickTranslate", { text, targetLang, style });
           if (mySeq !== trRequestSeq || res?.aborted) return;
@@ -1545,7 +3292,17 @@
       }, delayMs);
     }
 
-    trInput?.addEventListener("input", () => scheduleRealtimeTranslate(340));
+    trInput?.addEventListener("input", () => {
+      const charEl = document.getElementById("tr-char-count");
+      if (charEl) charEl.textContent = `${(trInput.value || "").length} / 3000`;
+      scheduleRealtimeTranslate(340);
+    });
+    document.getElementById("tr-speak-output")?.addEventListener("click", () => {
+      const val = (trOut?.value || "").trim();
+      if (val && typeof window.aikuSpeakText === "function") {
+        window.aikuSpeakText(val);
+      }
+    });
     trInput?.addEventListener("paste", () => scheduleRealtimeTranslate(80));
     trLang?.addEventListener("change", () => scheduleRealtimeTranslate(0));
     trStyle?.addEventListener("change", () => scheduleRealtimeTranslate(0));
@@ -1653,6 +3410,13 @@
     cvInput?.addEventListener("input", () => {
       if (cvResult) cvResult.textContent = evalSmartConverter(cvInput.value);
     });
+    document.querySelectorAll(".cv-preset-card[data-cv-expr]").forEach((card) => {
+      card.addEventListener("click", () => {
+        const expr = card.getAttribute("data-cv-expr") || "";
+        if (cvInput) cvInput.value = expr;
+        if (cvResult) cvResult.textContent = evalSmartConverter(expr);
+      });
+    });
     cvResult?.addEventListener("click", async () => {
       if (!cvResult.textContent) return;
       await navigator.clipboard.writeText(cvResult.textContent);
@@ -1692,7 +3456,43 @@
     const dpList = document.getElementById("dp-list");
     const dpFilter = document.getElementById("dp-filter");
 
+    function renderDrawerMiniPorts() {
+      const miniEl = document.getElementById("af-ports-mini");
+      if (!miniEl) return;
+      miniEl.innerHTML = "";
+      if (!cachedPorts || cachedPorts.length === 0) {
+        miniEl.innerHTML = `<div style="color:#63636e;font-size:10px;padding:3px 2px">Tidak ada port dev aktif</div>`;
+        return;
+      }
+      cachedPorts.slice(0, 3).forEach((p) => {
+        const r = document.createElement("div");
+        r.className = "af-port-row";
+        r.innerHTML = `
+          <span class="af-port-num">:${p.port}</span>
+          <span class="af-port-proc">${p.processName} · pid ${p.pid}</span>
+          <button type="button" class="af-port-kill mono">Kill</button>
+        `;
+        r.querySelector(".af-port-kill")?.addEventListener("click", async () => {
+          try {
+            const res = await bridge.rpc("killDevPort", { pid: p.pid });
+            bridge.showToast(res.message, "ok");
+            void refreshPorts();
+          } catch (err) {
+            bridge.showToast(`Gagal: ${err}`, "err");
+          }
+        });
+        miniEl.appendChild(r);
+      });
+    }
+
     function renderPorts() {
+      renderDrawerMiniPorts();
+      const footEl = document.getElementById("dp-footer-meta");
+      if (footEl) {
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        footEl.textContent = `${cachedPorts.length} port aktif · TCP · 127.0.0.1 · Diperbarui ${hhmm}`;
+      }
       if (!dpList) return;
       const q = (dpFilter?.value || "").trim().toLowerCase();
       const filtered = cachedPorts.filter(
@@ -1705,13 +3505,12 @@
       }
       filtered.forEach((p) => {
         const row = document.createElement("div");
-        row.className = "lc-item-row";
+        row.className = "dp-row-grid mono";
         row.innerHTML = `
-          <div class="lc-item-left mono">
-            <strong style="color:#ffffff">:${p.port}</strong>
-            <span class="lc-item-text">${p.processName} <span style="color:#686875">(PID ${p.pid} • ${p.address})</span></span>
-          </div>
-          <button type="button" class="dp-kill-btn mono">Kill</button>
+          <strong style="color:#ffffff">:${p.port}</strong>
+          <span class="truncate" style="color:#e4e4e7">${p.processName}</span>
+          <span style="color:#8e8e93">PID ${p.pid}</span>
+          <button type="button" class="dp-kill-btn mono">KILL</button>
         `;
         row.querySelector(".dp-kill-btn")?.addEventListener("click", async (ev) => {
           ev.stopPropagation();
@@ -1818,21 +3617,142 @@
           }
         }
       }
+      let addCount = 0;
+      let delCount = 0;
+      html.forEach((h) => {
+        if (h.includes('class="df-add"')) addCount++;
+        if (h.includes('class="df-del"')) delCount++;
+      });
+      const statBadge = document.getElementById("df-stat-badge");
+      if (statBadge) statBadge.textContent = `+${addCount} · −${delCount}`;
       dfOut.innerHTML = html.join("");
     }
 
     dfLeft?.addEventListener("input", computeLineDiff);
     dfRight?.addEventListener("input", computeLineDiff);
 
+    // -------------------------------------------------------------------------
+    // 11. INLINE KNOWLEDGE GRAPH CANVAS (Sheet 03 - 18 Dev Toolkit)
+    // -------------------------------------------------------------------------
+    document.getElementById("dt-btn-widget")?.addEventListener("click", () => {
+      document.getElementById("btn-palette-graph")?.click();
+    });
+
+    async function renderInlineDevToolkitGraph() {
+      const cvs = document.getElementById("dt-graph-canvas");
+      const metaEl = document.getElementById("dt-graph-meta");
+      if (!cvs) return;
+      const ctx = cvs.getContext("2d");
+      if (!ctx) return;
+
+      let nodes = [];
+      let edges = [];
+      try {
+        const snap = await bridge.rpc("getMemoryGraph");
+        if (Array.isArray(snap?.nodes) && snap.nodes.length > 0) {
+          nodes = snap.nodes.slice(0, 12);
+          edges = Array.isArray(snap.edges) ? snap.edges : [];
+        }
+      } catch {}
+
+      if (nodes.length === 0) {
+        nodes = [
+          { id: "hub", label: "aiku", isHub: true },
+          { id: "n1", label: "Qwen3 Lokal" },
+          { id: "n2", label: "Multi-API Pool" },
+          { id: "n3", label: "Files" },
+          { id: "n4", label: "Notes" },
+        ];
+        edges = [
+          { source: "hub", target: "n1" },
+          { source: "hub", target: "n2" },
+          { source: "hub", target: "n3" },
+          { source: "hub", target: "n4" },
+          { source: "n1", target: "n2" },
+        ];
+      }
+
+      if (metaEl) {
+        metaEl.textContent = `aiku · Multi-AI · Files · ${nodes.length} node lokal`;
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = cvs.clientWidth || 620;
+      const h = cvs.clientHeight || 92;
+      cvs.width = Math.round(w * dpr);
+      cvs.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.48;
+      const cy = h * 0.54;
+      const posMap = new Map();
+
+      nodes.forEach((n, idx) => {
+        if (idx === 0) {
+          posMap.set(n.id, { x: cx, y: cy, r: 5.5, label: n.label || "aiku", hub: true });
+        } else {
+          const angle = ((idx - 1) / Math.max(1, nodes.length - 1)) * Math.PI * 2 - 0.35;
+          const rx = Math.min(w * 0.39, 95 + ((idx % 3) * 58));
+          const ry = h * 0.33;
+          posMap.set(n.id, {
+            x: cx + Math.cos(angle) * rx,
+            y: cy + Math.sin(angle) * ry,
+            r: 3.6,
+            label: String(n.label || "").slice(0, 16),
+            hub: false,
+          });
+        }
+      });
+
+      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.lineWidth = 1;
+      edges.forEach((e) => {
+        const a = posMap.get(e.source);
+        const b = posMap.get(e.target);
+        if (!a || !b) return;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      });
+
+      ctx.font = '500 10px "Inter", "Segoe UI", sans-serif';
+      posMap.forEach((p) => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        if (p.hub) {
+          ctx.fillStyle = "#f4f4f5";
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#14141b";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.45)";
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        ctx.fillStyle = p.hub ? "#f4f4f5" : "#8e8e93";
+        ctx.fillText(p.label, p.x + p.r + 5, p.y + 3);
+      });
+    }
+
     // Auto-load live data when subtool opens
     window.aikuOnSubtoolOpened = (tabId) => {
+      if (tabId !== "screen-rec") {
+        stopLiveMicVuMeter();
+        stopPreviewWebcam();
+      }
       if (tabId === "ports") void refreshPorts();
-      else if (tabId === "net-diag") void runNetDiag();
-      else if (tabId === "screen-rec") {
+      else if (tabId === "net-diag" || tabId === "diff") {
+        void runNetDiag();
+        void renderInlineDevToolkitGraph();
+      } else if (tabId === "screen-rec") {
         void refreshScreenRecCapabilities();
         void refreshRecentRecordings();
-        if (srTargetMode === "window") void refreshRecordableWindows();
-      } else if (tabId === "all-features") renderDrawer();
+      } else if (tabId === "all-features") {
+        renderDrawer();
+        void refreshPorts();
+      }
     };
   }
 

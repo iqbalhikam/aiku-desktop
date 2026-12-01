@@ -6,10 +6,27 @@ import readline from "node:readline";
 import { z } from "zod";
 import { DEFAULT_CONFIG_FILENAME, loadOrCreateConfig } from "../config/loader.js";
 import { listAvailableModels, MODEL_PRESETS } from "../config/models.js";
-import { type AppConfig, resolveAppConfig, TTS_MODE_VALUES } from "../config/schema.js";
-import { askGeminiCloud, classifyCloudRouting } from "../core/llm/gemini-client.js";
+import {
+  AI_CUSTOM_FORMAT_VALUES,
+  AI_MODE_VALUES,
+  AI_PROVIDER_VALUES,
+  AI_ROLE_TAG_VALUES,
+  AI_ROUTING_STRATEGY_VALUES,
+  type AiProviderKeyEntry,
+  type AppConfig,
+  resolveAppConfig,
+  TTS_MODE_VALUES,
+} from "../config/schema.js";
 import { LocalLlamaEngine } from "../core/llm/llama-engine.js";
 import { ensureModelDownloaded, isModelDownloaded } from "../core/llm/model-downloader.js";
+import {
+  detectProviderFromApiKey,
+  type EngineRouteOverride,
+  getProviderMeta,
+  MultiProviderAiOrchestrator,
+  normalizeProviderPool,
+  PROVIDER_CATALOG,
+} from "../core/llm/multi-provider-router.js";
 import {
   fetchLiveWebSnippets,
   formatLiveWebObservation,
@@ -20,6 +37,9 @@ import { buildWorkspaceGraph } from "../core/graph/workspace-graph.js";
 import { AiMemoryHub } from "../core/graph/ai-memory-hub.js";
 import { LedgeControlActionSchema, WindowsTelemetryService } from "../modules/ledge-system/win-telemetry.js";
 import {
+  appendWgcRecordingChunk,
+  captureNativeScreenSnapshot,
+  finishWgcRecordingFile,
   getNativeScreenRecordStatus,
   getScreenRecordCapabilities,
   killDevPortProcess,
@@ -29,13 +49,18 @@ import {
   mergeLocalPdfs,
   openRecordingsFolder,
   pauseNativeScreenRecord,
+  pickNativeScreenRegion,
   resumeNativeScreenRecord,
   runNetworkDiagnostics,
   runSavedRecordingAction,
   runWindowsOfflineOcr,
+  selectStudioScene,
+  setStudioPreviewWindow,
   splitLocalPdf,
   startNativeScreenRecord,
+  startWgcRecordingFile,
   stopNativeScreenRecord,
+  toggleNativeScreenRecordZoom,
 } from "../modules/ledge-system/power-tools.js";
 import { runDocForgePdf } from "../modules/ledge-system/docforge-pdf.js";
 import {
@@ -46,6 +71,7 @@ import { PathGuard } from "../core/security/path-guard.js";
 import { SafeExecutor } from "../core/security/safe-executor.js";
 import type { ExecutionPlan } from "../core/security/schemas.js";
 import { scanHygieneIssues } from "../modules/file-manager/hygiene-detector.js";
+import { previewCompareSandboxFiles } from "../modules/file-manager/file-preview.js";
 import {
   createPendingCommandRecord,
   detectAndReadMentionedDocument,
@@ -144,6 +170,21 @@ const RpcRequestSchema = z
       "screenRecListWindows",
       "screenRecListFiles",
       "screenRecFileAction",
+      "screenRecSnapshot",
+      "screenRecPickRegion",
+      "screenRecToggleZoom",
+      "screenRecSetPreview",
+      "screenRecSelectScene",
+      "screenRecWgcStart",
+      "screenRecWgcChunk",
+      "screenRecWgcFinish",
+      "getAiCatalog",
+      "upsertAiProvider",
+      "bulkImportAiKeys",
+      "deleteAiProvider",
+      "toggleAiProvider",
+      "testAiProvider",
+      "previewCompareFiles",
     ]),
     params: z.record(z.unknown()).default({}),
   })
@@ -242,28 +283,132 @@ const QuickTranslateParamsSchema = z
   })
   .strict();
 
+const StudioSceneItemSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    name: z.string().min(1).max(48),
+    targetMode: z.enum(["desktop", "window", "region", "freeform"]).default("desktop"),
+    displayIndex: z.number().int().min(0).max(8).optional(),
+    x: z.number().int().min(-7600).max(7600).optional(),
+    y: z.number().int().min(-4300).max(4300).optional(),
+    width: z.number().int().min(64).max(7680).optional(),
+    height: z.number().int().min(64).max(4320).optional(),
+    windowTitle: z.string().max(300).optional(),
+    windowHwnd: z.number().int().min(0).optional(),
+    maskPath: z.string().max(500).optional(),
+    zoomMode: z.enum(["off", "auto", "hotkey", "always"]).optional(),
+    zoomScale: z.number().min(1.2).max(4.0).optional(),
+    zoomSpeed: z.enum(["slow", "balanced", "fast"]).optional(),
+  })
+  .strict();
+
+const ScreenRecSetPreviewParamsSchema = z
+  .object({
+    open: z.boolean().optional(),
+    showInRecord: z.boolean().optional(),
+    activeSceneId: z.string().max(64).optional(),
+    scenes: z.array(StudioSceneItemSchema).max(12).optional(),
+  })
+  .strict();
+
+const ScreenRecSelectSceneParamsSchema = z
+  .object({
+    sceneId: z.string().min(1).max(64),
+    scenes: z.array(StudioSceneItemSchema).max(12).optional(),
+  })
+  .strict();
+
 const ScreenRecStartParamsSchema = z
   .object({
-    fps: z.number().int().min(12).max(60).default(30),
-    height: z.number().int().min(0).max(2160).default(1080),
-    bitrate: z.number().int().min(1000000).max(30000000).default(6000000),
-    audioMode: z.enum(["mic", "system", "both", "none"]).default("mic"),
+    fps: z.number().int().min(12).max(60).default(60),
+    height: z.number().int().min(0).max(2160).default(0),
+    bitrate: z.number().int().min(1000000).max(40000000).default(14000000),
+    rateControl: z.enum(["cqp", "cbr"]).optional(),
+    qualityCqp: z.number().int().min(15).max(30).optional(),
+    qualityProfile: z.enum(["light", "balanced", "gaming", "ultra"]).optional(),
+    displayIndex: z.number().int().min(-1).max(8).optional(),
+    watermarkText: z.string().max(48).optional(),
+    audioMode: z.enum(["mic", "system", "both", "none"]).default("both"),
     audioDevice: z.string().max(260).optional(),
+    micGain: z.number().min(0).max(2).optional(),
+    desktopAudioDevice: z.string().max(260).optional(),
+    desktopGain: z.number().min(0).max(2).optional(),
+    webcamDevice: z.string().max(260).optional(),
+    webcamPosition: z.enum(["br", "bl", "tr", "tl"]).optional(),
+    webcamScale: z.number().min(0.14).max(0.38).optional(),
     voiceClarity: z.boolean().default(true),
     drawMouse: z.boolean().default(true),
     format: z.enum(["mp4", "gif", "mkv"]).default("mp4"),
     encoderPreference: z.enum(["auto", "gpu", "cpu"]).default("auto"),
-    targetMode: z.enum(["desktop", "window", "region"]).default("desktop"),
+    targetMode: z.enum(["desktop", "window", "region", "freeform"]).default("desktop"),
     windowTitle: z.string().max(300).optional(),
+    windowHwnd: z.number().int().min(0).optional(),
+    maskPath: z.string().max(500).optional(),
+    zoomMode: z.enum(["off", "auto", "hotkey", "always"]).default("off"),
+    zoomScale: z.number().min(1.2).max(4.0).default(2.0),
+    zoomSpeed: z.enum(["slow", "balanced", "fast"]).default("balanced"),
+    activeSceneId: z.string().max(64).optional(),
+    openPreview: z.boolean().optional(),
+    showPreviewInRecord: z.boolean().optional(),
+    scenes: z.array(StudioSceneItemSchema).max(12).optional(),
     region: z
       .object({
-        x: z.number().int().min(0).max(7600),
-        y: z.number().int().min(0).max(4300),
+        x: z.number().int().min(-7600).max(7600),
+        y: z.number().int().min(-4300).max(4300),
         width: z.number().int().min(64).max(7680),
         height: z.number().int().min(64).max(4320),
       })
       .strict()
       .optional(),
+  })
+  .strict();
+
+const ScreenRecSnapshotParamsSchema = z
+  .object({
+    targetMode: z.enum(["desktop", "window", "region", "freeform"]).default("desktop"),
+    windowTitle: z.string().max(300).optional(),
+    windowHwnd: z.number().int().min(0).optional(),
+    displayIndex: z.number().int().min(0).max(8).optional(),
+    drawMouse: z.boolean().default(true),
+    region: z
+      .object({
+        x: z.number().int().min(-7600).max(7600),
+        y: z.number().int().min(-4300).max(4300),
+        width: z.number().int().min(64).max(7680),
+        height: z.number().int().min(64).max(4320),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+const ScreenRecPickRegionParamsSchema = z
+  .object({
+    mode: z.enum(["rect", "freeform", "window", "fullscreen"]).default("rect"),
+    kind: z.enum(["video", "snip"]).default("video"),
+  })
+  .strict();
+
+const ScreenRecWgcStartParamsSchema = z
+  .object({
+    format: z.enum(["mp4", "gif", "mkv"]).default("mp4"),
+    mimeType: z.string().max(120).default("video/webm"),
+    fps: z.number().int().min(12).max(60).default(30),
+  })
+  .strict();
+
+const ScreenRecWgcChunkParamsSchema = z
+  .object({
+    sessionId: z.string().min(4).max(80),
+    chunkBase64: z.string().max(25_000_000),
+  })
+  .strict();
+
+const ScreenRecWgcFinishParamsSchema = z
+  .object({
+    sessionId: z.string().min(4).max(80),
+    durationMs: z.number().min(0).default(0),
+    cancel: z.boolean().optional(),
   })
   .strict();
 
@@ -297,6 +442,7 @@ const ChatParamsSchema = z
     enableAiForFiles: z.boolean().default(false),
     streamVoice: z.boolean().default(false),
     enableThinking: z.boolean().default(false),
+    engineOverride: z.string().max(120).optional(),
   })
   .strict();
 
@@ -310,6 +456,14 @@ const ExecutePlanParamsSchema = z
   .object({
     planId: z.string().min(1),
     confirmToken: z.literal("CONFIRM_EXECUTE"),
+    selectedIds: z.array(z.string().min(1)).max(10_000).optional(),
+  })
+  .strict();
+
+const PreviewCompareFilesParamsSchema = z
+  .object({
+    leftPath: z.string().min(1).max(600),
+    rightPath: z.string().min(1).max(600),
   })
   .strict();
 
@@ -399,6 +553,61 @@ const SynthesizeSpeechParamsSchema = z
   })
   .strict();
 
+const UpsertAiProviderParamsSchema = z
+  .object({
+    id: z.string().max(80).optional(),
+    provider: z.enum(AI_PROVIDER_VALUES),
+    label: z.string().trim().min(1).max(80).optional(),
+    apiKey: z.string().max(512).optional(),
+    model: z.string().trim().min(1).max(160),
+    baseUrl: z.string().trim().max(320).optional(),
+    apiFormat: z.enum(AI_CUSTOM_FORMAT_VALUES).optional(),
+    enabled: z.boolean().default(true),
+    priority: z.number().int().min(1).max(100).default(10),
+    roleTag: z.enum(AI_ROLE_TAG_VALUES).default("all"),
+  })
+  .strict();
+
+const BulkImportAiKeysParamsSchema = z
+  .object({
+    rawText: z.string().min(4).max(24_000),
+    defaultProvider: z.enum(AI_PROVIDER_VALUES).optional(),
+    defaultModel: z.string().max(160).optional(),
+    roleTag: z.enum(AI_ROLE_TAG_VALUES).default("all"),
+  })
+  .strict();
+
+const DeleteAiProviderParamsSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+  })
+  .strict();
+
+const ToggleAiProviderParamsSchema = z
+  .object({
+    id: z.string().min(1).max(80),
+    enabled: z.boolean().optional(),
+    priority: z.number().int().min(1).max(100).optional(),
+    roleTag: z.enum(AI_ROLE_TAG_VALUES).optional(),
+    model: z.string().trim().min(1).max(160).optional(),
+  })
+  .strict();
+
+const TestAiProviderParamsSchema = z
+  .object({
+    id: z.string().max(80).optional(),
+    provider: z.enum(AI_PROVIDER_VALUES).optional(),
+    label: z.string().max(80).optional(),
+    apiKey: z.string().max(512).optional(),
+    model: z.string().max(160).optional(),
+    baseUrl: z.string().max(320).optional(),
+    apiFormat: z.enum(AI_CUSTOM_FORMAT_VALUES).optional(),
+    enabled: z.boolean().optional(),
+    priority: z.number().int().min(1).max(100).optional(),
+    roleTag: z.enum(AI_ROLE_TAG_VALUES).optional(),
+  })
+  .strict();
+
 const UpdateConfigParamsSchema = z
   .object({
     allowedDirectories: z.array(z.string().min(1)).min(1).optional(),
@@ -409,7 +618,9 @@ const UpdateConfigParamsSchema = z
     hotkey: z.string().trim().min(1).max(40).optional(),
     threads: z.number().int().min(1).max(12).optional(),
     modelFileName: z.string().min(1).max(180).optional(),
-    aiMode: z.enum(["offline", "hybrid"]).optional(),
+    aiMode: z.enum(AI_MODE_VALUES).optional(),
+    routingStrategy: z.enum(AI_ROUTING_STRATEGY_VALUES).optional(),
+    activeProviderEntryId: z.string().max(80).nullable().optional(),
     geminiApiKey: z.string().max(256).optional(),
     ttsMode: z.enum(TTS_MODE_VALUES).optional(),
     activeProfileId: z.string().max(48).nullable().optional(),
@@ -445,6 +656,7 @@ export class AiKuRpcWorker {
   private readonly configPath: string;
   private safeExecutor: SafeExecutor;
   private llmEngine: LocalLlamaEngine;
+  private readonly aiRouter: MultiProviderAiOrchestrator;
   private readonly voiceEngine: OfflineVoiceCloneEngine;
   private readonly skillManager: SkillManager;
   private readonly memoryHub: AiMemoryHub;
@@ -467,6 +679,10 @@ export class AiKuRpcWorker {
     });
     this.llmEngine = new LocalLlamaEngine({
       llmConfig: config.llm,
+    });
+    this.aiRouter = new MultiProviderAiOrchestrator({
+      llmConfig: config.llm,
+      localEngine: this.llmEngine,
     });
     this.voiceEngine = new OfflineVoiceCloneEngine({
       modelsDir: config.llm.modelsDir,
@@ -526,6 +742,15 @@ export class AiKuRpcWorker {
       const result = await this.dispatch(method, params, emitChunk, emitAudio);
       return { id, ok: true, result };
     } catch (error: unknown) {
+      if (error instanceof z.ZodError) {
+        const readable = error.issues
+          .map((iss) => {
+            const field = iss.path.length > 0 ? `${iss.path.join(".")}: ` : "";
+            return `${field}${iss.message}`;
+          })
+          .join("; ");
+        return { id, ok: false, error: readable || "Parameter tidak valid." };
+      }
       const message = error instanceof Error ? error.message : String(error);
       return { id, ok: false, error: message };
     }
@@ -565,7 +790,14 @@ export class AiKuRpcWorker {
           activeDownload: this.activeDownload,
           threads: this.config.llm.threads,
           aiMode: this.config.llm.aiMode,
-          hasGeminiApiKey: Boolean(this.config.llm.geminiApiKey && this.config.llm.geminiApiKey.trim().length > 0),
+          routingStrategy: this.config.llm.routingStrategy,
+          activeProviderEntryId: this.config.llm.activeProviderEntryId ?? null,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+          providerCatalog: PROVIDER_CATALOG,
+          hasCloudProviders: this.aiRouter.hasEnabledCloudProviders(),
+          hasGeminiApiKey:
+            Boolean(this.config.llm.geminiApiKey && this.config.llm.geminiApiKey.trim().length > 0) ||
+            this.aiRouter.hasEnabledCloudProviders(),
           skills: this.skillManager.listSkillSummaries(),
           voiceStatus,
         };
@@ -604,6 +836,13 @@ export class AiKuRpcWorker {
               : undefined
             : this.config.voice.activeProfileId;
 
+        const nextActiveProviderEntryId =
+          parsed.activeProviderEntryId !== undefined
+            ? parsed.activeProviderEntryId && parsed.activeProviderEntryId.trim().length > 0
+              ? parsed.activeProviderEntryId.trim()
+              : undefined
+            : this.config.llm.activeProviderEntryId;
+
         const nextRaw = {
           allowedDirectories: parsed.allowedDirectories ?? this.config.allowedDirectories,
           quarantineDirName: this.config.quarantineDirName,
@@ -619,6 +858,10 @@ export class AiKuRpcWorker {
             modelDownloadUrl: nextModelUrl,
             threads: parsed.threads ?? this.config.llm.threads,
             aiMode: parsed.aiMode ?? this.config.llm.aiMode,
+            routingStrategy: parsed.routingStrategy ?? this.config.llm.routingStrategy,
+            ...(nextActiveProviderEntryId
+              ? { activeProviderEntryId: nextActiveProviderEntryId }
+              : {}),
             ...(nextGeminiKey ? { geminiApiKey: nextGeminiKey } : {}),
           },
           voice: {
@@ -627,6 +870,9 @@ export class AiKuRpcWorker {
             ...(nextActiveProfileId ? { activeProfileId: nextActiveProfileId } : {}),
           },
         };
+        if (parsed.activeProviderEntryId === null || parsed.activeProviderEntryId === "") {
+          delete (nextRaw.llm as { activeProviderEntryId?: string }).activeProviderEntryId;
+        }
         if (parsed.geminiApiKey !== undefined && parsed.geminiApiKey.trim() === "") {
           delete (nextRaw.llm as { geminiApiKey?: string }).geminiApiKey;
         }
@@ -681,7 +927,12 @@ export class AiKuRpcWorker {
             llmConfig: validatedConfig.llm,
           });
           void oldEngine.disposeNow().catch(() => {});
+        } else if (validatedConfig.llm.aiMode === "cloud" && this.llmEngine.isLoaded()) {
+          // Mode Cloud murni: segera bebaskan RAM model GGUF lokal
+          void this.llmEngine.disposeNow().catch(() => {});
         }
+
+        this.aiRouter.updateConfig(validatedConfig.llm, this.llmEngine);
 
         return {
           saved: true,
@@ -704,7 +955,7 @@ export class AiKuRpcWorker {
           targetDir: primarySandbox,
           config: this.config,
           safeExecutor: this.safeExecutor,
-          llmClient: this.llmEngine,
+          llmClient: this.aiRouter,
           enableAi: parsed.enableAi,
         });
         this.storePendingPlan(plan);
@@ -725,7 +976,17 @@ export class AiKuRpcWorker {
           sandboxRoot: primarySandbox,
           duplicateGroupsCount: scan.duplicateGroupsCount,
           oldInstallersCount: scan.oldInstallersCount,
+          reclaimableBytes: scan.reclaimableBytes,
         };
+      }
+
+      case "previewCompareFiles": {
+        const parsed = PreviewCompareFilesParamsSchema.parse(params);
+        return previewCompareSandboxFiles({
+          leftPath: parsed.leftPath,
+          rightPath: parsed.rightPath,
+          pathGuard: this.safeExecutor.getPathGuard(),
+        });
       }
 
       case "executePlan": {
@@ -736,7 +997,14 @@ export class AiKuRpcWorker {
             `Execution Plan "${parsed.planId}" tidak ditemukan atau sudah dieksekusi. Jalankan Preview Dry-Run terlebih dahulu.`
           );
         }
-        const executionResult = await this.safeExecutor.executePlan(plan, { dryRun: false });
+        const selectedSet = parsed.selectedIds ? new Set(parsed.selectedIds) : null;
+        const effectivePlan: ExecutionPlan = selectedSet
+          ? {
+              ...plan,
+              operations: plan.operations.filter((op) => selectedSet.has(op.id)),
+            }
+          : plan;
+        const executionResult = await this.safeExecutor.executePlan(effectivePlan, { dryRun: false });
         this.pendingPlans.delete(parsed.planId);
         invalidateLocalSearchCache();
         return executionResult;
@@ -748,7 +1016,7 @@ export class AiKuRpcWorker {
           query: parsed.query,
           allowedDirectories: this.config.allowedDirectories,
           pathGuard: this.safeExecutor.getPathGuard(),
-          llmClient: this.llmEngine,
+          llmClient: this.aiRouter,
           useAi: parsed.useAi,
         });
         return {
@@ -880,7 +1148,7 @@ export class AiKuRpcWorker {
 
       case "quickTldr": {
         const parsed = QuickTldrParamsSchema.parse(params);
-        return runQuickTldr(parsed.text, this.llmEngine);
+        return runQuickTldr(parsed.text, this.aiRouter);
       }
 
       case "formatClipboard": {
@@ -927,7 +1195,7 @@ export class AiKuRpcWorker {
       case "draftReply": {
         const parsed = DraftReplyParamsSchema.parse(params);
         const prompt = `Buatkan 1 kalimat balasan WhatsApp yang sopan, singkat, dan natural dalam bahasa Indonesia untuk pesan dari "${parsed.sender}": "${parsed.body}". Langsung tulis isi balasannya saja tanpa tanda kutip atau penjelasan.`;
-        const draft = await this.llmEngine.chat({
+        const draft = await this.aiRouter.chat({
           message: prompt,
           history: [],
           sandboxContextSummary: "Tugas membuat draf balasan pesan singkat.",
@@ -1129,7 +1397,7 @@ export class AiKuRpcWorker {
               : parsed.style === "concise"
                 ? "singkat, padat, dan langsung ke inti"
                 : "alami dan luwes";
-        const reply = await this.llmEngine.chat({
+        const reply = await this.aiRouter.chat({
           message: `Terjemahkan dan perhalus teks berikut ke ${langName} dengan gaya ${styleDesc}. Berikan HANYA hasil teks akhirnya saja tanpa tanda kutip dan tanpa penjelasan tambahan:\n\n${parsed.text}`,
           history: [],
           sandboxContextSummary:
@@ -1140,7 +1408,11 @@ export class AiKuRpcWorker {
           maxTokensOverride: 900,
           ...(onStreamChunk ? { onToken: onStreamChunk } : {}),
         });
-        return { result: reply.trim(), aborted: reply.length === 0 };
+        return {
+          result: reply.trim(),
+          aborted: reply.length === 0,
+          meta: this.aiRouter.getLastChatMeta(),
+        };
       }
 
       case "screenRecCapabilities": {
@@ -1160,8 +1432,144 @@ export class AiKuRpcWorker {
           encoderPreference: parsed.encoderPreference,
           targetMode: parsed.targetMode,
           ...(parsed.audioDevice !== undefined ? { audioDevice: parsed.audioDevice } : {}),
+          ...(parsed.rateControl !== undefined ? { rateControl: parsed.rateControl } : {}),
+          ...(parsed.qualityCqp !== undefined ? { qualityCqp: parsed.qualityCqp } : {}),
+          ...(parsed.qualityProfile !== undefined ? { qualityProfile: parsed.qualityProfile } : {}),
+          ...(parsed.displayIndex !== undefined ? { displayIndex: parsed.displayIndex } : {}),
+          ...(parsed.watermarkText !== undefined ? { watermarkText: parsed.watermarkText } : {}),
+          ...(parsed.micGain !== undefined ? { micGain: parsed.micGain } : {}),
+          ...(parsed.desktopAudioDevice !== undefined ? { desktopAudioDevice: parsed.desktopAudioDevice } : {}),
+          ...(parsed.desktopGain !== undefined ? { desktopGain: parsed.desktopGain } : {}),
+          ...(parsed.webcamDevice !== undefined ? { webcamDevice: parsed.webcamDevice } : {}),
+          ...(parsed.webcamPosition !== undefined ? { webcamPosition: parsed.webcamPosition } : {}),
+          ...(parsed.webcamScale !== undefined ? { webcamScale: parsed.webcamScale } : {}),
           ...(parsed.windowTitle !== undefined ? { windowTitle: parsed.windowTitle } : {}),
+          ...(parsed.windowHwnd !== undefined ? { windowHwnd: parsed.windowHwnd } : {}),
+          ...(parsed.maskPath !== undefined ? { maskPath: parsed.maskPath } : {}),
+          zoomMode: parsed.zoomMode,
+          zoomScale: parsed.zoomScale,
+          zoomSpeed: parsed.zoomSpeed,
+          ...(parsed.activeSceneId !== undefined ? { activeSceneId: parsed.activeSceneId } : {}),
+          ...(parsed.openPreview !== undefined ? { openPreview: parsed.openPreview } : {}),
+          ...(parsed.showPreviewInRecord !== undefined ? { showPreviewInRecord: parsed.showPreviewInRecord } : {}),
+          ...(parsed.scenes !== undefined
+            ? {
+                scenes: parsed.scenes.map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  targetMode: s.targetMode,
+                  ...(s.displayIndex !== undefined ? { displayIndex: s.displayIndex } : {}),
+                  ...(s.x !== undefined ? { x: s.x } : {}),
+                  ...(s.y !== undefined ? { y: s.y } : {}),
+                  ...(s.width !== undefined ? { width: s.width } : {}),
+                  ...(s.height !== undefined ? { height: s.height } : {}),
+                  ...(s.windowTitle !== undefined ? { windowTitle: s.windowTitle } : {}),
+                  ...(s.windowHwnd !== undefined ? { windowHwnd: s.windowHwnd } : {}),
+                  ...(s.maskPath !== undefined ? { maskPath: s.maskPath } : {}),
+                  ...(s.zoomMode !== undefined ? { zoomMode: s.zoomMode } : {}),
+                  ...(s.zoomScale !== undefined ? { zoomScale: s.zoomScale } : {}),
+                  ...(s.zoomSpeed !== undefined ? { zoomSpeed: s.zoomSpeed } : {}),
+                })),
+              }
+            : {}),
           ...(parsed.region !== undefined ? { region: parsed.region } : {}),
+        });
+      }
+
+      case "screenRecSetPreview": {
+        const parsed = ScreenRecSetPreviewParamsSchema.parse(params ?? {});
+        return setStudioPreviewWindow({
+          ...(parsed.open !== undefined ? { open: parsed.open } : {}),
+          ...(parsed.showInRecord !== undefined ? { showInRecord: parsed.showInRecord } : {}),
+          ...(parsed.activeSceneId !== undefined ? { activeSceneId: parsed.activeSceneId } : {}),
+          ...(parsed.scenes !== undefined
+            ? {
+                scenes: parsed.scenes.map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  targetMode: s.targetMode,
+                  ...(s.displayIndex !== undefined ? { displayIndex: s.displayIndex } : {}),
+                  ...(s.x !== undefined ? { x: s.x } : {}),
+                  ...(s.y !== undefined ? { y: s.y } : {}),
+                  ...(s.width !== undefined ? { width: s.width } : {}),
+                  ...(s.height !== undefined ? { height: s.height } : {}),
+                  ...(s.windowTitle !== undefined ? { windowTitle: s.windowTitle } : {}),
+                  ...(s.windowHwnd !== undefined ? { windowHwnd: s.windowHwnd } : {}),
+                  ...(s.maskPath !== undefined ? { maskPath: s.maskPath } : {}),
+                  ...(s.zoomMode !== undefined ? { zoomMode: s.zoomMode } : {}),
+                  ...(s.zoomScale !== undefined ? { zoomScale: s.zoomScale } : {}),
+                  ...(s.zoomSpeed !== undefined ? { zoomSpeed: s.zoomSpeed } : {}),
+                })),
+              }
+            : {}),
+        });
+      }
+
+      case "screenRecSelectScene": {
+        const parsed = ScreenRecSelectSceneParamsSchema.parse(params ?? {});
+        return selectStudioScene({
+          sceneId: parsed.sceneId,
+          ...(parsed.scenes !== undefined
+            ? {
+                scenes: parsed.scenes.map((s) => ({
+                  id: s.id,
+                  name: s.name,
+                  targetMode: s.targetMode,
+                  ...(s.displayIndex !== undefined ? { displayIndex: s.displayIndex } : {}),
+                  ...(s.x !== undefined ? { x: s.x } : {}),
+                  ...(s.y !== undefined ? { y: s.y } : {}),
+                  ...(s.width !== undefined ? { width: s.width } : {}),
+                  ...(s.height !== undefined ? { height: s.height } : {}),
+                  ...(s.windowTitle !== undefined ? { windowTitle: s.windowTitle } : {}),
+                  ...(s.windowHwnd !== undefined ? { windowHwnd: s.windowHwnd } : {}),
+                  ...(s.maskPath !== undefined ? { maskPath: s.maskPath } : {}),
+                  ...(s.zoomMode !== undefined ? { zoomMode: s.zoomMode } : {}),
+                  ...(s.zoomScale !== undefined ? { zoomScale: s.zoomScale } : {}),
+                  ...(s.zoomSpeed !== undefined ? { zoomSpeed: s.zoomSpeed } : {}),
+                })),
+              }
+            : {}),
+        });
+      }
+
+      case "screenRecToggleZoom": {
+        const active = typeof params["active"] === "boolean" ? params["active"] : undefined;
+        return toggleNativeScreenRecordZoom(active !== undefined ? { active } : undefined);
+      }
+
+      case "screenRecSnapshot": {
+        const parsed = ScreenRecSnapshotParamsSchema.parse(params);
+        return captureNativeScreenSnapshot({
+          targetMode: parsed.targetMode,
+          drawMouse: parsed.drawMouse,
+          ...(parsed.windowTitle !== undefined ? { windowTitle: parsed.windowTitle } : {}),
+          ...(parsed.windowHwnd !== undefined ? { windowHwnd: parsed.windowHwnd } : {}),
+          ...(parsed.displayIndex !== undefined ? { displayIndex: parsed.displayIndex } : {}),
+          ...(parsed.region !== undefined ? { region: parsed.region } : {}),
+        });
+      }
+
+      case "screenRecPickRegion": {
+        const parsed = ScreenRecPickRegionParamsSchema.parse(params ?? {});
+        return pickNativeScreenRegion(parsed);
+      }
+
+      case "screenRecWgcStart": {
+        const parsed = ScreenRecWgcStartParamsSchema.parse(params);
+        return startWgcRecordingFile(parsed);
+      }
+
+      case "screenRecWgcChunk": {
+        const parsed = ScreenRecWgcChunkParamsSchema.parse(params);
+        return appendWgcRecordingChunk(parsed);
+      }
+
+      case "screenRecWgcFinish": {
+        const parsed = ScreenRecWgcFinishParamsSchema.parse(params);
+        return finishWgcRecordingFile({
+          sessionId: parsed.sessionId,
+          durationMs: parsed.durationMs,
+          ...(parsed.cancel !== undefined ? { cancel: parsed.cancel } : {}),
         });
       }
 
@@ -1200,7 +1608,299 @@ export class AiKuRpcWorker {
         const parsed = ScreenRecFileActionParamsSchema.parse(params);
         return runSavedRecordingAction(parsed);
       }
+
+      case "getAiCatalog": {
+        return {
+          catalog: PROVIDER_CATALOG,
+          aiMode: this.config.llm.aiMode,
+          routingStrategy: this.config.llm.routingStrategy,
+          activeProviderEntryId: this.config.llm.activeProviderEntryId ?? null,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
+
+      case "upsertAiProvider": {
+        const parsed = UpsertAiProviderParamsSchema.parse(params);
+        const meta = getProviderMeta(parsed.provider);
+        const currentPool = normalizeProviderPool(this.config.llm);
+        const existingIdx = parsed.id ? currentPool.findIndex((p) => p.id === parsed.id) : -1;
+        const existing = existingIdx >= 0 ? currentPool[existingIdx] : undefined;
+
+        const effectiveKey =
+          parsed.apiKey !== undefined
+            ? parsed.apiKey.trim() || (existing ? existing.apiKey : "")
+            : existing?.apiKey ?? "";
+
+        if (meta.requiresApiKey && !effectiveKey) {
+          throw new Error(`API Key wajib diisi untuk provider ${meta.name}.`);
+        }
+
+        const entryId =
+          existing?.id ??
+          parsed.id?.trim() ??
+          `pk_${parsed.provider}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const countSameProvider = currentPool.filter((p) => p.provider === parsed.provider).length;
+        const cleanLabel =
+          parsed.label?.trim() ||
+          existing?.label ||
+          `${meta.shortName} #${countSameProvider + 1}`;
+
+        const nextEntry: AiProviderKeyEntry = {
+          id: entryId,
+          provider: parsed.provider,
+          label: cleanLabel,
+          apiKey: effectiveKey,
+          model: parsed.model.trim(),
+          ...(parsed.baseUrl && parsed.baseUrl.trim().length > 0
+            ? { baseUrl: parsed.baseUrl.trim() }
+            : existing?.baseUrl && parsed.baseUrl === undefined
+              ? { baseUrl: existing.baseUrl }
+              : {}),
+          ...(parsed.apiFormat
+            ? { apiFormat: parsed.apiFormat }
+            : existing?.apiFormat
+              ? { apiFormat: existing.apiFormat }
+              : {}),
+          enabled: parsed.enabled,
+          priority: parsed.priority,
+          roleTag: parsed.roleTag,
+        };
+
+        const nextPool = [...currentPool];
+        if (existingIdx >= 0) {
+          nextPool[existingIdx] = nextEntry;
+        } else {
+          if (nextPool.length >= 60) {
+            throw new Error("Batas maksimal 60 API Key di dalam pool telah tercapai.");
+          }
+          nextPool.push(nextEntry);
+        }
+
+        // Jika sebelumnya mode "offline" dan pengguna baru menambahkan API Key pertamanya, alihkan ke "hybrid" otomatis
+        const nextMode =
+          this.config.llm.aiMode === "offline" && existingIdx < 0 && nextEntry.enabled
+            ? "hybrid"
+            : this.config.llm.aiMode;
+
+        await this.persistLlmPoolUpdate(nextPool, nextMode);
+        return {
+          saved: true,
+          entryId,
+          aiMode: this.config.llm.aiMode,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
+
+      case "bulkImportAiKeys": {
+        const parsed = BulkImportAiKeysParamsSchema.parse(params);
+        const rawTokens = parsed.rawText
+          .split(/[\r\n,;]+/)
+          .map((line) => line.trim())
+          .filter((line) => line.length >= 8 && !line.startsWith("#") && !line.startsWith("//"));
+
+        if (rawTokens.length === 0) {
+          throw new Error("Tidak ditemukan API Key valid pada teks yang ditempel.");
+        }
+
+        const currentPool = normalizeProviderPool(this.config.llm);
+        const nextPool = [...currentPool];
+        let addedCount = 0;
+        let skippedDuplicate = 0;
+
+        for (const rawLine of rawTokens) {
+          if (nextPool.length >= 60) break;
+
+          // Dukung format "Label | API_KEY" atau "provider:API_KEY" maupun langsung "API_KEY"
+          let customLabel = "";
+          let explicitProv: z.infer<typeof UpsertAiProviderParamsSchema>["provider"] | undefined;
+          let candidateKey = rawLine;
+
+          if (rawLine.includes("|")) {
+            const parts = rawLine.split("|").map((s) => s.trim());
+            if (parts[0] && parts[1]) {
+              customLabel = parts[0].slice(0, 60);
+              candidateKey = parts[1];
+            }
+          } else {
+            const prefixMatch = rawLine.match(/^([a-z0-9_-]{3,16})\s*:\s*(\S{10,})$/i);
+            if (prefixMatch?.[1] && prefixMatch[2]) {
+              const maybeProv = prefixMatch[1].toLowerCase();
+              if ((AI_PROVIDER_VALUES as readonly string[]).includes(maybeProv)) {
+                explicitProv = maybeProv as z.infer<typeof UpsertAiProviderParamsSchema>["provider"];
+                candidateKey = prefixMatch[2].trim();
+              }
+            }
+          }
+
+          if (nextPool.some((p) => p.apiKey.trim() === candidateKey)) {
+            skippedDuplicate += 1;
+            continue;
+          }
+
+          const detected = detectProviderFromApiKey(candidateKey);
+          const provider = explicitProv ?? parsed.defaultProvider ?? detected.provider;
+          const meta = getProviderMeta(provider);
+          const model =
+            parsed.defaultModel?.trim() ||
+            (explicitProv || parsed.defaultProvider
+              ? meta.models[0]?.id ?? detected.defaultModel
+              : detected.defaultModel);
+
+          const sameCount = nextPool.filter((p) => p.provider === provider).length;
+          nextPool.push({
+            id: `pk_${provider}_${Date.now().toString(36)}_${addedCount}_${Math.random().toString(36).slice(2, 5)}`,
+            provider,
+            label: customLabel || `${meta.shortName} #${sameCount + 1}`,
+            apiKey: candidateKey,
+            model,
+            enabled: true,
+            priority: Math.min(100, 10 + nextPool.length * 2),
+            roleTag: parsed.roleTag,
+          });
+          addedCount += 1;
+        }
+
+        const nextMode =
+          addedCount > 0 && this.config.llm.aiMode === "offline"
+            ? "hybrid"
+            : this.config.llm.aiMode;
+
+        // Bila ada > 1 API Key baru dikombinasikan dan strategi masih default priority, pertahankan strategi user
+        await this.persistLlmPoolUpdate(nextPool, nextMode);
+        return {
+          addedCount,
+          skippedDuplicate,
+          aiMode: this.config.llm.aiMode,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
+
+      case "deleteAiProvider": {
+        const parsed = DeleteAiProviderParamsSchema.parse(params);
+        const currentPool = normalizeProviderPool(this.config.llm);
+        const nextPool = currentPool.filter((p) => p.id !== parsed.id);
+        const clearLegacyGemini = parsed.id === "legacy_gemini_default";
+        await this.persistLlmPoolUpdate(nextPool, this.config.llm.aiMode, clearLegacyGemini);
+        return {
+          deleted: true,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
+
+      case "toggleAiProvider": {
+        const parsed = ToggleAiProviderParamsSchema.parse(params);
+        const currentPool = normalizeProviderPool(this.config.llm);
+        const idx = currentPool.findIndex((p) => p.id === parsed.id);
+        if (idx < 0) {
+          throw new Error("Entri provider AI tidak ditemukan.");
+        }
+        const target = currentPool[idx]!;
+        const updated: AiProviderKeyEntry = {
+          ...target,
+          ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
+          ...(parsed.priority !== undefined ? { priority: parsed.priority } : {}),
+          ...(parsed.roleTag !== undefined ? { roleTag: parsed.roleTag } : {}),
+          ...(parsed.model !== undefined ? { model: parsed.model } : {}),
+        };
+        const nextPool = [...currentPool];
+        nextPool[idx] = updated;
+        await this.persistLlmPoolUpdate(nextPool, this.config.llm.aiMode);
+        return {
+          updated: true,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
+
+      case "testAiProvider": {
+        const parsed = TestAiProviderParamsSchema.parse(params);
+        const currentPool = normalizeProviderPool(this.config.llm);
+        let entryToTest: AiProviderKeyEntry | undefined;
+
+        if (parsed.id) {
+          const found = currentPool.find((p) => p.id === parsed.id);
+          if (found) {
+            entryToTest = {
+              ...found,
+              ...(parsed.provider ? { provider: parsed.provider } : {}),
+              ...(parsed.apiKey && parsed.apiKey.trim() ? { apiKey: parsed.apiKey.trim() } : {}),
+              ...(parsed.model && parsed.model.trim() ? { model: parsed.model.trim() } : {}),
+              ...(parsed.baseUrl && parsed.baseUrl.trim() ? { baseUrl: parsed.baseUrl.trim() } : {}),
+              ...(parsed.apiFormat ? { apiFormat: parsed.apiFormat } : {}),
+            };
+          }
+        }
+
+        if (!entryToTest) {
+          if (!parsed.provider) {
+            throw new Error("Pilih provider AI yang akan diuji.");
+          }
+          const meta = getProviderMeta(parsed.provider);
+          entryToTest = {
+            id: parsed.id || "draft_test",
+            provider: parsed.provider,
+            label: parsed.label?.trim() || meta.shortName,
+            apiKey: parsed.apiKey?.trim() ?? "",
+            model: parsed.model?.trim() || meta.models[0]?.id || "gpt-4o-mini",
+            ...(parsed.baseUrl && parsed.baseUrl.trim() ? { baseUrl: parsed.baseUrl.trim() } : {}),
+            ...(parsed.apiFormat ? { apiFormat: parsed.apiFormat } : {}),
+            enabled: parsed.enabled ?? true,
+            priority: parsed.priority ?? 10,
+            roleTag: parsed.roleTag ?? "all",
+          };
+        }
+
+        const testRes = await this.aiRouter.testProviderEntry(entryToTest);
+        return {
+          ...testRes,
+          providers: this.aiRouter.listMaskedProviderSummaries(),
+        };
+      }
     }
+  }
+
+  private async persistLlmPoolUpdate(
+    nextPool: AiProviderKeyEntry[],
+    nextAiMode: AppConfig["llm"]["aiMode"],
+    clearLegacyGemini: boolean = false
+  ): Promise<void> {
+    const cleanPool = nextPool.filter((p) => p.id !== "legacy_gemini_default");
+    const migratedLegacy = nextPool.find((p) => p.id === "legacy_gemini_default");
+    if (migratedLegacy && !clearLegacyGemini) {
+      cleanPool.push({
+        ...migratedLegacy,
+        id: `pk_gemini_${Date.now().toString(36)}`,
+      });
+    }
+
+    const activePinValid =
+      this.config.llm.activeProviderEntryId &&
+      cleanPool.some((p) => p.id === this.config.llm.activeProviderEntryId);
+
+    const nextLlm: AppConfig["llm"] = {
+      modelsDir: this.config.llm.modelsDir,
+      modelFileName: this.config.llm.modelFileName,
+      modelDownloadUrl: this.config.llm.modelDownloadUrl,
+      threads: this.config.llm.threads,
+      contextSize: this.config.llm.contextSize,
+      aiMode: nextAiMode,
+      routingStrategy: this.config.llm.routingStrategy,
+      providers: cleanPool,
+      ...(activePinValid && this.config.llm.activeProviderEntryId
+        ? { activeProviderEntryId: this.config.llm.activeProviderEntryId }
+        : {}),
+    };
+
+    const nextConfig: AppConfig = {
+      ...this.config,
+      llm: nextLlm,
+    };
+
+    const tempPath = `${this.configPath}.tmp-${process.pid}-${Date.now()}`;
+    await fs.writeFile(tempPath, JSON.stringify(nextConfig, null, 2) + "\n", "utf8");
+    await fs.rename(tempPath, this.configPath);
+    this.config = nextConfig;
+    this.aiRouter.updateConfig(nextConfig.llm, this.llmEngine);
   }
 
   private async buildPersonalLiveContext(
@@ -1409,6 +2109,111 @@ export class AiKuRpcWorker {
       alreadyExecutedDesktopAction = true;
     }
 
+    // 4b. Kontrol Sistem Windows Langsung via Chat/Voice (Volume, Mute, Kecerahan, Kunci Layar, Mode Gelap, Screenshot)
+    if (!toolObservation) {
+      const recentChatText = input.history
+        .slice(-4)
+        .map((t) => t.content.toLowerCase())
+        .join(" ");
+      const mentionsVolumeExplicit = /\b(volume|vol\b|suara|audio|speaker|suaranya|volumenya)\b/.test(lower);
+      const mentionsBrightnessExplicit = /\b(kecerahan|brightness|cahaya\s+layar|terang(?:kan)?\s+layar|redup(?:kan)?\s+layar)\b/.test(lower);
+      const recentMentionsVolume = /\b(volume|suara|audio|speaker|mute|bisu)\b/.test(recentChatText);
+      const recentMentionsBrightness = /\b(kecerahan|brightness|layar)\b/.test(recentChatText);
+
+      // Deteksi target angka persentase (mis. "atur ke 50%", "volume 30", "jadi 75%", "ke setengah")
+      const pctMatch =
+        lower.match(/(?:ke|jadi|set|atur(?:\s+\w+){0,2}|volume|vol|suara|kecerahan|brightness)\s+(\d{1,3})\s*%?/i) ??
+        lower.match(/\b(\d{1,3})\s*%/);
+      const rawTargetPct = pctMatch?.[1]
+        ? Number.parseInt(pctMatch[1], 10)
+        : /\b(setengah|separuh)\b/.test(lower)
+          ? 50
+          : /\b(penuh|maksimal|max|full)\b/.test(lower)
+            ? 100
+            : null;
+      const validTargetPct =
+        rawTargetPct !== null && Number.isFinite(rawTargetPct) && rawTargetPct >= 0 && rawTargetPct <= 100
+          ? rawTargetPct
+          : null;
+
+      const isMuteCmd =
+        /\b(mute|bisukan|senyapkan|matikan\s+suara|diamkan\s+suara|volume\s+0)\b/.test(lower) &&
+        !/\bunmute\b/.test(lower);
+      const isUnmuteCmd = /\b(unmute|nyalakan\s+suara|hidupkan\s+suara|aktifkan\s+suara)\b/.test(lower);
+      const isVolUpCmd = mentionsVolumeExplicit && /\b(naik(?:kan)?|besar(?:kan)?|tambah|keras(?:kan)?|up|lebih\s+keras)\b/.test(lower);
+      const isVolDownCmd = mentionsVolumeExplicit && /\b(turun(?:kan)?|kecil(?:kan)?|kurang(?:i)?|pelan(?:kan)?|down|lebih\s+pelan)\b/.test(lower);
+      const isBrightUpCmd = mentionsBrightnessExplicit && /\b(naik(?:kan)?|terang(?:kan)?|tambah|lebih\s+terang)\b/.test(lower);
+      const isBrightDownCmd = mentionsBrightnessExplicit && /\b(turun(?:kan)?|redup(?:kan)?|gelap(?:kan)?|kurang(?:i)?|lebih\s+redup)\b/.test(lower);
+
+      const isFollowUpPercentControl =
+        validTargetPct !== null &&
+        !mentionsVolumeExplicit &&
+        !mentionsBrightnessExplicit &&
+        /\b(atur|ubah|set|coba|turun(?:kan)?|naik(?:kan)?|kecil(?:kan)?|jadi|ke\s+\d)\b/.test(lower);
+
+      if (isMuteCmd) {
+        const res = await this.telemetryService.executeControl({ action: "SET_VOLUME", value: 0 });
+        toolObservation = res.ok
+          ? `Volume sistem Windows sudah benar-benar dimatikan (Mute / 0%).`
+          : `Gagal membisukan volume Windows: ${res.message}`;
+        alreadyExecutedDesktopAction = true;
+      } else if (isUnmuteCmd) {
+        const cur = this.telemetryService.getSnapshot().volumePercent;
+        const target = cur > 5 ? cur : 50;
+        const res = await this.telemetryService.executeControl({ action: "SET_VOLUME", value: target });
+        toolObservation = res.ok
+          ? `Suara Windows sudah dinyalakan kembali pada volume ${res.value ?? target}%.`
+          : `Gagal menyalakan suara Windows: ${res.message}`;
+        alreadyExecutedDesktopAction = true;
+      } else if (
+        (mentionsVolumeExplicit && validTargetPct !== null) ||
+        (isFollowUpPercentControl && recentMentionsVolume)
+      ) {
+        const res = await this.telemetryService.executeControl({
+          action: "SET_VOLUME",
+          value: validTargetPct!,
+        });
+        toolObservation = res.ok
+          ? `Volume master Windows sudah benar-benar diubah langsung lewat Windows CoreAudio ke ${res.value ?? validTargetPct}%.`
+          : `Gagal mengubah volume Windows ke ${validTargetPct}%: ${res.message}`;
+        alreadyExecutedDesktopAction = true;
+      } else if (isVolUpCmd || isVolDownCmd) {
+        const cur = this.telemetryService.getSnapshot().volumePercent;
+        const next = Math.max(0, Math.min(100, cur + (isVolUpCmd ? 15 : -15)));
+        const res = await this.telemetryService.executeControl({ action: "SET_VOLUME", value: next });
+        toolObservation = res.ok
+          ? `Volume Windows sudah ${isVolUpCmd ? "dinaikkan" : "diturunkan"} langsung ke ${res.value ?? next}%.`
+          : `Gagal mengubah volume Windows: ${res.message}`;
+        alreadyExecutedDesktopAction = true;
+      } else if (
+        (mentionsBrightnessExplicit && validTargetPct !== null) ||
+        (isFollowUpPercentControl && recentMentionsBrightness)
+      ) {
+        const res = await this.telemetryService.executeControl({
+          action: "SET_BRIGHTNESS",
+          value: Math.max(5, validTargetPct!),
+        });
+        toolObservation = `Kecerahan layar Windows sudah diatur langsung ke ${res.value ?? validTargetPct}%.`;
+        alreadyExecutedDesktopAction = true;
+      } else if (isBrightUpCmd || isBrightDownCmd) {
+        const res = await this.telemetryService.executeControl({ action: "CYCLE_BRIGHTNESS" });
+        toolObservation = `${res.message}.`;
+        alreadyExecutedDesktopAction = true;
+      } else if (/\b(kunci\s+layar|lock\s+screen|lock\s+laptop|lock\s+pc)\b/.test(lower)) {
+        await this.telemetryService.executeControl({ action: "LOCK_SCREEN" });
+        toolObservation = "Layar Windows sudah dikunci.";
+        alreadyExecutedDesktopAction = true;
+      } else if (/\b(ambil\s+screenshot|tangkap\s+layar|snipping\s+tool)\b/.test(lower)) {
+        await this.telemetryService.executeControl({ action: "TAKE_SCREENSHOT" });
+        toolObservation = "Alat tangkapan layar Windows (Snipping) sudah dibuka.";
+        alreadyExecutedDesktopAction = true;
+      } else if (/\b(toggle\s+dark\s+mode|ganti\s+mode\s+gelap|ubah\s+mode\s+gelap|mode\s+terang\s+windows)\b/.test(lower)) {
+        const res = await this.telemetryService.executeControl({ action: "TOGGLE_DARK_MODE" });
+        toolObservation = `${res.message}.`;
+        alreadyExecutedDesktopAction = true;
+      }
+    }
+
     // 5. Catatan Cepat Pribadi (Tambah / Hapus / Lihat)
     if (!toolObservation) {
       const addNoteMatch = input.message.trim().match(/^(?:catat|simpan\s+catatan|note)\s*:?\s+(.+)$/i);
@@ -1568,46 +2373,63 @@ export class AiKuRpcWorker {
       }
     }
 
-    // 9. Hybrid Smart Routing:
-    //    Jika pengguna menjalankan model besar (Qwen 3B+), pertahankan koding, esai panjang, dan aksi agentik 100% di Qwen 3B lokal!
-    //    Hanya gunakan Gemini Cloud jika pengguna butuh pencarian web terkini (enableWebSearch) atau mengetik /gemini.
+    // 9. Multi-Provider & Local AI Smart Routing + Slash Command Override:
+    //    Mendukung /local, /cloud, /ensemble, /gemini, /openai, /claude, /groq, /deepseek, /openrouter, /perplexity, /grok, /mistral, /ollama
     const isPersonalOrFollowUpTopic =
       Boolean(toolObservation) ||
       /\b(folder|file|berkas|desktop|sandbox|laptop|spek|ram|cpu|catatan|timer|pengingat|salah\s+satu|itu\s+apa|namanya\s+apa|yang\s+tadi|ukurannya|buka|jalankan|terminal|powershell|cmd|volume|brightness|kecerahan|screenshot|buatkan\s+file|simpan\s+ke)\b/.test(
         lower
       );
 
-    const routing = classifyCloudRouting(input.message);
-    const geminiKey = this.config.llm.geminiApiKey?.trim();
-    const isExplicitGemini = /^(?:\/gemini|tanya\s+gemini|gemini)\b/i.test(input.message.trim());
-    const allowCloudRoute = this.llmEngine.isLargeCapableModel()
-      ? routing.enableWebSearch || isExplicitGemini
-      : routing.useGemini;
+    let effectiveRouteOverride: EngineRouteOverride = "auto";
+    if (input.engineOverride && input.engineOverride.trim()) {
+      const rawOv = input.engineOverride.trim();
+      if (
+        rawOv === "auto" ||
+        rawOv === "local" ||
+        rawOv === "cloud" ||
+        rawOv === "hybrid" ||
+        rawOv === "ensemble" ||
+        rawOv.startsWith("entry:") ||
+        rawOv.startsWith("provider:")
+      ) {
+        effectiveRouteOverride = rawOv as EngineRouteOverride;
+      }
+    }
 
-    if (!isPersonalOrFollowUpTopic && this.config.llm.aiMode === "hybrid" && geminiKey && allowCloudRoute) {
-      try {
-        const cloudRes = await askGeminiCloud({
-          apiKey: geminiKey,
-          prompt: routing.cleanedPrompt,
-          history: input.history.slice(-6),
-          enableWebSearch: routing.enableWebSearch,
-        });
-        const sourceLines =
-          cloudRes.sources.length > 0
-            ? `\n\n**Sumber Web:**\n${cloudRes.sources.map((s) => `• ${s.title} (${s.url})`).join("\n")}`
-            : "";
-        return {
-          reply: `${cloudRes.reply}${sourceLines}`,
-          attachment: null,
-        };
-      } catch {
-        // Fallback otomatis ke model AI lokal jika offline / kuota habis
+    let cleanedPromptMessage = input.message;
+    const slashRouteMatch = input.message
+      .trim()
+      .match(
+        /^\/(local|lokal|offline|cloud|api|ensemble|combine|gemini|openai|claude|anthropic|groq|openrouter|deepseek|mistral|xai|grok|perplexity|cerebras|together|ollama|lmstudio)\s+([\s\S]+)$/i
+      );
+    if (slashRouteMatch?.[1] && slashRouteMatch[2]) {
+      const cmd = slashRouteMatch[1].toLowerCase();
+      cleanedPromptMessage = slashRouteMatch[2].trim();
+      if (cmd === "local" || cmd === "lokal" || cmd === "offline") {
+        effectiveRouteOverride = "local";
+      } else if (cmd === "cloud" || cmd === "api") {
+        effectiveRouteOverride = "cloud";
+      } else if (cmd === "ensemble" || cmd === "combine") {
+        effectiveRouteOverride = "ensemble";
+      } else if (cmd === "claude") {
+        effectiveRouteOverride = "provider:anthropic";
+      } else if (cmd === "grok") {
+        effectiveRouteOverride = "provider:xai";
+      } else {
+        effectiveRouteOverride = `provider:${cmd as z.infer<typeof UpsertAiProviderParamsSchema>["provider"]}`;
+      }
+    } else if (/^(?:tanya\s+gemini|gemini\s*:)\s+(.+)$/i.test(input.message.trim())) {
+      const gm = input.message.trim().match(/^(?:tanya\s+gemini|gemini\s*:)\s+(.+)$/i);
+      if (gm?.[1]) {
+        cleanedPromptMessage = gm[1].trim();
+        effectiveRouteOverride = "provider:gemini";
       }
     }
 
     // 9b. Cocokkan Custom Skills (SKILL.md) + Live Web Search Real-Time di Latar Belakang
-    const skillMatch = this.skillManager.matchSkillsForMessage(input.message);
-    const effectiveUserPrompt = skillMatch.cleanedMessage || input.message;
+    const skillMatch = this.skillManager.matchSkillsForMessage(cleanedPromptMessage);
+    const effectiveUserPrompt = skillMatch.cleanedMessage || cleanedPromptMessage;
 
     //     Menangani pertanyaan info terkini, riset/research, skill research, maupun pertanyaan lanjutan seperti "coba bacain"
     const asksToReadPreviousWeb =
@@ -1748,11 +2570,25 @@ export class AiKuRpcWorker {
     // Mode Voice (streamVoice) WAJIB OFF agar langsung menjawab cepat; Mode Chat mengikuti toggle pengguna!
     const effectiveThinking = Boolean(input.enableThinking) && !input.streamVoice;
 
-    const rawReply = await this.llmEngine.chat({
-      message: input.message,
+    // Jika pertanyaan sangat personal mengenai file/sandbox lokal dan mode adalah hybrid tanpa override eksplisit cloud, utamakan lokal
+    if (
+      effectiveRouteOverride === "auto" &&
+      isPersonalOrFollowUpTopic &&
+      this.config.llm.aiMode === "hybrid"
+    ) {
+      const localDownloaded = await isModelDownloaded(this.config.llm);
+      if (localDownloaded) {
+        effectiveRouteOverride = "local";
+      }
+    }
+
+    const rawReply = await this.aiRouter.chat({
+      message: effectiveUserPrompt,
       history: input.history,
       liveContext,
       enableThinking: effectiveThinking,
+      engineOverride: effectiveRouteOverride,
+      enableWebSearch: Boolean(skillMatch.shouldRunWebSearch || needsLiveWebInfo(effectiveUserPrompt)),
       ...(filteredStreamCallback ? { onToken: filteredStreamCallback } : {}),
     });
 
@@ -1917,10 +2753,16 @@ export class AiKuRpcWorker {
       }
     }
 
-    // Rekam percakapan AI lokal ke Unified AI Memory Hub untuk Live Wallpaper Graph
+    // Rekam percakapan AI ke Unified AI Memory Hub untuk Live Wallpaper Graph
+    const chatMeta = this.aiRouter.getLastChatMeta();
     if (cleanReply.length > 0) {
       this.memoryHub.ingest({
-        source: "aiku-local",
+        source:
+          chatMeta?.engineKind === "local"
+            ? "aiku-local"
+            : chatMeta?.provider === "gemini"
+              ? "gemini-web"
+              : "custom",
         prompt: input.message,
         answer: thinkingText ? `${thinkingText.slice(0, 600)}\n${cleanReply}` : cleanReply,
       });
@@ -1929,6 +2771,7 @@ export class AiKuRpcWorker {
     return {
       reply: cleanReply || "Siap, sudah langsung dijalankan!",
       ...(thinkingText ? { thinking: thinkingText, thinkingDurationSec: thinkingDurationSec ?? 1 } : {}),
+      ...(chatMeta ? { meta: chatMeta } : {}),
       attachment: pendingAttachment,
     };
   }
@@ -1987,25 +2830,61 @@ export class AiKuRpcWorker {
       }
     }
 
-    // 3. Mode AI: Offline vs Hybrid (Non-Sensitif)
-    if (/\b(mode\s+ai|mode\s+hybrid|mode\s+offline|full\s+offline|100%\s+offline)\b/.test(lower)) {
-      const nextMode: "offline" | "hybrid" =
-        /\b(offline|matikan\s+hybrid)\b/.test(lower) ? "offline" : "hybrid";
+    // 3. Mode AI: Offline vs Cloud API Pool vs Hybrid + Strategi Kombinasi (Non-Sensitif)
+    if (
+      /\b(mode\s+ai|mode\s+hybrid|mode\s+offline|mode\s+cloud|mode\s+api|full\s+offline|100%\s+offline)\b/.test(
+        lower
+      )
+    ) {
+      const nextMode: "offline" | "cloud" | "hybrid" = /\b(offline|matikan\s+hybrid)\b/.test(lower)
+        ? "offline"
+        : /\b(cloud|api\s+only|full\s+api)\b/.test(lower)
+          ? "cloud"
+          : "hybrid";
       await this.dispatch("updateConfig", { aiMode: nextMode });
       return {
         reply:
           nextMode === "hybrid"
-            ? "Mode AI berhasil diatur ke **Hybrid (Model Lokal + Gemini Cloud untuk riset/soal sulit)**."
-            : "Mode AI berhasil diatur ke **100% Offline (Hanya Model Lokal di Laptop)**.",
+            ? "Mode AI berhasil diatur ke **Hybrid (Kombinasi AI Lokal + Multi-Provider API Pool)**."
+            : nextMode === "cloud"
+              ? "Mode AI berhasil diatur ke **Cloud API Pool Murni (Multi-Provider, 0 MB RAM Lokal)**."
+              : "Mode AI berhasil diatur ke **100% Offline (Hanya Model Lokal di Laptop)**.",
         attachment: {
           type: "setting_applied",
           setting: "aiMode",
           value: nextMode,
-          notifTitle: `Mode AI: ${nextMode === "hybrid" ? "Hybrid Cloud" : "100% Offline"}`,
+          notifTitle: `Mode AI: ${
+            nextMode === "hybrid" ? "Hybrid Multi-AI" : nextMode === "cloud" ? "Cloud API Pool" : "100% Offline"
+          }`,
           notifSub:
             nextMode === "hybrid"
-              ? "Lokal untuk tugas cepat + Gemini untuk riset web"
-              : "Seluruh pemrosesan 100% lokal tanpa internet",
+              ? "Kombinasi cerdas AI Lokal + Pool API Key"
+              : nextMode === "cloud"
+                ? "Menggunakan antrean Multi-Provider API Key"
+                : "Seluruh pemrosesan 100% lokal tanpa internet",
+        },
+      };
+    }
+
+    if (/\b(strategi\s+ai|routing\s+ai|mode\s+ensemble|round\s*robin|rotasi\s+api)\b/.test(lower)) {
+      const nextStrat: "priority" | "round_robin" | "smart_task" | "ensemble" = /\b(ensemble|konsensus)\b/.test(
+        lower
+      )
+        ? "ensemble"
+        : /\b(round\s*robin|rotasi)\b/.test(lower)
+          ? "round_robin"
+          : /\b(smart|tugas)\b/.test(lower)
+            ? "smart_task"
+            : "priority";
+      await this.dispatch("updateConfig", { routingStrategy: nextStrat });
+      return {
+        reply: `Strategi kombinasi Multi-API berhasil diubah ke **${nextStrat}**.`,
+        attachment: {
+          type: "setting_applied",
+          setting: "routingStrategy",
+          value: nextStrat,
+          notifTitle: `Strategi API: ${nextStrat}`,
+          notifSub: "Diterapkan ke seluruh API Key di Pool",
         },
       };
     }

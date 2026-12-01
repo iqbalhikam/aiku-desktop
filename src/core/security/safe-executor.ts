@@ -155,6 +155,24 @@ export class SafeExecutor {
       );
       reservedDestinations.add(this.normalizeKey(resolvedPath));
 
+      let sizeBytes = proposal.sizeBytes;
+      if (sizeBytes === undefined) {
+        try {
+          const st = await fs.stat(validatedSource);
+          sizeBytes = st.size;
+        } catch {}
+      }
+
+      const inferredKind =
+        proposal.issueKind ??
+        (proposal.origin === "HYGIENE_QUARANTINE"
+          ? proposal.duplicateOf
+            ? "DUPLICATE"
+            : "OLD_INSTALLER"
+          : proposal.action === "RENAME"
+            ? "SMART_RENAME"
+            : "ORGANIZE_CATEGORY");
+
       operations.push({
         id: crypto.randomUUID(),
         action: proposal.action,
@@ -163,6 +181,11 @@ export class SafeExecutor {
         reason: proposal.reason,
         origin: proposal.origin,
         autoRenamed,
+        issueKind: inferredKind,
+        ...(sizeBytes !== undefined ? { sizeBytes } : {}),
+        ...(proposal.duplicateOf ? { duplicateOf: proposal.duplicateOf } : {}),
+        ...(proposal.groupKey ? { groupKey: proposal.groupKey } : {}),
+        ...(proposal.ageDays !== undefined ? { ageDays: proposal.ageDays } : {}),
       });
     }
 

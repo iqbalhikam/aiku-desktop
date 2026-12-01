@@ -50,6 +50,14 @@ export const SearchFilterSchema = z
 
 export type SearchFilter = z.infer<typeof SearchFilterSchema>;
 
+export const OperationIssueKindSchema = z.enum([
+  "DUPLICATE",
+  "OLD_INSTALLER",
+  "ORGANIZE_CATEGORY",
+  "SMART_RENAME",
+]);
+export type OperationIssueKind = z.infer<typeof OperationIssueKindSchema>;
+
 /**
  * Proposal operasi sebelum divalidasi oleh SafeExecutor.
  */
@@ -60,6 +68,11 @@ export const FileOperationProposalSchema = z
     destination: z.string().min(1),
     reason: z.string().min(1).max(300),
     origin: z.enum(["FAST_PATH", "AI_CATEGORIZER", "HYGIENE_QUARANTINE"]),
+    issueKind: OperationIssueKindSchema.optional(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+    duplicateOf: z.string().min(1).optional(),
+    groupKey: z.string().min(1).max(80).optional(),
+    ageDays: z.number().int().nonnegative().optional(),
   })
   .strict();
 
@@ -77,6 +90,11 @@ export const PlannedOperationSchema = z
     reason: z.string().min(1).max(300),
     origin: z.enum(["FAST_PATH", "AI_CATEGORIZER", "HYGIENE_QUARANTINE"]),
     autoRenamed: z.boolean(),
+    issueKind: OperationIssueKindSchema.optional(),
+    sizeBytes: z.number().int().nonnegative().optional(),
+    duplicateOf: z.string().min(1).optional(),
+    groupKey: z.string().min(1).max(80).optional(),
+    ageDays: z.number().int().nonnegative().optional(),
   })
   .strict();
 

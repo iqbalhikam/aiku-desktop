@@ -1,6 +1,69 @@
 import path from "node:path";
 import { z } from "zod";
 
+export const AI_PROVIDER_VALUES = [
+  "gemini",
+  "openai",
+  "anthropic",
+  "groq",
+  "openrouter",
+  "deepseek",
+  "mistral",
+  "xai",
+  "together",
+  "fireworks",
+  "cerebras",
+  "cohere",
+  "perplexity",
+  "nvidia",
+  "github",
+  "ollama",
+  "lmstudio",
+  "custom",
+] as const;
+
+export type AiProviderType = (typeof AI_PROVIDER_VALUES)[number];
+
+export const AI_ROUTING_STRATEGY_VALUES = [
+  "priority",
+  "round_robin",
+  "smart_task",
+  "ensemble",
+] as const;
+
+export type AiRoutingStrategy = (typeof AI_ROUTING_STRATEGY_VALUES)[number];
+
+export const AI_MODE_VALUES = ["offline", "cloud", "hybrid"] as const;
+export type AiEngineMode = (typeof AI_MODE_VALUES)[number];
+
+export const AI_ROLE_TAG_VALUES = ["all", "fast", "coding", "research"] as const;
+export type AiRoleTag = (typeof AI_ROLE_TAG_VALUES)[number];
+
+export const AI_CUSTOM_FORMAT_VALUES = ["openai", "anthropic", "gemini"] as const;
+export type AiCustomApiFormat = (typeof AI_CUSTOM_FORMAT_VALUES)[number];
+
+export const AiProviderKeyEntrySchema = z
+  .object({
+    id: z
+      .string()
+      .min(2)
+      .max(80)
+      .regex(/^[a-zA-Z0-9_.:-]+$/, "ID provider hanya boleh berisi huruf, angka, _, ., :, atau -."),
+    provider: z.enum(AI_PROVIDER_VALUES),
+    label: z.string().trim().min(1).max(80),
+    apiKey: z.string().max(512).default(""),
+    model: z.string().trim().min(1).max(160),
+    baseUrl: z.string().trim().url().max(320).optional(),
+    apiFormat: z.enum(AI_CUSTOM_FORMAT_VALUES).optional(),
+    customHeaders: z.record(z.string().max(256)).optional(),
+    enabled: z.boolean().default(true),
+    priority: z.number().int().min(1).max(100).default(10),
+    roleTag: z.enum(AI_ROLE_TAG_VALUES).default("all"),
+  })
+  .strict();
+
+export type AiProviderKeyEntry = z.infer<typeof AiProviderKeyEntrySchema>;
+
 export const LlmConfigSchema = z
   .object({
     modelsDir: z.string().min(1).default("./models"),
@@ -13,7 +76,10 @@ export const LlmConfigSchema = z
       ),
     threads: z.number().int().min(1).max(12).default(4),
     contextSize: z.number().int().min(512).max(4096).default(2048),
-    aiMode: z.enum(["offline", "hybrid"]).default("hybrid"),
+    aiMode: z.enum(AI_MODE_VALUES).default("hybrid"),
+    routingStrategy: z.enum(AI_ROUTING_STRATEGY_VALUES).default("priority"),
+    activeProviderEntryId: z.string().max(80).optional(),
+    providers: z.array(AiProviderKeyEntrySchema).max(60).default([]),
     geminiApiKey: z.string().max(256).optional(),
   })
   .strict();

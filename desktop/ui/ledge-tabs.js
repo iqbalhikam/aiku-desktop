@@ -220,7 +220,7 @@
     let currentTheme = localStorage.getItem(STORAGE_KEYS.theme) || "mono";
     let currentSize = localStorage.getItem(STORAGE_KEYS.size) || "M";
     let openOnHover = localStorage.getItem(STORAGE_KEYS.openHover) === "1";
-    let liveStatsWhenIdle = localStorage.getItem(STORAGE_KEYS.idleStats) === "1";
+    let liveStatsWhenIdle = localStorage.getItem(STORAGE_KEYS.idleStats) !== "0";
 
     function applyTheme(theme) {
       currentTheme = ["mono", "ledge", "ice", "rose"].includes(theme) ? theme : "mono";
@@ -275,33 +275,46 @@
     // 2. TOP ICON NAVIGATION BAR (Dynamic Customizable Pins: Default 5, Max 8)
     // -------------------------------------------------------------------------
     const SUBTOOL_TITLES = {
-      home: "Home — Media, Kontrol Cepat & Volume",
-      timer: "Timer & Fokus Countdown",
+      home: "Home",
+      timer: "Timer & Fokus",
       clipboard: "Clipboard Manager",
       "screen-rec": "Screen Recorder Pro",
-      ocr: "OCR Gambar & Screenshot Offline",
-      "img-conv": "Image Compressor & Converter",
-      "pdf-tools": "DocForge PDF — Konversi & Olah Dokumen Lokal",
-      translate: "Quick Translate & Paraphrase",
-      converter: "Smart Converter, Password & UUID",
-      ports: "Dev Port & Process Manager",
-      "net-diag": "Network Ping & Wi-Fi Diagnostics",
-      diff: "Diff Checker (Bandingkan Teks/Kode)",
-      tray: "File Tray (Rak Simpan Cepat)",
-      notes: "Scratchpad Notes",
-      monitor: "System Monitor (CPU, RAM & Disk)",
-      calendar: "Kalender & Jam",
-      "ledge-settings": "Tampilan, Tema & Ukuran Notch",
+      ocr: "OCR Offline",
+      "img-conv": "Gambar & Tray",
+      "pdf-tools": "DocForge PDF",
+      translate: "Translate",
+      converter: "Smart Converter",
+      ports: "Dev Port Manager",
+      "net-diag": "Dev Toolkit",
+      diff: "Dev Toolkit",
+      tray: "Gambar & Tray",
+      notes: "Catatan & Waktu",
+      monitor: "Sistem & Monitor",
+      calendar: "Catatan & Waktu",
+      "ledge-settings": "Pengaturan Tampilan",
     };
+
+    function normalizeCombinedTab(tabId) {
+      if (tabId === "tray") return "img-conv";
+      if (tabId === "calendar") return "notes";
+      if (tabId === "diff") return "net-diag";
+      return tabId;
+    }
 
     function isTabInTopNav(tabId) {
       return Boolean(document.querySelector(`#ledge-nav .ledge-nav-btn[data-ledge-tab="${tabId}"]`));
     }
 
-    function switchTab(tabId) {
+    function switchTab(rawTabId) {
+      const tabId = normalizeCombinedTab(rawTabId);
       activeTab = tabId;
-      const isTop = isTabInTopNav(tabId);
-      const navTarget = isTop ? tabId : "all-features";
+      document.getElementById("engine-quick-popover")?.classList.add("hidden");
+      const isTop = isTabInTopNav(tabId) || isTabInTopNav(rawTabId);
+      const navTarget = isTabInTopNav(tabId)
+        ? tabId
+        : isTabInTopNav(rawTabId)
+          ? rawTabId
+          : "all-features";
 
       document.querySelectorAll("#ledge-nav .ledge-nav-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.ledgeTab === navTarget);
@@ -315,16 +328,16 @@
       if (backBar) {
         backBar.classList.toggle("hidden", isTop);
         if (!isTop && titleEl) {
-          titleEl.textContent = SUBTOOL_TITLES[tabId] || "Fitur";
+          titleEl.textContent = SUBTOOL_TITLES[rawTabId] || SUBTOOL_TITLES[tabId] || "Modul";
         }
       }
 
       if (tabId === "clipboard") {
         void tryGrabSystemClipboardSilent();
         renderClipboardList();
-      } else if (tabId === "monitor" || tabId === "home") {
+      } else if (tabId === "monitor" || tabId === "home" || tabId === "all-features") {
         void pollTelemetry();
-      } else if (tabId === "calendar") {
+      } else if (tabId === "notes") {
         renderCalendar();
       } else if (tabId === "ai") {
         setTimeout(() => document.getElementById("palette-input")?.focus(), 40);
@@ -336,6 +349,10 @@
 
       bridge.trackHitBox(360);
     }
+
+    document.getElementById("btn-brand-home")?.addEventListener("click", () => {
+      switchTab("ai");
+    });
 
     document.getElementById("btn-back-all-features")?.addEventListener("click", () => {
       switchTab("all-features");
@@ -706,6 +723,11 @@
       if (!list) return;
       list.innerHTML = "";
 
+      const footerMeta = document.getElementById("lc-footer-meta");
+      if (footerMeta) {
+        footerMeta.textContent = `${clipItems.length} item · disimpan lokal`;
+      }
+
       const filtered = clipItems.filter((c) => !query || c.text.toLowerCase().includes(query));
       if (filtered.length === 0) {
         list.innerHTML = `<div class="lc-item-row"><span class="lc-item-text" style="color:#71717a">Belum ada teks tersimpan. Salin teks atau klik tombol + di kanan atas.</span></div>`;
@@ -852,13 +874,30 @@
     // 7. PANE 5: NOTES / SCRATCHPAD
     // -------------------------------------------------------------------------
     const noteArea = document.getElementById("ln-textarea");
+    const noteWordStats = document.getElementById("ln-word-stats");
+    const noteSavedTime = document.getElementById("ln-saved-time");
     let noteSaveTimer = null;
+
+    function updateScratchpadStats(justSaved = false) {
+      if (!noteArea) return;
+      const val = noteArea.value || "";
+      const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+      if (noteWordStats) noteWordStats.textContent = `${words} kata · ${val.length} karakter`;
+      if (justSaved && noteSavedTime) {
+        const now = new Date();
+        noteSavedTime.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      }
+    }
+
     if (noteArea) {
       noteArea.value = localStorage.getItem(STORAGE_KEYS.notes) || "";
+      updateScratchpadStats(false);
       noteArea.addEventListener("input", () => {
+        updateScratchpadStats(false);
         if (noteSaveTimer) clearTimeout(noteSaveTimer);
         noteSaveTimer = setTimeout(() => {
           localStorage.setItem(STORAGE_KEYS.notes, noteArea.value);
+          updateScratchpadStats(true);
         }, 200);
       });
     }
@@ -892,13 +931,17 @@
 
     function syncIdleStatsPill() {
       const el = document.getElementById("idle-live-stats");
+      const headerStats = document.getElementById("header-live-stats");
+      if (latestTelemetry && headerStats) {
+        headerStats.textContent = `${latestTelemetry.cpuPercent}% · ${latestTelemetry.memoryPercent}%`;
+      }
       if (!el) return;
       if (!liveStatsWhenIdle || !latestTelemetry) {
         el.classList.add("hidden");
         return;
       }
       el.classList.remove("hidden");
-      el.textContent = `${latestTelemetry.cpuPercent}% • ${latestTelemetry.memoryPercent}%`;
+      el.textContent = `${latestTelemetry.cpuPercent}% · ${latestTelemetry.memoryPercent}%`;
     }
 
     async function pollTelemetry() {
@@ -927,14 +970,29 @@
         if (memEl) memEl.textContent = `${snap.memoryPercent}%`;
         if (netEl) netEl.textContent = formatBytesRate(snap.netRxBytesPerSec);
         if (netUpEl) netUpEl.textContent = `↑ ${formatBytesRate(snap.netTxBytesPerSec)}`;
-        if (pwrEl) pwrEl.textContent = `${snap.powerStatus} • ${snap.batteryPercent}%`;
+        if (pwrEl) pwrEl.textContent = `${snap.powerStatus} · ${snap.batteryPercent}%`;
         if (pwrFill) pwrFill.style.width = `${snap.batteryPercent}%`;
         if (dskEl) dskEl.textContent = `${snap.diskUsedPercent}%`;
         if (dskFill) dskFill.style.width = `${snap.diskUsedPercent}%`;
 
+        // Sync Drawer Live System Card (Sheet 01 - 05)
+        const afCpu = document.getElementById("af-sys-cpu");
+        const afMem = document.getElementById("af-sys-mem");
+        const afNet = document.getElementById("af-sys-net");
+        const afPwr = document.getElementById("af-sys-pwr");
+        const afPwrBar = document.getElementById("af-pwr-bar");
+        if (afCpu) afCpu.textContent = `${snap.cpuPercent}%`;
+        if (afMem) afMem.textContent = `${snap.memoryPercent}%`;
+        if (afNet) afNet.textContent = formatBytesRate(snap.netRxBytesPerSec);
+        if (afPwr) afPwr.textContent = `${snap.powerStatus} ${snap.batteryPercent}%`;
+        if (afPwrBar) afPwrBar.style.width = `${snap.batteryPercent}%`;
+
         drawSparkline("lm-cpu-spark", cpuHist, 100);
         drawSparkline("lm-mem-spark", memHist, 100);
         drawSparkline("lm-net-spark", netHist, 64);
+        drawSparkline("af-cpu-spark", cpuHist, 100);
+        drawSparkline("af-mem-spark", memHist, 100);
+        drawSparkline("af-net-spark", netHist, 64);
 
         if (volSlider && document.activeElement !== volSlider && typeof snap.volumePercent === "number") {
           volSlider.value = String(snap.volumePercent);
@@ -944,6 +1002,8 @@
         syncIdleStatsPill();
       } catch {}
     }
+
+    void pollTelemetry();
 
     setInterval(() => {
       const isPaletteOpen = island?.dataset.state === "palette";
@@ -1029,7 +1089,7 @@
     });
 
     setInterval(() => {
-      if (island?.dataset.state === "palette" && activeTab === "calendar") {
+      if (island?.dataset.state === "palette" && (activeTab === "notes" || activeTab === "calendar")) {
         renderCalendar();
       }
     }, 15000);
