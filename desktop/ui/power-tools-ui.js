@@ -1602,9 +1602,14 @@
       const hudClock = document.getElementById("obs-hud-clock");
       if (hudClock) hudClock.textContent = "SIAP · 00:00";
       if (idleTimerPill) {
+        const wasRecPill =
+          idleTimerPill.classList.contains("is-rec") || idleTimerPill.classList.contains("is-rec-paused");
         idleTimerPill.classList.remove("is-rec", "is-rec-paused");
-        if (idleTimerPill.textContent?.includes("REC") || idleTimerPill.textContent?.includes("JEDA")) {
+        if (wasRecPill) {
           idleTimerPill.classList.add("hidden");
+          idleTimerPill.textContent = "";
+          idleTimerPill.removeAttribute("title");
+          idleTimerPill.removeAttribute("aria-label");
         }
       }
     }
@@ -1783,7 +1788,10 @@
         idleTimerPill.classList.remove("hidden");
         idleTimerPill.classList.toggle("is-rec", !isNativePaused);
         idleTimerPill.classList.toggle("is-rec-paused", isNativePaused);
-        idleTimerPill.textContent = isNativePaused ? `❚❚ JEDA ${clock}` : `● REC ${clock}`;
+        // Format ringkas (titik + jam) agar muat di lebar kapsul tetap, tanpa melebarkan island
+        idleTimerPill.innerHTML = `<span class="itp-dot" aria-hidden="true"></span><span class="itp-clock">${clock}</span>`;
+        idleTimerPill.title = isNativePaused ? `Rekaman dijeda · ${clock}` : `Sedang merekam · ${clock}`;
+        idleTimerPill.setAttribute("aria-label", isNativePaused ? `Rekaman dijeda ${clock}` : `Sedang merekam ${clock}`);
       }
 
       if (isNativeRecording) {

@@ -5162,6 +5162,63 @@ body[data-aiku-theme="mono"] .ls-switch input:checked + span::before {
   cursor: pointer;
 }
 
+/* Activity Takeover: lebar kapsul idle TETAP. Saat ada aktivitas live (REC / Timer),
+   pill aktivitas mengambil alih slot status bar alih-alih melebarkan island. */
+.idle-center {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.idle-center:has(> .idle-timer-pill:not(.hidden)) > .idle-live-stats {
+  display: none !important;
+}
+.idle-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.idle-timer-pill.hidden {
+  display: none;
+}
+.idle-timer-pill .itp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.idle-timer-pill.is-rec .itp-dot {
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.75);
+  animation: itpRecPulse 1.4s ease-in-out infinite;
+}
+.idle-timer-pill.is-rec-paused .itp-dot {
+  width: 6px;
+  height: 7px;
+  border-radius: 0;
+  background: none;
+  border-left: 2px solid #f59e0b;
+  border-right: 2px solid #f59e0b;
+  box-sizing: border-box;
+}
+@keyframes itpRecPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .idle-timer-pill.is-rec .itp-dot {
+    animation: none;
+  }
+}
+
 /* ============================================================================
    IDLE HOVER LIVE ACTIVITY SIMPLE CONTROLS (Screen Rec, Timer, Media, TTS, Awake)
    ============================================================================ */
