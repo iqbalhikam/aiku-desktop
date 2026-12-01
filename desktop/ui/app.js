@@ -20,7 +20,10 @@ let ledgeHub = null;
 let bootGreetingActive = false;
 let latestStatusCache = null;
 let browserSearchMode = false;
-let notifDurationSec = 4;
+let notifDurationSec = Number(localStorage.getItem("aiku_notif_dur_v1")) || 5;
+let notifCaptureEnabled = localStorage.getItem("aiku_notif_enabled_v1") !== "0";
+let notifPopupFilter = localStorage.getItem("aiku_notif_filter_v1") || "all";
+let notifSoundEnabled = localStorage.getItem("aiku_notif_sound_v1") !== "0";
 let activeNotifTimer = null;
 let activeNotifMode = false;
 let lastKnownFileCount = null;
@@ -31,6 +34,8 @@ let unreadNotifCount = 0;
 let inboxFilter = "all";
 let selectedInboxId = null;
 let lastActiveNotifInboxId = null;
+let hoverCollapseTimer = null;
+window.aikuGetUnreadNotifCount = () => unreadNotifCount;
 
 const ALERT_SVG_ICONS = {
   ok: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
@@ -202,10 +207,11 @@ function renderHoverShortcuts() {
   const hoverContainer = document.getElementById("hover-shortcuts-list");
   if (hoverContainer) {
     hoverContainer.innerHTML = "";
-    hoverShortcuts.forEach((sc) => {
+    hoverShortcuts.forEach((sc, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "hover-sc-btn";
+      btn.style.setProperty("--stagger-i", String(idx));
       btn.dataset.type = sc.type;
       btn.dataset.tip = `${sc.label} • Klik untuk membuka`;
       btn.setAttribute("aria-label", sc.label);
@@ -217,6 +223,11 @@ function renderHoverShortcuts() {
       });
       hoverContainer.appendChild(btn);
     });
+  }
+
+  const editBtn = document.getElementById("btn-customize-hover");
+  if (editBtn) {
+    editBtn.style.setProperty("--stagger-i", String(hoverShortcuts.length));
   }
 
   const settingsList = document.getElementById("sc-active-list");
@@ -463,6 +474,7 @@ function updateInboxBadge() {
   } else {
     badge.classList.add("hidden");
   }
+  window.aikuRefreshStatusPill?.();
 }
 
 function renderInboxList() {
@@ -533,20 +545,44 @@ function openInboxPanel(preselectId = null) {
   }
   unreadNotifCount = 0;
   updateInboxBadge();
-  panel.classList.remove("hidden");
-  syncWelcomeVisibility();
-  renderInboxList();
+  morphIslandHeight(() => {
+    panel.classList.remove("hidden", "panel-closing");
+    syncWelcomeVisibility();
+    renderInboxList();
+  });
 }
 
 function closeInboxPanel() {
-  document.getElementById("inbox-panel")?.classList.add("hidden");
-  syncWelcomeVisibility();
+  const panel = document.getElementById("inbox-panel");
+  if (!panel || panel.classList.contains("hidden")) return;
+  panel.classList.add("panel-closing");
+  setTimeout(() => {
+    morphIslandHeight(() => {
+      panel.classList.add("hidden");
+      panel.classList.remove("panel-closing");
+      syncWelcomeVisibility();
+    });
+  }, 160);
+}
+
+function shouldPopupIncomingNotif(item) {
+  if (!notifCaptureEnabled) return false;
+  if (notifPopupFilter === "wa") return Boolean(item.isWhatsApp);
+  if (notifPopupFilter === "chat") {
+    return Boolean(item.isWhatsApp || item.category === "social");
+  }
+  return true;
 }
 
 async function pollIncomingWindowsNotifications() {
+  if (!notifCaptureEnabled) return;
   try {
     const res = await rpc("pollNotifications");
-    if (!res?.supported || !Array.isArray(res.items)) return;
+    const diagEl = document.getElementById("sw-notif-diag");
+    if (!res?.supported || !Array.isArray(res.items)) {
+      if (diagEl) diagEl.textContent = "Menunggu izin / layanan Windows Notification Center...";
+      return;
+    }
 
     const newlyArrived = [];
     for (const item of res.items) {
@@ -560,7 +596,12 @@ async function pollIncomingWindowsNotifications() {
 
     // Gabungkan notifikasi nyata dengan item simulasi lokal (jika ada)
     const simulated = inboxItems.filter((it) => it.id.startsWith("sim-"));
-    inboxItems = [...simulated, ...res.items].sort((a, b) => b.arrivalTimeMs - a.arrivalTimeMs).slice(0, 30);
+    inboxItems = [...simulated, ...res.items].sort((a, b) => b.arrivalTimeMs - a.arrivalTimeMs).slice(0, 40);
+
+    if (diagEl) {
+      const waCount = inboxItems.filter((it) => it.isWhatsApp).length;
+      diagEl.textContent = `Aktif · ${inboxItems.length} notif terekam (${waCount} WhatsApp) · Polling 1.8 dtk`;
+    }
 
     if (!notifBridgeInitialized) {
       notifBridgeInitialized = true;
@@ -570,18 +611,27 @@ async function pollIncomingWindowsNotifications() {
     if (newlyArrived.length > 0) {
       unreadNotifCount += newlyArrived.length;
       updateInboxBadge();
-      const latest = newlyArrived[0];
-      lastActiveNotifInboxId = latest.id;
       const inboxPanel = document.getElementById("inbox-panel");
       if (inboxPanel && !inboxPanel.classList.contains("hidden")) {
         renderInboxList();
       }
-      showIslandNotification(
-        `${latest.appName} • ${latest.sender}`,
-        latest.body,
-        "info",
-        true
-      );
+
+      // Utamakan WhatsApp jika datang bersamaan dengan notif lain
+      const popupCandidates = newlyArrived.filter(shouldPopupIncomingNotif);
+      if (popupCandidates.length > 0) {
+        const waFirst = popupCandidates.find((it) => it.isWhatsApp) || popupCandidates[0];
+        lastActiveNotifInboxId = waFirst.id;
+        if (notifSoundEnabled) {
+          playSoftChime();
+        }
+        const extraTag = popupCandidates.length > 1 ? ` (+${popupCandidates.length - 1} baru)` : "";
+        showIslandNotification(
+          `${waFirst.appName} • ${waFirst.sender}${extraTag}`,
+          waFirst.body,
+          waFirst.isWhatsApp ? "ok" : "info",
+          true
+        );
+      }
     }
   } catch {
     // Abaikan jika polling notifikasi sedang tidak tersedia
@@ -691,8 +741,16 @@ async function pollMediaPlayer(action = "get") {
       document.getElementById("media-title").textContent = media.title;
       document.getElementById("media-artist").textContent =
         `${media.artist || "Media"} • ${media.status || ""}`;
-      if (!bootGreetingActive && timerRemainingSec === 0 && idleLabel && media.status === "Playing") {
+      if (
+        !bootGreetingActive &&
+        timerRemainingSec === 0 &&
+        idleLabel &&
+        media.status === "Playing" &&
+        ledgeHub?.shouldShowMediaInIdle?.() !== false
+      ) {
         idleLabel.textContent = `${media.title.slice(0, 14)}${media.title.length > 14 ? "…" : ""}`;
+      } else if (!bootGreetingActive && timerRemainingSec === 0 && idleLabel && ledgeHub?.shouldShowMediaInIdle?.() === false) {
+        idleLabel.textContent = "aiku";
       }
     } else {
       bar?.classList.add("hidden");
@@ -2046,8 +2104,16 @@ function pushHitBox(draggingOverride = null) {
   if (!island) return;
 
   const toast = document.getElementById("island-toast");
-  const hasToast = Boolean(toast && !toast.classList.contains("hidden"));
-  const tRect = hasToast ? toast.getBoundingClientRect() : { left: 0, top: 0, right: 0, bottom: 0 };
+  const hasToastBanner = Boolean(toast && !toast.classList.contains("hidden"));
+  const tRect = hasToastBanner ? toast.getBoundingClientRect() : null;
+
+  const settingsWin = document.getElementById("aiku-settings-window");
+  const settingsOpen = Boolean(settingsWin && !settingsWin.classList.contains("hidden"));
+  const swRect = settingsOpen ? settingsWin.getBoundingClientRect() : null;
+
+  const ddPortal = document.getElementById("aiku-dropdown-portal");
+  const ddOpen = Boolean(ddPortal && !ddPortal.classList.contains("hidden"));
+  const ddRect = ddOpen ? ddPortal.getBoundingClientRect() : null;
 
   let left = 0;
   let top = 0;
@@ -2071,23 +2137,19 @@ function pushHitBox(draggingOverride = null) {
     }
   } else {
     const rect = island.getBoundingClientRect();
-    const ddPortal = document.getElementById("aiku-dropdown-portal");
-    const ddOpen = Boolean(ddPortal && !ddPortal.classList.contains("hidden"));
-    const ddRect = ddOpen ? ddPortal.getBoundingClientRect() : null;
-
     const selectOpen =
       !ddOpen &&
       document.activeElement?.tagName === "SELECT" &&
-      (island.dataset.state === "security" || island.dataset.state === "palette");
-    const padX = selectOpen ? 20 : 1;
-    const padBottom = selectOpen ? 220 : 1;
+      island.dataset.state === "palette";
+    const padX = selectOpen ? 20 : 2;
+    const padBottom = selectOpen ? 220 : 2;
 
     left = Math.round(rect.left - padX);
     top = Math.round(Math.min(0, rect.top));
     right = Math.round(rect.right + padX);
     bottom = Math.round(rect.bottom + padBottom);
 
-    if (ddRect && ddRect.width > 0 && ddRect.height > 0) {
+    if (ddRect && ddRect.width > 0 && ddRect.height > 0 && !settingsOpen) {
       left = Math.min(left, Math.round(ddRect.left - 6));
       top = Math.min(top, Math.round(ddRect.top - 6));
       right = Math.max(right, Math.round(ddRect.right + 6));
@@ -2095,13 +2157,40 @@ function pushHitBox(draggingOverride = null) {
     }
   }
 
-  const toastLeft = Math.round(tRect.left);
-  const toastTop = Math.round(tRect.top);
-  const toastRight = Math.round(tRect.right);
-  const toastBottom = Math.round(tRect.bottom);
+  // Hitbox independen ke-2 (in_toast di Win32) untuk Toast & Jendela Pengaturan Terpisah!
+  let hasSecondary = false;
+  let secL = 0;
+  let secT = 0;
+  let secR = 0;
+  let secB = 0;
+
+  const unionSecondary = (r, pad = 2) => {
+    if (!r || r.width <= 0 || r.height <= 0) return;
+    const rl = Math.round(r.left - pad);
+    const rt = Math.round(r.top - pad);
+    const rr = Math.round(r.right + pad);
+    const rb = Math.round(r.bottom + pad);
+    if (!hasSecondary) {
+      secL = rl;
+      secT = rt;
+      secR = rr;
+      secB = rb;
+      hasSecondary = true;
+    } else {
+      secL = Math.min(secL, rl);
+      secT = Math.min(secT, rt);
+      secR = Math.max(secR, rr);
+      secB = Math.max(secB, rb);
+    }
+  };
+
+  if (tRect) unionSecondary(tRect, 2);
+  if (swRect) unionSecondary(swRect, 4);
+  if (settingsOpen && ddRect) unionSecondary(ddRect, 6);
+
   const dragging = draggingOverride !== null ? draggingOverride : currentStretchDragging;
 
-  const key = `${left},${top},${right},${bottom},${toastLeft},${toastTop},${toastRight},${toastBottom},${hasToast ? 1 : 0},${dragging ? 1 : 0}`;
+  const key = `${left},${top},${right},${bottom},${secL},${secT},${secR},${secB},${hasSecondary ? 1 : 0},${dragging ? 1 : 0}`;
   if (key === lastSentHitBox) return;
   lastSentHitBox = key;
 
@@ -2110,11 +2199,11 @@ function pushHitBox(draggingOverride = null) {
     top,
     right,
     bottom,
-    toastLeft,
-    toastTop,
-    toastRight,
-    toastBottom,
-    hasToast,
+    toastLeft: secL,
+    toastTop: secT,
+    toastRight: secR,
+    toastBottom: secB,
+    hasToast: hasSecondary,
     dragging,
   }).catch(() => {});
 }
@@ -2144,26 +2233,58 @@ function trackHitBoxForMs(durationMs = 360) {
 function setIdleHovered(hovered) {
   const island = document.getElementById("island");
   if (!island) return;
+  if (hoverCollapseTimer) {
+    clearTimeout(hoverCollapseTimer);
+    hoverCollapseTimer = null;
+  }
   if (hovered) {
     revealFromAutoHide();
   }
   if (hovered && island.dataset.state === "idle" && ledgeHub?.shouldOpenFullOnHover()) {
+    const enterDelay = Math.min(280, Math.round((window.aikuMotionPrefs?.getDelayMs?.() ?? 260) * 0.45));
+    if (enterDelay > 20) {
+      hoverCollapseTimer = setTimeout(() => {
+        hoverCollapseTimer = null;
+        if (document.getElementById("island")?.dataset.state === "idle") {
+          setIslandState("palette");
+        }
+      }, enterDelay);
+      return;
+    }
     setIslandState("palette");
     return;
   }
-  const next = Boolean(hovered && island.dataset.state === "idle");
-  if (isIdleHovered === next && island.classList.contains("is-hovered") === next) {
-    if (!next && autoHideEnabled && island.dataset.state === "idle") {
-      scheduleAutoHide(420);
+
+  const applyHoverNow = (flag) => {
+    const next = Boolean(flag && island.dataset.state === "idle");
+    const animTrackMs = (window.aikuMotionPrefs?.getDurMs?.() ?? 560) + 220;
+    if (isIdleHovered === next && island.classList.contains("is-hovered") === next) {
+      if (!next && autoHideEnabled && island.dataset.state === "idle") {
+        scheduleAutoHide(420 + (window.aikuMotionPrefs?.getDelayMs?.() ?? 260));
+      }
+      return;
     }
-    return;
+    isIdleHovered = next;
+    morphIslandHeight(() => {
+      island.classList.toggle("is-hovered", next);
+    });
+    trackHitBoxForMs(animTrackMs);
+    if (!next && autoHideEnabled && island.dataset.state === "idle") {
+      scheduleAutoHide(420 + (window.aikuMotionPrefs?.getDelayMs?.() ?? 260));
+    }
+  };
+
+  if (!hovered && isIdleHovered) {
+    const leaveDelay = window.aikuMotionPrefs?.getDelayMs?.() ?? 260;
+    if (leaveDelay > 15) {
+      hoverCollapseTimer = setTimeout(() => {
+        hoverCollapseTimer = null;
+        applyHoverNow(false);
+      }, leaveDelay);
+      return;
+    }
   }
-  isIdleHovered = next;
-  island.classList.toggle("is-hovered", next);
-  trackHitBoxForMs(380);
-  if (!next && autoHideEnabled && island.dataset.state === "idle") {
-    scheduleAutoHide(420);
-  }
+  applyHoverNow(hovered);
 }
 
 function clearActiveNotifVisuals() {
@@ -2179,37 +2300,99 @@ function clearActiveNotifVisuals() {
   document.getElementById("active-voice-visual")?.classList.remove("hidden");
 }
 
+let islandMorphToken = 0;
+let islandMorphCleanupTimer = null;
+
+function morphIslandHeight(mutateFn) {
+  const island = document.getElementById("island");
+  if (!island) {
+    mutateFn();
+    return;
+  }
+  const token = ++islandMorphToken;
+  if (islandMorphCleanupTimer) {
+    clearTimeout(islandMorphCleanupTimer);
+    islandMorphCleanupTimer = null;
+  }
+
+  const startRect = island.getBoundingClientRect();
+  const startW = Math.round(startRect.width);
+  const startH = Math.round(startRect.height);
+
+  island.style.transition = "none";
+  island.style.width = "";
+  island.style.height = "auto";
+
+  mutateFn();
+
+  const endW = Math.round(island.offsetWidth);
+  const endH = Math.round(island.offsetHeight);
+  const widthChanged = startW > 0 && endW > 0 && Math.abs(endW - startW) >= 2;
+  const heightChanged = startH > 0 && endH > 0 && Math.abs(endH - startH) >= 2;
+
+  if (!widthChanged && !heightChanged) {
+    island.style.transition = "";
+    island.style.width = "";
+    island.style.height = "";
+    return;
+  }
+
+  const durMs = window.aikuMotionPrefs?.getDurMs?.() ?? 560;
+  if (widthChanged) island.style.width = `${startW}px`;
+  if (heightChanged) island.style.height = `${startH}px`;
+  void island.offsetWidth;
+
+  island.style.transition = "";
+  if (widthChanged) island.style.width = `${endW}px`;
+  if (heightChanged) island.style.height = `${endH}px`;
+
+  islandMorphCleanupTimer = setTimeout(() => {
+    if (token !== islandMorphToken) return;
+    island.style.width = "";
+    island.style.height = "";
+    islandMorphCleanupTimer = null;
+    pushHitBox();
+  }, durMs + 70);
+}
+window.aikuMorphIslandHeight = morphIslandHeight;
+
 function setIslandState(state) {
   const wrapper = document.querySelector(".notch-wrapper");
   const island = document.getElementById("island");
   resetBalloonVisuals();
   revealFromAutoHide();
 
-  if (state !== "active" && activeNotifMode) {
-    clearActiveNotifVisuals();
-  }
-  if (state !== "idle") {
-    isIdleHovered = false;
-  }
+  morphIslandHeight(() => {
+    if (state !== "active" && activeNotifMode) {
+      clearActiveNotifVisuals();
+    }
+    if (state !== "idle") {
+      isIdleHovered = false;
+    }
 
-  island.className = `island state-${state}${chatStyle === "gemini" ? " chat-gemini" : ""}${
-    state === "idle" && isIdleHovered ? " is-hovered" : ""
-  }${state === "active" && activeNotifMode ? " is-notif" : ""}${
-    window.aikuLiveControls?.hasAny?.() ? " has-live-controls" : ""
-  }`;
-  island.dataset.state = state;
-  trackHitBoxForMs(420);
+    island.className = `island state-${state}${chatStyle === "gemini" ? " chat-gemini" : ""}${
+      state === "idle" && isIdleHovered ? " is-hovered" : ""
+    }${state === "active" && activeNotifMode ? " is-notif" : ""}${
+      window.aikuLiveControls?.hasAny?.() ? " has-live-controls" : ""
+    }`;
+    island.dataset.state = state;
+
+    if (state === "palette") {
+      setBrowserSearchInputMode(false);
+      updateWelcomeCard();
+      syncWelcomeVisibility();
+    }
+  });
+
+  trackHitBoxForMs((window.aikuMotionPrefs?.getDurMs?.() ?? 560) + 220);
 
   if (state === "idle" && autoHideEnabled && !isIdleHovered && !currentStretchDragging && !liveVoiceActive) {
-    scheduleAutoHide(450);
+    scheduleAutoHide(450 + (window.aikuMotionPrefs?.getDelayMs?.() ?? 260));
   }
 
   if (state === "palette") {
-    setBrowserSearchInputMode(false);
-    updateWelcomeCard();
-    syncWelcomeVisibility();
     // Hemat RAM: TIDAK lagi memuat model LLM 2.6 GB hanya saat membuka palette (dimuat 100% on-demand saat chat!)
-    setTimeout(() => document.getElementById("palette-input")?.focus(), 70);
+    setTimeout(() => document.getElementById("palette-input")?.focus(), 90);
   }
 }
 
@@ -2560,15 +2743,20 @@ function initElasticJellyPhysics() {
     const tension = Math.min(1, Math.hypot(curStretchX, downPull));
 
     if (tension > 0.015) {
-      const baseR = island.dataset.state === "idle" ? 16 : 24;
+      const cs = getComputedStyle(island);
+      const rawR = parseFloat(
+        cs.getPropertyValue(island.dataset.state === "idle" ? "--island-idle-radius" : "--island-radius")
+      );
+      const baseR = Number.isFinite(rawR) ? rawR : island.dataset.state === "idle" ? 22 : 26;
       // Sisakan dinding vertikal lurus minimal (earBase + 2px) di atas agar telinga notch tidak pernah terpisah
       const maxCornerY = Math.max(baseR, islandH - (earBase + 2));
       const maxCornerX = Math.max(baseR, Math.floor(islandW * 0.35));
 
-      const lx = Math.max(14, Math.min(maxCornerX, Math.round(baseR + downPull * 20 + leftPull * 32 - rightPull * 6)));
-      const ly = Math.max(14, Math.min(maxCornerY, Math.round(baseR + downPull * 36 + leftPull * 42 - rightPull * 4)));
-      const rx = Math.max(14, Math.min(maxCornerX, Math.round(baseR + downPull * 20 + rightPull * 32 - leftPull * 6)));
-      const ry = Math.max(14, Math.min(maxCornerY, Math.round(baseR + downPull * 36 + rightPull * 42 - leftPull * 4)));
+      const minR = Math.min(14, baseR);
+      const lx = Math.max(minR, Math.min(maxCornerX, Math.round(baseR + downPull * 20 + leftPull * 32 - rightPull * 6)));
+      const ly = Math.max(minR, Math.min(maxCornerY, Math.round(baseR + downPull * 36 + leftPull * 42 - rightPull * 4)));
+      const rx = Math.max(minR, Math.min(maxCornerX, Math.round(baseR + downPull * 20 + rightPull * 32 - leftPull * 6)));
+      const ry = Math.max(minR, Math.min(maxCornerY, Math.round(baseR + downPull * 36 + rightPull * 42 - leftPull * 4)));
 
       island.style.borderBottomLeftRadius = `${lx}px ${ly}px`;
       island.style.borderBottomRightRadius = `${rx}px ${ry}px`;
@@ -2654,6 +2842,9 @@ function initElasticJellyPhysics() {
   let activePointerId = null;
 
   function isPointerInStretchEdgeZone(e) {
+    if (window.aikuMotionPrefs && !window.aikuMotionPrefs.isRubberEnabled()) {
+      return false;
+    }
     if (
       e.target?.closest?.(
         "input, select, button, textarea, canvas, a, label, [role='button'], [role='tab'], .sr-snip-card"
@@ -4225,20 +4416,53 @@ async function loadSecurityHistory() {
   }
 }
 
-function switchSecurityTab(tab) {
-  document.getElementById("seg-ai-hub")?.classList.toggle("active", tab === "ai-hub");
-  document.getElementById("seg-sandbox")?.classList.toggle("active", tab === "sandbox");
-  document.getElementById("seg-voice")?.classList.toggle("active", tab === "voice");
-  document.getElementById("seg-shortcuts")?.classList.toggle("active", tab === "shortcuts");
-  document.getElementById("seg-history")?.classList.toggle("active", tab === "history");
-  document.getElementById("ai-hub-panel")?.classList.toggle("active", tab === "ai-hub");
-  document.getElementById("settings-form")?.classList.toggle("active", tab === "sandbox");
-  document.getElementById("voice-panel")?.classList.toggle("active", tab === "voice");
-  document.getElementById("shortcuts-panel")?.classList.toggle("active", tab === "shortcuts");
-  document.getElementById("history-panel")?.classList.toggle("active", tab === "history");
-  if (tab === "ai-hub" && latestStatusCache) {
+const SW_PANE_TITLES = {
+  general: "Umum & Sistem",
+  status: "Status & Indikator",
+  appearance: "Tampilan",
+  motion: "Animasi & Transisi",
+  notifications: "Notifikasi & WhatsApp",
+  productivity: "Musik, Timer & Pintasan",
+  "ai-hub": "AI & Multi-API Hub",
+  voice: "Voice Studio",
+  history: "Riwayat & Rollback SHA-256",
+  about: "Tentang aiku",
+};
+
+function normalizeSettingsSection(rawTab) {
+  if (rawTab === "sandbox") return "general";
+  if (rawTab === "shortcuts") return "productivity";
+  if (SW_PANE_TITLES[rawTab]) return rawTab;
+  return "appearance";
+}
+
+function switchSecurityTab(rawTab) {
+  const sec = normalizeSettingsSection(rawTab);
+  document.querySelectorAll("#sw-sidebar-nav .sw-nav-item, .sw-sidebar-foot .sw-nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.swTarget === sec);
+  });
+  const titleEl = document.getElementById("sw-active-title");
+  if (titleEl) titleEl.textContent = SW_PANE_TITLES[sec] || "Pengaturan";
+
+  document.getElementById("sw-pane-appearance")?.classList.toggle("active", sec === "appearance");
+  document.getElementById("sw-pane-status")?.classList.toggle("active", sec === "status");
+  document.getElementById("sw-pane-motion")?.classList.toggle("active", sec === "motion");
+  document.getElementById("sw-pane-notifications")?.classList.toggle("active", sec === "notifications");
+  document.getElementById("sw-pane-general-top")?.classList.toggle("active", sec === "general");
+  document.getElementById("settings-form")?.classList.toggle("active", sec === "general");
+  document.getElementById("sw-pane-productivity-top")?.classList.toggle("active", sec === "productivity");
+  document.getElementById("shortcuts-panel")?.classList.toggle("active", sec === "productivity");
+  document.getElementById("ai-hub-panel")?.classList.toggle("active", sec === "ai-hub");
+  document.getElementById("voice-panel")?.classList.toggle("active", sec === "voice");
+  document.getElementById("history-panel")?.classList.toggle("active", sec === "history");
+  document.getElementById("sw-pane-about")?.classList.toggle("active", sec === "about");
+
+  const scrollArea = document.getElementById("sw-scroll-area");
+  if (scrollArea) scrollArea.scrollTop = 0;
+
+  if (sec === "ai-hub" && latestStatusCache) {
     populateMultiAiHub(latestStatusCache);
-  } else if (tab === "voice") {
+  } else if (sec === "voice") {
     if (latestStatusCache?.voiceStatus) {
       populateVoiceStudio(latestStatusCache.voiceStatus);
     }
@@ -4248,30 +4472,53 @@ function switchSecurityTab(tab) {
         populateVoiceStudio(vs);
       })
       .catch(() => {});
-  } else if (tab === "shortcuts") {
+  } else if (sec === "productivity") {
     renderHoverShortcuts();
     syncShortcutBuilderFields();
-  } else if (tab === "history") {
+  } else if (sec === "history") {
     void loadSecurityHistory();
+  } else if (sec === "status") {
+    window.aikuRefreshStatusPill?.();
   }
-  trackHitBoxForMs(250);
+  trackHitBoxForMs(320);
 }
 
-async function openSecurityDrawer(initialTab = "ai-hub") {
-  // INSTANT 0ms OPEN: langsung tampilkan form dari cache memori tanpa menunggu RPC!
+function closeSettingsWindow() {
+  const win = document.getElementById("aiku-settings-window");
+  if (!win || win.classList.contains("hidden")) return;
+  document.getElementById("aiku-dropdown-portal")?.classList.add("hidden");
+  win.classList.add("sw-closing");
+  setTimeout(() => {
+    win.classList.add("hidden");
+    win.classList.remove("sw-closing");
+    trackHitBoxForMs(220);
+  }, 180);
+}
+
+async function openSecurityDrawer(initialTab = "appearance") {
+  const win = document.getElementById("aiku-settings-window");
+  if (!win) return;
+
   if (latestStatusCache) {
     populateSettingsForm(latestStatusCache);
   }
   switchSecurityTab(initialTab);
-  setIslandState("security");
 
-  // Sinkronkan status terbaru secara non-blocking di latar belakang
+  // Kembalikan Dynamic Island ke Idle di atas agar perubahan Tampilan/Indikator terlihat live!
+  if (document.getElementById("island")?.dataset.state !== "idle" && !liveVoiceActive && !activeNotifMode) {
+    setIslandState("idle");
+  }
+
+  win.classList.remove("hidden", "sw-closing");
+  pushHitBox();
+  requestAnimationFrame(() => pushHitBox());
+  trackHitBoxForMs(560);
+
   try {
     const status = await rpc("getStatus");
     latestStatusCache = status;
-    // Hanya timpa form jika user masih di halaman security & belum mulai mengedit input
     if (
-      document.getElementById("island")?.dataset.state === "security" &&
+      !win.classList.contains("hidden") &&
       !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName || "")
     ) {
       populateSettingsForm(status);
@@ -4281,6 +4528,151 @@ async function openSecurityDrawer(initialTab = "ai-hub") {
       showToast(`Gagal memuat pengaturan: ${err}`, "err");
     }
   }
+}
+
+function initStandaloneSettingsWindow() {
+  const win = document.getElementById("aiku-settings-window");
+  if (!win) return;
+
+  let offsetX = 0;
+  let offsetY = 0;
+  let draggingWin = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let baseOffsetX = 0;
+  let baseOffsetY = 0;
+
+  const applyWinPos = () => {
+    win.style.setProperty("--sw-tx", `${Math.round(offsetX)}px`);
+    win.style.setProperty("--sw-ty", `${Math.round(offsetY)}px`);
+    pushHitBox(draggingWin ? true : null);
+  };
+
+  const startDrag = (e) => {
+    if (e.button !== 0) return;
+    if (e.target?.closest?.("button, input, select, a, label")) return;
+    draggingWin = true;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    baseOffsetX = offsetX;
+    baseOffsetY = offsetY;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    pushHitBox(true);
+  };
+
+  const moveDrag = (e) => {
+    if (!draggingWin) return;
+    const maxShiftX = Math.max(40, (window.innerWidth - win.offsetWidth) / 2 - 12);
+    offsetX = Math.max(-maxShiftX, Math.min(maxShiftX, baseOffsetX + (e.clientX - dragStartX)));
+    offsetY = Math.max(-24, Math.min(130, baseOffsetY + (e.clientY - dragStartY)));
+    applyWinPos();
+  };
+
+  const endDrag = () => {
+    if (!draggingWin) return;
+    draggingWin = false;
+    pushHitBox(null);
+    trackHitBoxForMs(180);
+  };
+
+  ["sw-sidebar-drag", "sw-header-drag"].forEach((id) => {
+    const handle = document.getElementById(id);
+    if (!handle) return;
+    handle.addEventListener("pointerdown", startDrag);
+    handle.addEventListener("pointermove", moveDrag);
+    handle.addEventListener("pointerup", endDrag);
+    handle.addEventListener("pointercancel", endDrag);
+  });
+
+  document.getElementById("btn-sw-center-win")?.addEventListener("click", () => {
+    offsetX = 0;
+    offsetY = 0;
+    applyWinPos();
+    trackHitBoxForMs(240);
+  });
+
+  document.getElementById("btn-sw-traffic-close")?.addEventListener("click", closeSettingsWindow);
+
+  win.addEventListener("click", (e) => {
+    const navBtn = e.target?.closest?.(".sw-nav-item[data-sw-target]");
+    if (navBtn?.dataset.swTarget) {
+      switchSecurityTab(navBtn.dataset.swTarget);
+    }
+  });
+
+  // Sinkronisasi kontrol Notifikasi & WhatsApp di Jendela Pengaturan
+  const chkNotifOn = document.getElementById("sw-notif-enabled");
+  const chkNotifSound = document.getElementById("sw-notif-sound");
+  const durSlider = document.getElementById("sw-notif-dur-slider");
+  const durVal = document.getElementById("sw-notif-dur-val");
+  const legacyDurInput = document.getElementById("settings-notif-duration");
+
+  if (chkNotifOn) chkNotifOn.checked = notifCaptureEnabled;
+  if (chkNotifSound) chkNotifSound.checked = notifSoundEnabled;
+  if (durSlider) durSlider.value = String(Math.min(15, Math.max(2, notifDurationSec)));
+  if (durVal) durVal.textContent = `${notifDurationSec} dtk`;
+  document.querySelectorAll("#sw-notif-filter-pills .sw-seg-opt").forEach((b) => {
+    b.classList.toggle("active", b.dataset.notifFilter === notifPopupFilter);
+  });
+
+  chkNotifOn?.addEventListener("change", () => {
+    notifCaptureEnabled = Boolean(chkNotifOn.checked);
+    localStorage.setItem("aiku_notif_enabled_v1", notifCaptureEnabled ? "1" : "0");
+    if (notifCaptureEnabled) void pollIncomingWindowsNotifications();
+  });
+
+  chkNotifSound?.addEventListener("change", () => {
+    notifSoundEnabled = Boolean(chkNotifSound.checked);
+    localStorage.setItem("aiku_notif_sound_v1", notifSoundEnabled ? "1" : "0");
+    if (notifSoundEnabled) playSoftChime();
+  });
+
+  document.getElementById("sw-notif-filter-pills")?.addEventListener("click", (e) => {
+    const b = e.target?.closest?.(".sw-seg-opt[data-notif-filter]");
+    if (!b) return;
+    notifPopupFilter = b.dataset.notifFilter || "all";
+    localStorage.setItem("aiku_notif_filter_v1", notifPopupFilter);
+    document.querySelectorAll("#sw-notif-filter-pills .sw-seg-opt").forEach((el) => {
+      el.classList.toggle("active", el.dataset.notifFilter === notifPopupFilter);
+    });
+  });
+
+  durSlider?.addEventListener("input", () => {
+    const v = Math.max(2, Math.min(15, Number(durSlider.value) || 5));
+    notifDurationSec = v;
+    localStorage.setItem("aiku_notif_dur_v1", String(v));
+    if (durVal) durVal.textContent = `${v} dtk`;
+    if (legacyDurInput) legacyDurInput.value = String(v);
+  });
+
+  document.getElementById("sw-btn-test-wa")?.addEventListener("click", () => {
+    const simId = `sim-wa-${Date.now()}`;
+    const simItem = {
+      id: simId,
+      appId: "5319275A.WhatsAppDesktop!App",
+      appName: "WhatsApp",
+      isWhatsApp: true,
+      category: "whatsapp",
+      sender: "Rekan Tim",
+      body: "Halo! Notifikasi WhatsApp berhasil terhubung ke Dynamic Island aiku.",
+      arrivalTimeMs: Date.now(),
+    };
+    inboxItems = [simItem, ...inboxItems].slice(0, 40);
+    unreadNotifCount += 1;
+    lastActiveNotifInboxId = simId;
+    updateInboxBadge();
+    if (notifSoundEnabled) playSoftChime();
+    showIslandNotification("WhatsApp • Rekan Tim", simItem.body, "ok", true);
+  });
+
+  document.getElementById("sw-btn-open-inbox")?.addEventListener("click", () => {
+    closeSettingsWindow();
+    setIslandState("palette");
+    ledgeHub?.switchTab("ai");
+    openInboxPanel();
+  });
 }
 
 function appendThinkingBubble() {
@@ -5601,6 +5993,8 @@ document.addEventListener("DOMContentLoaded", () => {
     ro.observe(rootIslandEl);
     const toastEl = document.getElementById("island-toast");
     if (toastEl) ro.observe(toastEl);
+    const swEl = document.getElementById("aiku-settings-window");
+    if (swEl) ro.observe(swEl);
   }
   document.addEventListener("focusin", () => pushHitBox());
   document.addEventListener("focusout", () => setTimeout(() => pushHitBox(), 60));
@@ -5618,7 +6012,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (e.target instanceof Element && e.target.closest(".notch-wrapper, #island-toast, #aiku-dropdown-portal")) return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest(".notch-wrapper, #aiku-settings-window, #island-toast, #aiku-dropdown-portal")
+      ) {
+        return;
+      }
       collapseOnOutsideInteraction();
     },
     true
@@ -5630,7 +6029,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("view-idle").addEventListener("click", (e) => {
-    if (suppressNextClick || e.target.closest("#btn-idle-mic, #idle-live-controls, #idle-hover-dock")) return;
+    if (suppressNextClick || e.target.closest("#btn-idle-mic, #idle-companion-slot, #idle-live-controls, #idle-hover-dock")) return;
     setIslandState("palette");
   });
   document.getElementById("btn-customize-hover")?.addEventListener("click", (e) => {
@@ -5686,9 +6085,21 @@ document.addEventListener("DOMContentLoaded", () => {
     e.stopPropagation();
     const pop = document.getElementById("engine-quick-popover");
     if (!pop) return;
-    renderQuickEnginePopover();
-    pop.classList.toggle("hidden");
-    trackHitBoxForMs(240);
+    if (!pop.classList.contains("hidden")) {
+      pop.classList.add("panel-closing");
+      setTimeout(() => {
+        morphIslandHeight(() => {
+          pop.classList.add("hidden");
+          pop.classList.remove("panel-closing");
+        });
+      }, 150);
+    } else {
+      renderQuickEnginePopover();
+      morphIslandHeight(() => {
+        pop.classList.remove("hidden", "panel-closing");
+      });
+    }
+    trackHitBoxForMs((window.aikuMotionPrefs?.getDurMs?.() ?? 560) + 180);
   });
   document.getElementById("eqp-open-hub")?.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -5911,7 +6322,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  document.getElementById("btn-open-security").addEventListener("click", () => void openSecurityDrawer("ai-hub"));
+  document.getElementById("btn-open-security").addEventListener("click", () => {
+    const win = document.getElementById("aiku-settings-window");
+    if (win && !win.classList.contains("hidden")) {
+      closeSettingsWindow();
+    } else {
+      void openSecurityDrawer("appearance");
+    }
+  });
   document.getElementById("btn-quit-app").addEventListener("click", () => {
     if (typeof invoke === "function") void invoke("quit_app");
     else window.close();
@@ -6247,19 +6665,19 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Poll ringan status Music Player & Notifikasi Windows/WhatsApp (hemat 0% saat jendela tersembunyi/di Settings)
+  // Poll responsif status Music Player & Notifikasi Windows/WhatsApp (1.8 dtk agar toast singkat WA tidak pernah terlewat!)
   void pollMediaPlayer("get");
   setInterval(() => {
-    if (!document.hidden && document.getElementById("island")?.dataset.state !== "security") {
+    if (!document.hidden) {
       void pollMediaPlayer("get");
     }
-  }, 9000);
+  }, 6500);
   void pollIncomingWindowsNotifications();
   setInterval(() => {
-    if (!document.hidden && document.getElementById("island")?.dataset.state !== "security") {
+    if (!document.hidden) {
       void pollIncomingWindowsNotifications();
     }
-  }, 6000);
+  }, 1800);
 
   document.getElementById("btn-inspector-gear").addEventListener("click", () => void openSecurityDrawer("sandbox"));
   document.getElementById("btn-inspector-undo").addEventListener("click", () => void openSecurityDrawer("history"));
@@ -6286,12 +6704,13 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("btn-inspector-apply").addEventListener("click", () => void applyActivePlan());
 
-  document.getElementById("btn-security-back").addEventListener("click", () => setIslandState("palette"));
+  document.getElementById("btn-security-back").addEventListener("click", closeSettingsWindow);
   document.getElementById("seg-ai-hub")?.addEventListener("click", () => switchSecurityTab("ai-hub"));
-  document.getElementById("seg-sandbox").addEventListener("click", () => switchSecurityTab("sandbox"));
+  document.getElementById("seg-sandbox")?.addEventListener("click", () => switchSecurityTab("sandbox"));
   document.getElementById("seg-voice")?.addEventListener("click", () => switchSecurityTab("voice"));
   document.getElementById("seg-shortcuts")?.addEventListener("click", () => switchSecurityTab("shortcuts"));
-  document.getElementById("seg-history").addEventListener("click", () => switchSecurityTab("history"));
+  document.getElementById("seg-history")?.addEventListener("click", () => switchSecurityTab("history"));
+  initStandaloneSettingsWindow();
   initMultiAiHubStudio();
 
   // Voice Clone Studio Event Handlers (100% Offline)
@@ -6619,7 +7038,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") setIslandState("idle");
+    if (e.key === "Escape") {
+      const sw = document.getElementById("aiku-settings-window");
+      if (sw && !sw.classList.contains("hidden")) {
+        closeSettingsWindow();
+        return;
+      }
+      setIslandState("idle");
+    }
   });
 
   const wakeChk = document.getElementById("chk-wake-word");
@@ -7023,8 +7449,10 @@ function initObsidianDropdowns() {
   );
 
   window.addEventListener("blur", () => closePortal());
-  document.addEventListener("scroll", () => {
-    if (activeSelect && !portal.classList.contains("hidden")) closePortal();
+  document.addEventListener("scroll", (ev) => {
+    if (!activeSelect || portal.classList.contains("hidden")) return;
+    if (ev.target instanceof Element && ev.target.closest("#aiku-dropdown-portal")) return;
+    closePortal();
   }, true);
 }
 
@@ -7074,10 +7502,16 @@ function initObsidianDropdowns() {
     }
   });
 
-  // Aktifkan fisika karet elastis (tarik tepian Dynamic Island!), Dropdown Obsidian & Tooltip Hover Modern
+  // Aktifkan fisika karet elastis (tarik tepian Dynamic Island!), Dropdown Obsidian, Tooltip Hover & Mini Companion
   initObsidianDropdowns();
   initModernHoverTooltips();
   initElasticJellyPhysics();
+  if (typeof window.initAikuMiniCompanion === "function") {
+    window.aikuCompanion = window.initAikuMiniCompanion({
+      rpc,
+      trackHitBox: trackHitBoxForMs,
+    });
+  }
 
   // Terapkan gaya chat tersimpan (default / gemini), render shortcut hover & mulai di State 1 (Idle Pill)
   localStorage.removeItem("aiku_ui_theme");

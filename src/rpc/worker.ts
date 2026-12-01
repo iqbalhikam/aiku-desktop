@@ -37,6 +37,10 @@ import { buildWorkspaceGraph } from "../core/graph/workspace-graph.js";
 import { AiMemoryHub } from "../core/graph/ai-memory-hub.js";
 import { LedgeControlActionSchema, WindowsTelemetryService } from "../modules/ledge-system/win-telemetry.js";
 import {
+  CompanionSignalPatchSchema,
+  CompanionStateMachine,
+} from "../modules/companion/companion-state.js";
+import {
   appendWgcRecordingChunk,
   captureNativeScreenSnapshot,
   finishWgcRecordingFile,
@@ -185,6 +189,8 @@ const RpcRequestSchema = z
       "toggleAiProvider",
       "testAiProvider",
       "previewCompareFiles",
+      "companion.getState",
+      "companion.updateSignal",
     ]),
     params: z.record(z.unknown()).default({}),
   })
@@ -661,6 +667,8 @@ export class AiKuRpcWorker {
   private readonly skillManager: SkillManager;
   private readonly memoryHub: AiMemoryHub;
   private readonly telemetryService: WindowsTelemetryService;
+  private readonly companion: CompanionStateMachine;
+  private eventEmitter: ((event: string, payload: unknown) => void) | null = null;
   private readonly notesStore: QuickNotesStore;
   private readonly pendingPlans = new Map<string, ExecutionPlan>();
   private readonly pendingCommands = new Map<string, PendingApprovedCommand>();
@@ -691,6 +699,14 @@ export class AiKuRpcWorker {
     this.skillManager = new SkillManager(path.dirname(this.configPath));
     this.memoryHub = new AiMemoryHub(path.dirname(this.configPath));
     this.telemetryService = new WindowsTelemetryService();
+    this.companion = new CompanionStateMachine();
+    this.companion.onStateChanged((snapshot) => {
+      this.eventEmitter?.("companion.stateChanged", snapshot);
+    });
+  }
+
+  public setEventEmitter(emitter: (event: string, payload: unknown) => void): void {
+    this.eventEmitter = emitter;
   }
 
   public startMemoryHubServer(): void {
@@ -946,7 +962,12 @@ export class AiKuRpcWorker {
 
       case "chat": {
         const parsed = ChatParamsSchema.parse(params);
-        return this.handleChatIntent(parsed, primarySandbox, onStreamChunk, onAudioChunk);
+        this.companion.updateSignals({ aiSpeaking: true });
+        try {
+          return await this.handleChatIntent(parsed, primarySandbox, onStreamChunk, onAudioChunk);
+        } finally {
+          this.companion.updateSignals({ aiSpeaking: false });
+        }
       }
 
       case "planOrganize": {
@@ -1004,10 +1025,15 @@ export class AiKuRpcWorker {
               operations: plan.operations.filter((op) => selectedSet.has(op.id)),
             }
           : plan;
-        const executionResult = await this.safeExecutor.executePlan(effectivePlan, { dryRun: false });
-        this.pendingPlans.delete(parsed.planId);
-        invalidateLocalSearchCache();
-        return executionResult;
+        this.companion.beginBusyTask();
+        try {
+          const executionResult = await this.safeExecutor.executePlan(effectivePlan, { dryRun: false });
+          this.pendingPlans.delete(parsed.planId);
+          invalidateLocalSearchCache();
+          return executionResult;
+        } finally {
+          this.companion.endBusyTask();
+        }
       }
 
       case "search": {
@@ -1178,7 +1204,11 @@ export class AiKuRpcWorker {
 
       case "mediaControl": {
         const parsed = MediaControlParamsSchema.parse(params);
-        return queryWindowsMedia(parsed.action);
+        const media = await queryWindowsMedia(parsed.action);
+        this.companion.updateSignals({
+          mediaPlaying: Boolean(media.active && media.status === "Playing"),
+        });
+        return media;
       }
 
       case "pollNotifications": {
@@ -1336,7 +1366,41 @@ export class AiKuRpcWorker {
       }
 
       case "getSystemTelemetry": {
-        return this.telemetryService.getSnapshot();
+        const snap = this.telemetryService.getSnapshot();
+        this.companion.updateSignals({
+          cpuPercent: snap.cpuPercent,
+          memoryPercent: snap.memoryPercent,
+          batteryPercent: snap.batteryPercent,
+          isCharging: snap.powerStatus === "AC",
+          userIdleMs: snap.userIdleMs,
+          isFullscreen: snap.isFullscreen,
+        });
+        return snap;
+      }
+
+      case "companion.getState": {
+        const [media, rec] = await Promise.all([
+          queryWindowsMedia("get").catch(() => ({ active: false, status: "" })),
+          getNativeScreenRecordStatus().catch(() => ({ recording: false })),
+        ]);
+        const snap = this.telemetryService.getSnapshot();
+        const taskActive =
+          (this.activeDownload?.status === "downloading" ? 1 : 0) + (rec.recording ? 1 : 0);
+        return this.companion.updateSignals({
+          cpuPercent: snap.cpuPercent,
+          memoryPercent: snap.memoryPercent,
+          batteryPercent: snap.batteryPercent,
+          isCharging: snap.powerStatus === "AC",
+          userIdleMs: snap.userIdleMs,
+          isFullscreen: snap.isFullscreen,
+          mediaPlaying: Boolean(media.active && media.status === "Playing"),
+          ...(taskActive > 0 ? { busyCount: Math.max(this.companion.getSignals().busyCount, taskActive) } : {}),
+        });
+      }
+
+      case "companion.updateSignal": {
+        const patch = CompanionSignalPatchSchema.parse(params);
+        return this.companion.updateSignals(patch);
       }
 
       case "ledgeControl": {
@@ -1375,15 +1439,20 @@ export class AiKuRpcWorker {
 
       case "docForgePdf": {
         const parsed = DocForgePdfParamsSchema.parse(params);
-        return runDocForgePdf({
-          action: parsed.action,
-          files: parsed.files,
-          ...(parsed.rangeSpec !== undefined ? { rangeSpec: parsed.rangeSpec } : {}),
-          ...(parsed.angle !== undefined ? { angle: parsed.angle } : {}),
-          ...(parsed.watermarkText !== undefined ? { watermarkText: parsed.watermarkText } : {}),
-          ...(parsed.pageOrientation !== undefined ? { pageOrientation: parsed.pageOrientation } : {}),
-          ...(parsed.htmlContent !== undefined ? { htmlContent: parsed.htmlContent } : {}),
-        });
+        this.companion.beginBusyTask();
+        try {
+          return await runDocForgePdf({
+            action: parsed.action,
+            files: parsed.files,
+            ...(parsed.rangeSpec !== undefined ? { rangeSpec: parsed.rangeSpec } : {}),
+            ...(parsed.angle !== undefined ? { angle: parsed.angle } : {}),
+            ...(parsed.watermarkText !== undefined ? { watermarkText: parsed.watermarkText } : {}),
+            ...(parsed.pageOrientation !== undefined ? { pageOrientation: parsed.pageOrientation } : {}),
+            ...(parsed.htmlContent !== undefined ? { htmlContent: parsed.htmlContent } : {}),
+          });
+        } finally {
+          this.companion.endBusyTask();
+        }
       }
 
       case "quickTranslate": {
@@ -3207,6 +3276,9 @@ async function runStdioServer(): Promise<void> {
 
   const { config, configPath } = await loadOrCreateConfig();
   const worker = new AiKuRpcWorker(config, configPath);
+  worker.setEventEmitter((eventName, payload) => {
+    rawStdoutWrite(`${JSON.stringify({ event: eventName, payload })}\n`);
+  });
   worker.startMemoryHubServer();
 
   const rl = readline.createInterface({

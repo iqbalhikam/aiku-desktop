@@ -18,6 +18,9 @@ export interface SystemTelemetrySnapshot {
   diskFreeGb: number;
   volumePercent: number;
   volumeMuted: boolean;
+  uptimeSeconds: number;
+  userIdleMs: number;
+  isFullscreen: boolean;
 }
 
 export const LedgeControlActionSchema = z.discriminatedUnion("action", [
@@ -118,6 +121,67 @@ public static class AikuAudio {
     return m;
   }
 }
+
+public static class AikuUserActivity {
+  [StructLayout(LayoutKind.Sequential)]
+  struct LASTINPUTINFO {
+    public uint cbSize;
+    public uint dwTime;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  struct RECT {
+    public int Left, Top, Right, Bottom;
+  }
+  [StructLayout(LayoutKind.Sequential)]
+  struct MONITORINFO {
+    public uint cbSize;
+    public RECT rcMonitor;
+    public RECT rcWork;
+    public uint dwFlags;
+  }
+
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+  [DllImport("user32.dll", CharSet = CharSet.Auto)] static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+  public static long GetIdleMs() {
+    var lii = new LASTINPUTINFO();
+    lii.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+    if (!GetLastInputInfo(ref lii)) return 0;
+    uint nowTick = unchecked((uint)Environment.TickCount);
+    return (long)(nowTick - lii.dwTime);
+  }
+
+  public static bool IsForegroundFullscreen() {
+    IntPtr hwnd = GetForegroundWindow();
+    if (hwnd == IntPtr.Zero) return false;
+    var sb = new System.Text.StringBuilder(64);
+    GetClassName(hwnd, sb, sb.Capacity);
+    string cls = sb.ToString();
+    if (cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd" || cls == "Windows.UI.Core.CoreWindow") {
+      return false;
+    }
+    RECT wr;
+    if (!GetWindowRect(hwnd, out wr)) return false;
+    IntPtr mon = MonitorFromWindow(hwnd, 2);
+    if (mon == IntPtr.Zero) return false;
+    var mi = new MONITORINFO();
+    mi.cbSize = (uint)Marshal.SizeOf(typeof(MONITORINFO));
+    if (!GetMonitorInfo(mon, ref mi)) return false;
+    int mw = mi.rcMonitor.Right - mi.rcMonitor.Left;
+    int mh = mi.rcMonitor.Bottom - mi.rcMonitor.Top;
+    if (mw <= 0 || mh <= 0) return false;
+    int ww = wr.Right - wr.Left;
+    int wh = wr.Bottom - wr.Top;
+    return wr.Left <= mi.rcMonitor.Left + 2 &&
+           wr.Top <= mi.rcMonitor.Top + 2 &&
+           ww >= mw - 4 &&
+           wh >= mh - 4;
+  }
+}
 "@ -ErrorAction SilentlyContinue
 
 $script:asTaskGeneric = $null
@@ -168,6 +232,9 @@ while (($cmdLine = [Console]::In.ReadLine()) -ne $null) {
       }
     } catch {}
 
+    $idleMs = try { [int64][AikuUserActivity]::GetIdleMs() } catch { 0L }
+    $isFs = try { [bool][AikuUserActivity]::IsForegroundFullscreen() } catch { $false }
+
     [Console]::Out.WriteLine((@{
       vol = $vol
       muted = [bool]$muted
@@ -175,6 +242,8 @@ while (($cmdLine = [Console]::In.ReadLine()) -ne $null) {
       ac = $ac
       rxTotal = $rx
       txTotal = $tx
+      idleMs = $idleMs
+      isFullscreen = $isFs
     } | ConvertTo-Json -Compress))
     [Console]::Out.Flush()
     continue
@@ -433,6 +502,8 @@ export class WindowsTelemetryService {
     volumeMuted: false,
     netRxBytesPerSec: 0,
     netTxBytesPerSec: 0,
+    userIdleMs: 0,
+    isFullscreen: false,
   };
   private prevNetSample: { rx: number; tx: number; atMs: number } | null = null;
   private lastSlowRefreshMs = 0;
@@ -474,6 +545,8 @@ export class WindowsTelemetryService {
           ac?: string;
           rxTotal?: number;
           txTotal?: number;
+          idleMs?: number;
+          isFullscreen?: boolean;
         };
         if (typeof parsed.vol === "number" && Number.isFinite(parsed.vol)) {
           this.cachedSlow.volumePercent = Math.max(0, Math.min(100, Math.round(parsed.vol)));
@@ -485,6 +558,12 @@ export class WindowsTelemetryService {
           this.cachedSlow.batteryPercent = Math.max(0, Math.min(100, parsed.batPct));
         }
         this.cachedSlow.powerStatus = parsed.ac === "Battery" ? "Battery" : "AC";
+        if (typeof parsed.idleMs === "number" && Number.isFinite(parsed.idleMs) && parsed.idleMs >= 0) {
+          this.cachedSlow.userIdleMs = Math.floor(parsed.idleMs);
+        }
+        if (typeof parsed.isFullscreen === "boolean") {
+          this.cachedSlow.isFullscreen = parsed.isFullscreen;
+        }
 
         const sampleAt = Date.now();
         if (typeof parsed.rxTotal === "number" && typeof parsed.txTotal === "number") {
@@ -528,6 +607,9 @@ export class WindowsTelemetryService {
       diskFreeGb: this.cachedSlow.diskFreeGb,
       volumePercent: this.cachedSlow.volumePercent,
       volumeMuted: this.cachedSlow.volumeMuted,
+      uptimeSeconds: Math.max(0, Math.floor(os.uptime())),
+      userIdleMs: this.cachedSlow.userIdleMs,
+      isFullscreen: this.cachedSlow.isFullscreen,
     };
   }
 

@@ -7,6 +7,19 @@
   const STORAGE_KEYS = {
     theme: "aiku_ledge_theme_v1",
     size: "aiku_ledge_size_v1",
+    radius: "aiku_ledge_radius_v1",
+    notchStyle: "aiku_notch_style_v1",
+    glassEnabled: "aiku_glass_enabled_v1",
+    glassTint: "aiku_glass_tint_v1",
+    statSlots: "aiku_stat_slots_v1",
+    statStyle: "aiku_stat_style_v1",
+    motionPreset: "aiku_motion_preset_v1",
+    animDur: "aiku_anim_dur_ms_v1",
+    animDelay: "aiku_anim_delay_ms_v1",
+    rubberStretch: "aiku_rubber_stretch_v1",
+    hoverDock: "aiku_hover_dock_v1",
+    mediaIdle: "aiku_media_idle_v1",
+    waterReminder: "aiku_water_reminder_v1",
     openHover: "aiku_ledge_open_hover_v1",
     idleStats: "aiku_ledge_idle_stats_v1",
     notes: "aiku_ledge_scratchpad_v1",
@@ -215,20 +228,179 @@
     let activeTab = "ai";
 
     // -------------------------------------------------------------------------
-    // 1. MULTI-THEME & LEDGE PREFERENCES
+    // 1. MULTI-THEME, NOTCH STYLE, GLASS, MOTION DELAY & 3-SLOT STATUS PREFS
     // -------------------------------------------------------------------------
+    const VALID_THEMES = ["mono", "ledge", "ice", "rose", "emerald"];
     let currentTheme = localStorage.getItem(STORAGE_KEYS.theme) || "mono";
     let currentSize = localStorage.getItem(STORAGE_KEYS.size) || "M";
+    const savedRadiusRaw = Number(localStorage.getItem(STORAGE_KEYS.radius));
+    let currentRadius = Number.isFinite(savedRadiusRaw) && localStorage.getItem(STORAGE_KEYS.radius) !== null
+      ? Math.max(0, Math.min(36, Math.round(savedRadiusRaw)))
+      : 26;
+    let currentNotchStyle = localStorage.getItem(STORAGE_KEYS.notchStyle) === "floating" ? "floating" : "classic";
+    let glassEnabled = localStorage.getItem(STORAGE_KEYS.glassEnabled) === "1";
+    const savedTintRaw = Number(localStorage.getItem(STORAGE_KEYS.glassTint));
+    let glassTint = Number.isFinite(savedTintRaw) && localStorage.getItem(STORAGE_KEYS.glassTint) !== null
+      ? Math.max(0, Math.min(80, Math.round(savedTintRaw / 5) * 5))
+      : 20;
+
     let openOnHover = localStorage.getItem(STORAGE_KEYS.openHover) === "1";
     let liveStatsWhenIdle = localStorage.getItem(STORAGE_KEYS.idleStats) !== "0";
+    let hoverDockVisible = localStorage.getItem(STORAGE_KEYS.hoverDock) !== "0";
+    let showMediaInIdle = localStorage.getItem(STORAGE_KEYS.mediaIdle) !== "0";
+    let waterReminderEnabled = localStorage.getItem(STORAGE_KEYS.waterReminder) === "1";
+    let waterReminderTimer = null;
+
+    // Motion & Custom Transition Delay (Default: "smooth" -> 560ms morph + 260ms gentle delay)
+    const MOTION_PRESET_MAP = {
+      fast: { dur: 240, delay: 40 },
+      normal: { dur: 380, delay: 120 },
+      smooth: { dur: 560, delay: 260 },
+      cinematic: { dur: 840, delay: 420 },
+    };
+    let motionPreset = localStorage.getItem(STORAGE_KEYS.motionPreset) || "smooth";
+    const savedDurRaw = Number(localStorage.getItem(STORAGE_KEYS.animDur));
+    let animDurMs = Number.isFinite(savedDurRaw) && savedDurRaw >= 180
+      ? Math.max(200, Math.min(1100, Math.round(savedDurRaw)))
+      : (MOTION_PRESET_MAP[motionPreset]?.dur ?? 560);
+    const savedDelayRaw = Number(localStorage.getItem(STORAGE_KEYS.animDelay));
+    let animDelayMs = Number.isFinite(savedDelayRaw) && localStorage.getItem(STORAGE_KEYS.animDelay) !== null
+      ? Math.max(0, Math.min(800, Math.round(savedDelayRaw)))
+      : (MOTION_PRESET_MAP[motionPreset]?.delay ?? 260);
+    let rubberStretchEnabled = localStorage.getItem(STORAGE_KEYS.rubberStretch) !== "0";
+
+    // Custom 3-Slot Status Bar Metrics (Default: Baterai · Jam · CPU -> 3 sekaligus!)
+    const STAT_METRICS_CATALOG = [
+      {
+        id: "battery",
+        label: "Baterai",
+        short: "BAT",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="4.5" width="11" height="7" rx="1.6"/><path d="M14 6.5v3" stroke-linecap="round"/></svg>',
+        svgCharging: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 1.8L4.2 8.5h3.8L7 14.2l4.8-6.7H8L9 1.8z" stroke-linejoin="round"/></svg>',
+      },
+      {
+        id: "clock",
+        label: "Jam Live",
+        short: "JAM",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.4l2.2 1.4" stroke-linecap="round"/></svg>',
+      },
+      {
+        id: "cpu",
+        label: "CPU",
+        short: "CPU",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="1.6"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx="0.6"/></svg>',
+      },
+      {
+        id: "ram",
+        label: "Memori %",
+        short: "RAM",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="5" width="12" height="6" rx="1.4"/><path d="M5 5v6M8 5v6M11 5v6"/></svg>',
+      },
+      {
+        id: "ram_gb",
+        label: "RAM (GB)",
+        short: "MEM",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4.5" width="12" height="7" rx="1.5"/><circle cx="5.5" cy="8" r="1" fill="currentColor"/></svg>',
+      },
+      {
+        id: "net_down",
+        label: "Internet ↓",
+        short: "NET",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v9.5M4.5 9L8 12.5 11.5 9"/></svg>',
+      },
+      {
+        id: "net_up",
+        label: "Upload ↑",
+        short: "UP",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.5M4.5 7L8 3.5 11.5 7"/></svg>',
+      },
+      {
+        id: "disk",
+        label: "Disk SSD",
+        short: "SSD",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="8" cy="4.5" rx="5.5" ry="2.2"/><path d="M2.5 4.5v7c0 1.2 2.5 2.2 5.5 2.2s5.5-1 5.5-2.2v-7"/></svg>',
+      },
+      {
+        id: "date",
+        label: "Tanggal",
+        short: "TGL",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="1.8"/><path d="M5 1.8v2.4M11 1.8v2.4M2 6.5h12" stroke-linecap="round"/></svg>',
+      },
+      {
+        id: "volume",
+        label: "Volume",
+        short: "VOL",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.2h2.5L9 3.5v9l-3.5-2.7H3z"/><path d="M11.5 5.8a3.2 3.2 0 0 1 0 4.4"/></svg>',
+      },
+      {
+        id: "notif",
+        label: "Notifikasi",
+        short: "NTF",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5.5a4 4 0 0 0-8 0c0 4.2-1.8 5.5-1.8 5.5h11.6S12 9.7 12 5.5"/><path d="M9.2 13.2a1.4 1.4 0 0 1-2.4 0"/></svg>',
+      },
+      {
+        id: "uptime",
+        label: "Uptime PC",
+        short: "ON",
+        svg: '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 2.2v4.2"/><path d="M4.3 4.3a5.5 5.5 0 1 0 7.4 0"/></svg>',
+      },
+    ];
+    const VALID_STAT_IDS = new Set(STAT_METRICS_CATALOG.map((m) => m.id));
+
+    function loadStatSlots() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.statSlots);
+        if (!raw) return ["battery", "clock", "cpu"];
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const clean = parsed.filter((id, idx) => typeof id === "string" && VALID_STAT_IDS.has(id) && parsed.indexOf(id) === idx).slice(0, 3);
+          if (clean.length > 0) return clean;
+        }
+      } catch {}
+      return ["battery", "clock", "cpu"];
+    }
+
+    let statSlots = loadStatSlots();
+    let statStyle = ["minimal", "icon", "ring", "label"].includes(localStorage.getItem(STORAGE_KEYS.statStyle) || "")
+      ? localStorage.getItem(STORAGE_KEYS.statStyle)
+      : "icon";
 
     function applyTheme(theme) {
-      currentTheme = ["mono", "ledge", "ice", "rose"].includes(theme) ? theme : "mono";
+      currentTheme = VALID_THEMES.includes(theme) ? theme : "mono";
       document.body.dataset.aikuTheme = currentTheme;
       localStorage.setItem(STORAGE_KEYS.theme, currentTheme);
       document.querySelectorAll("#ls-theme-pills .ls-pill").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.theme === currentTheme);
       });
+    }
+
+    function applyNotchStyle(style) {
+      currentNotchStyle = style === "floating" ? "floating" : "classic";
+      document.body.dataset.notchStyle = currentNotchStyle;
+      localStorage.setItem(STORAGE_KEYS.notchStyle, currentNotchStyle);
+      document.querySelectorAll("#sw-notch-style-cards .sw-notch-card").forEach((card) => {
+        card.classList.toggle("active", card.dataset.notchStyle === currentNotchStyle);
+      });
+      bridge.trackHitBox(animDurMs + 220);
+    }
+
+    function applyGlass(enabled, tintVal) {
+      glassEnabled = Boolean(enabled);
+      const parsedTint = Number(tintVal);
+      if (Number.isFinite(parsedTint)) {
+        glassTint = Math.max(0, Math.min(80, Math.round(parsedTint / 5) * 5));
+      }
+      document.body.classList.toggle("aiku-glass-on", glassEnabled);
+      const bgAlpha = Math.max(0.46, 0.9 - (glassTint / 100) * 0.42);
+      const tintAlpha = Math.min(0.32, (glassTint / 100) * 0.34);
+      document.documentElement.style.setProperty("--glass-bg-alpha", bgAlpha.toFixed(3));
+      document.documentElement.style.setProperty("--glass-tint-alpha", tintAlpha.toFixed(3));
+      localStorage.setItem(STORAGE_KEYS.glassEnabled, glassEnabled ? "1" : "0");
+      localStorage.setItem(STORAGE_KEYS.glassTint, String(glassTint));
+      const chk = document.getElementById("sw-glass-toggle");
+      const valEl = document.getElementById("sw-glass-val");
+      if (chk) chk.checked = glassEnabled;
+      if (valEl) valEl.textContent = `${glassTint}%`;
     }
 
     function applySize(size) {
@@ -238,28 +410,244 @@
       document.querySelectorAll("#ls-size-pills .ls-size-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.size === currentSize);
       });
-      bridge.trackHitBox(340);
+      bridge.trackHitBox(animDurMs + 200);
     }
 
-    applyTheme(currentTheme);
-    applySize(currentSize);
+    function applyRadius(radiusVal) {
+      const parsed = Number(radiusVal);
+      currentRadius = Number.isFinite(parsed) ? Math.max(0, Math.min(36, Math.round(parsed))) : 26;
+      const idleRadius = Math.min(currentRadius, 24);
+      document.documentElement.style.setProperty("--island-radius", `${currentRadius}px`);
+      document.documentElement.style.setProperty("--island-idle-radius", `${idleRadius}px`);
+      if (island) {
+        island.style.setProperty("--island-radius", `${currentRadius}px`);
+        island.style.setProperty("--island-idle-radius", `${idleRadius}px`);
+      }
+      localStorage.setItem(STORAGE_KEYS.radius, String(currentRadius));
+      const slider = document.getElementById("ls-radius-slider");
+      const valEl = document.getElementById("ls-radius-val");
+      if (slider && Number(slider.value) !== currentRadius) slider.value = String(currentRadius);
+      if (valEl) valEl.textContent = `${currentRadius}px`;
+      document.querySelectorAll("#ls-radius-presets .ls-radius-chip").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.radius) === currentRadius);
+      });
+    }
 
-    const chkOpenHover = document.getElementById("ls-open-hover");
+    function applyMotion({ preset, dur, delay, rubber } = {}) {
+      if (preset && MOTION_PRESET_MAP[preset]) {
+        motionPreset = preset;
+        animDurMs = MOTION_PRESET_MAP[preset].dur;
+        animDelayMs = MOTION_PRESET_MAP[preset].delay;
+      } else {
+        if (dur !== undefined && Number.isFinite(Number(dur))) {
+          animDurMs = Math.max(200, Math.min(1100, Math.round(Number(dur))));
+        }
+        if (delay !== undefined && Number.isFinite(Number(delay))) {
+          animDelayMs = Math.max(0, Math.min(800, Math.round(Number(delay))));
+        }
+        const matchedEntry = Object.entries(MOTION_PRESET_MAP).find(
+          ([, v]) => Math.abs(v.dur - animDurMs) <= 20 && Math.abs(v.delay - animDelayMs) <= 20
+        );
+        motionPreset = matchedEntry ? matchedEntry[0] : "custom";
+      }
+      if (rubber !== undefined) {
+        rubberStretchEnabled = Boolean(rubber);
+      }
+
+      document.documentElement.style.setProperty("--island-anim-dur", `${animDurMs}ms`);
+      document.documentElement.style.setProperty("--island-view-dur", `${Math.round(animDurMs * 0.86)}ms`);
+      document.documentElement.style.setProperty("--island-enter-delay", `${Math.round(animDelayMs * 0.18)}ms`);
+
+      localStorage.setItem(STORAGE_KEYS.motionPreset, motionPreset);
+      localStorage.setItem(STORAGE_KEYS.animDur, String(animDurMs));
+      localStorage.setItem(STORAGE_KEYS.animDelay, String(animDelayMs));
+      localStorage.setItem(STORAGE_KEYS.rubberStretch, rubberStretchEnabled ? "1" : "0");
+
+      document.querySelectorAll("#sw-motion-presets .sw-seg-opt").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.motion === motionPreset);
+      });
+      const durSlider = document.getElementById("sw-anim-dur-slider");
+      const durVal = document.getElementById("sw-anim-dur-val");
+      const delSlider = document.getElementById("sw-anim-delay-slider");
+      const delVal = document.getElementById("sw-anim-delay-val");
+      const rubChk = document.getElementById("sw-rubber-toggle");
+      if (durSlider && Number(durSlider.value) !== animDurMs) durSlider.value = String(animDurMs);
+      if (durVal) durVal.textContent = `${animDurMs}ms`;
+      if (delSlider && Number(delSlider.value) !== animDelayMs) delSlider.value = String(animDelayMs);
+      if (delVal) delVal.textContent = `${animDelayMs}ms`;
+      if (rubChk) rubChk.checked = rubberStretchEnabled;
+    }
+
+    function syncOpenNotchSeg() {
+      document.querySelectorAll("#sw-open-notch-seg .sw-seg-opt").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.openMode === (openOnHover ? "hover" : "click"));
+      });
+      const chk = document.getElementById("ls-open-hover");
+      if (chk) chk.checked = openOnHover;
+    }
+
+    function applyHoverDock(visible) {
+      hoverDockVisible = Boolean(visible);
+      document.body.classList.toggle("hide-hover-dock", !hoverDockVisible);
+      localStorage.setItem(STORAGE_KEYS.hoverDock, hoverDockVisible ? "1" : "0");
+      const chk = document.getElementById("sw-hover-dock-toggle");
+      if (chk) chk.checked = hoverDockVisible;
+    }
+
+    function applyWaterReminder(enabled) {
+      waterReminderEnabled = Boolean(enabled);
+      localStorage.setItem(STORAGE_KEYS.waterReminder, waterReminderEnabled ? "1" : "0");
+      const chk = document.getElementById("sw-water-toggle");
+      if (chk) chk.checked = waterReminderEnabled;
+      if (waterReminderTimer) {
+        clearInterval(waterReminderTimer);
+        waterReminderTimer = null;
+      }
+      if (waterReminderEnabled) {
+        waterReminderTimer = setInterval(() => {
+          bridge.showToast(
+            "Waktunya Minum Air & Istirahat Mata",
+            "info",
+            "Sudah 45 menit fokus — regangkan bahu sejenak",
+            true
+          );
+        }, 45 * 60 * 1000);
+      }
+    }
+
+    function renderStatMetricsGrid() {
+      const grid = document.getElementById("sw-stat-metrics-grid");
+      if (!grid) return;
+      grid.innerHTML = "";
+      STAT_METRICS_CATALOG.forEach((m, i) => {
+        const slotIdx = statSlots.indexOf(m.id);
+        const isSelected = slotIdx !== -1;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `sw-metric-chip${isSelected ? " active" : ""}`;
+        btn.style.setProperty("--stagger-i", String(i));
+        btn.dataset.metricId = m.id;
+        btn.innerHTML = `
+          <span class="sw-mc-ico">${m.svg}</span>
+          <span class="sw-mc-name">${m.label}</span>
+          ${isSelected ? `<span class="sw-mc-badge mono">${slotIdx + 1}</span>` : ""}
+        `;
+        btn.addEventListener("click", () => {
+          const idx = statSlots.indexOf(m.id);
+          if (idx !== -1) {
+            if (statSlots.length === 1) {
+              bridge.showToast("Minimal 1 indikator aktif (matikan saklar di atas jika ingin menyembunyikan).", "info");
+              return;
+            }
+            statSlots.splice(idx, 1);
+          } else {
+            if (statSlots.length >= 3) {
+              // Geser slot terakhir atau beri tahu user
+              bridge.showToast("Maksimal 3 indikator sekaligus. Lepas 1 indikator terlebih dahulu.", "warn");
+              return;
+            }
+            statSlots.push(m.id);
+          }
+          localStorage.setItem(STORAGE_KEYS.statSlots, JSON.stringify(statSlots));
+          if (island) island.dataset.statCount = String(statSlots.length);
+          renderStatMetricsGrid();
+          syncIdleStatsPill();
+          bridge.trackHitBox(320);
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function applyStatStyle(style) {
+      statStyle = ["minimal", "icon", "ring", "label"].includes(style) ? style : "icon";
+      localStorage.setItem(STORAGE_KEYS.statStyle, statStyle);
+      document.querySelectorAll("#sw-stat-style-pills .sw-seg-opt").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.statStyle === statStyle);
+      });
+      syncIdleStatsPill();
+      bridge.trackHitBox(300);
+    }
+
+    window.aikuMotionPrefs = {
+      getDurMs: () => animDurMs,
+      getDelayMs: () => animDelayMs,
+      isRubberEnabled: () => rubberStretchEnabled,
+    };
+
+    applyTheme(currentTheme);
+    applyNotchStyle(currentNotchStyle);
+    applyGlass(glassEnabled, glassTint);
+    applySize(currentSize);
+    applyRadius(currentRadius);
+    applyMotion({ dur: animDurMs, delay: animDelayMs, rubber: rubberStretchEnabled });
+    syncOpenNotchSeg();
+    applyHoverDock(hoverDockVisible);
+    applyWaterReminder(waterReminderEnabled);
+    if (island) island.dataset.statCount = String(statSlots.length);
+
     const chkIdleStats = document.getElementById("ls-idle-stats");
-    if (chkOpenHover) chkOpenHover.checked = openOnHover;
+    const chkMediaIdle = document.getElementById("sw-media-idle-toggle");
     if (chkIdleStats) chkIdleStats.checked = liveStatsWhenIdle;
+    if (chkMediaIdle) chkMediaIdle.checked = showMediaInIdle;
+    document.querySelectorAll("#sw-stat-style-pills .sw-seg-opt").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.statStyle === statStyle);
+    });
+    renderStatMetricsGrid();
 
     document.getElementById("ls-theme-pills")?.addEventListener("click", (e) => {
       const btn = e.target?.closest?.(".ls-pill");
       if (btn?.dataset.theme) applyTheme(btn.dataset.theme);
     });
+    document.getElementById("sw-notch-style-cards")?.addEventListener("click", (e) => {
+      const card = e.target?.closest?.(".sw-notch-card");
+      if (card?.dataset.notchStyle) applyNotchStyle(card.dataset.notchStyle);
+    });
+    document.getElementById("sw-glass-toggle")?.addEventListener("change", (e) => {
+      applyGlass(e.target.checked, glassTint);
+    });
+    document.getElementById("sw-glass-minus")?.addEventListener("click", () => {
+      applyGlass(glassEnabled, glassTint - 5);
+    });
+    document.getElementById("sw-glass-plus")?.addEventListener("click", () => {
+      applyGlass(glassEnabled, glassTint + 5);
+    });
     document.getElementById("ls-size-pills")?.addEventListener("click", (e) => {
       const btn = e.target?.closest?.(".ls-size-btn");
       if (btn?.dataset.size) applySize(btn.dataset.size);
     });
-    chkOpenHover?.addEventListener("change", () => {
-      openOnHover = Boolean(chkOpenHover.checked);
+    document.getElementById("ls-radius-presets")?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".ls-radius-chip");
+      if (btn?.dataset.radius !== undefined) applyRadius(btn.dataset.radius);
+    });
+    document.getElementById("ls-radius-slider")?.addEventListener("input", (e) => {
+      applyRadius(e.target.value);
+    });
+    document.getElementById("sw-stat-style-pills")?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".sw-seg-opt");
+      if (btn?.dataset.statStyle) applyStatStyle(btn.dataset.statStyle);
+    });
+    document.getElementById("sw-motion-presets")?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".sw-seg-opt");
+      if (btn?.dataset.motion) applyMotion({ preset: btn.dataset.motion });
+    });
+    document.getElementById("sw-anim-dur-slider")?.addEventListener("input", (e) => {
+      applyMotion({ dur: Number(e.target.value) });
+    });
+    document.getElementById("sw-anim-delay-slider")?.addEventListener("input", (e) => {
+      applyMotion({ delay: Number(e.target.value) });
+    });
+    document.getElementById("sw-rubber-toggle")?.addEventListener("change", (e) => {
+      applyMotion({ rubber: e.target.checked });
+    });
+    document.getElementById("sw-open-notch-seg")?.addEventListener("click", (e) => {
+      const btn = e.target?.closest?.(".sw-seg-opt");
+      if (!btn?.dataset.openMode) return;
+      openOnHover = btn.dataset.openMode === "hover";
       localStorage.setItem(STORAGE_KEYS.openHover, openOnHover ? "1" : "0");
+      syncOpenNotchSeg();
+    });
+    document.getElementById("sw-hover-dock-toggle")?.addEventListener("change", (e) => {
+      applyHoverDock(e.target.checked);
     });
     chkIdleStats?.addEventListener("change", () => {
       liveStatsWhenIdle = Boolean(chkIdleStats.checked);
@@ -267,8 +655,31 @@
       syncIdleStatsPill();
       if (liveStatsWhenIdle) void pollTelemetry();
     });
-    document.getElementById("ls-open-full-ai")?.addEventListener("click", () => {
-      document.getElementById("btn-open-security")?.click();
+    chkMediaIdle?.addEventListener("change", () => {
+      showMediaInIdle = Boolean(chkMediaIdle.checked);
+      localStorage.setItem(STORAGE_KEYS.mediaIdle, showMediaInIdle ? "1" : "0");
+    });
+    document.getElementById("sw-water-toggle")?.addEventListener("change", (e) => {
+      applyWaterReminder(e.target.checked);
+    });
+    document.getElementById("sw-btn-reset-appearance")?.addEventListener("click", () => {
+      statSlots = ["battery", "clock", "cpu"];
+      localStorage.setItem(STORAGE_KEYS.statSlots, JSON.stringify(statSlots));
+      if (island) island.dataset.statCount = "3";
+      applyTheme("mono");
+      applyNotchStyle("classic");
+      applyGlass(false, 20);
+      applySize("M");
+      applyRadius(26);
+      applyStatStyle("icon");
+      applyMotion({ preset: "smooth", rubber: true });
+      openOnHover = false;
+      localStorage.setItem(STORAGE_KEYS.openHover, "0");
+      syncOpenNotchSeg();
+      applyHoverDock(true);
+      renderStatMetricsGrid();
+      syncIdleStatsPill();
+      bridge.showToast("Tampilan & animasi dikembalikan ke default.", "ok");
     });
 
     // -------------------------------------------------------------------------
@@ -308,46 +719,63 @@
     function switchTab(rawTabId) {
       const tabId = normalizeCombinedTab(rawTabId);
       activeTab = tabId;
-      document.getElementById("engine-quick-popover")?.classList.add("hidden");
-      const isTop = isTabInTopNav(tabId) || isTabInTopNav(rawTabId);
-      const navTarget = isTabInTopNav(tabId)
-        ? tabId
-        : isTabInTopNav(rawTabId)
-          ? rawTabId
-          : "all-features";
 
-      document.querySelectorAll("#ledge-nav .ledge-nav-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.ledgeTab === navTarget);
-      });
-      document.querySelectorAll("#view-palette .ledge-pane").forEach((pane) => {
-        pane.classList.toggle("active", pane.id === `ledge-pane-${tabId}`);
-      });
+      const applySwitchDom = () => {
+        document.getElementById("engine-quick-popover")?.classList.add("hidden");
+        const isTop = isTabInTopNav(tabId) || isTabInTopNav(rawTabId);
+        const navTarget = isTabInTopNav(tabId)
+          ? tabId
+          : isTabInTopNav(rawTabId)
+            ? rawTabId
+            : "all-features";
 
-      const backBar = document.getElementById("subtool-back-bar");
-      const titleEl = document.getElementById("subtool-active-title");
-      if (backBar) {
-        backBar.classList.toggle("hidden", isTop);
-        if (!isTop && titleEl) {
-          titleEl.textContent = SUBTOOL_TITLES[rawTabId] || SUBTOOL_TITLES[tabId] || "Modul";
+        document.querySelectorAll("#ledge-nav .ledge-nav-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.ledgeTab === navTarget);
+        });
+        document.querySelectorAll("#view-palette .ledge-pane").forEach((pane) => {
+          const isMatch = pane.id === `ledge-pane-${tabId}`;
+          pane.classList.toggle("active", isMatch);
+          if (isMatch) {
+            pane.classList.remove("pane-bloom");
+            void pane.offsetWidth;
+            pane.classList.add("pane-bloom");
+          }
+        });
+
+        const backBar = document.getElementById("subtool-back-bar");
+        const titleEl = document.getElementById("subtool-active-title");
+        if (backBar) {
+          backBar.classList.toggle("hidden", isTop);
+          if (!isTop && titleEl) {
+            titleEl.textContent = SUBTOOL_TITLES[rawTabId] || SUBTOOL_TITLES[tabId] || "Modul";
+          }
         }
+
+        if (tabId === "clipboard") {
+          void tryGrabSystemClipboardSilent();
+          renderClipboardList();
+        } else if (tabId === "monitor" || tabId === "home" || tabId === "all-features") {
+          void pollTelemetry();
+        } else if (tabId === "notes") {
+          renderCalendar();
+        }
+      };
+
+      if (typeof window.aikuMorphIslandHeight === "function") {
+        window.aikuMorphIslandHeight(applySwitchDom);
+      } else {
+        applySwitchDom();
       }
 
-      if (tabId === "clipboard") {
-        void tryGrabSystemClipboardSilent();
-        renderClipboardList();
-      } else if (tabId === "monitor" || tabId === "home" || tabId === "all-features") {
-        void pollTelemetry();
-      } else if (tabId === "notes") {
-        renderCalendar();
-      } else if (tabId === "ai") {
-        setTimeout(() => document.getElementById("palette-input")?.focus(), 40);
+      if (tabId === "ai") {
+        setTimeout(() => document.getElementById("palette-input")?.focus(), 75);
       }
 
       if (typeof window.aikuOnSubtoolOpened === "function") {
         window.aikuOnSubtoolOpened(tabId);
       }
 
-      bridge.trackHitBox(360);
+      bridge.trackHitBox((window.aikuMotionPrefs?.getDurMs?.() ?? 560) + 200);
     }
 
     document.getElementById("btn-brand-home")?.addEventListener("click", () => {
@@ -929,20 +1357,149 @@
       `;
     }
 
+    function formatShortRate(bytesPerSec) {
+      const b = Number(bytesPerSec) || 0;
+      if (b < 1024) return "0K";
+      if (b < 1024 * 1024) return `${Math.round(b / 1024)}K`;
+      return `${(b / (1024 * 1024)).toFixed(1)}M`;
+    }
+
+    function formatShortUptime(totalSec) {
+      const s = Math.max(0, Number(totalSec) || 0);
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      if (hrs > 0) return `${hrs}j${mins > 0 ? ` ${mins}m` : ""}`;
+      return `${mins}m`;
+    }
+
+    function makeMiniRingSvg(pct) {
+      const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      const r = 4.5;
+      const circ = 2 * Math.PI * r;
+      const dash = (clamped / 100) * circ;
+      return `<svg class="stat-mini-ring" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><circle cx="6" cy="6" r="${r}" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.8"/><circle cx="6" cy="6" r="${r}" fill="none" stroke="var(--accent-primary)" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="${dash.toFixed(2)} ${circ.toFixed(2)}" transform="rotate(-90 6 6)"/></svg>`;
+    }
+
+    function evaluateMetricSlot(metricId, snap) {
+      const cat = STAT_METRICS_CATALOG.find((m) => m.id === metricId);
+      if (!cat) return null;
+      const now = new Date();
+      const dayShort = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"][now.getDay()];
+      const monShort = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][now.getMonth()];
+
+      let valText = "—";
+      let pct = null;
+      let customIcon = cat.svg;
+
+      switch (metricId) {
+        case "battery": {
+          const bp = snap ? snap.batteryPercent : 100;
+          pct = bp;
+          valText = `${bp}%`;
+          if (snap?.powerStatus === "AC") customIcon = cat.svgCharging || cat.svg;
+          break;
+        }
+        case "clock": {
+          valText = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+          break;
+        }
+        case "cpu": {
+          const cp = snap ? snap.cpuPercent : 10;
+          pct = cp;
+          valText = `${cp}%`;
+          break;
+        }
+        case "ram": {
+          const mp = snap ? snap.memoryPercent : 55;
+          pct = mp;
+          valText = `${mp}%`;
+          break;
+        }
+        case "ram_gb": {
+          valText = snap ? `${snap.memoryUsedGb}G` : "—";
+          pct = snap ? snap.memoryPercent : null;
+          break;
+        }
+        case "net_down": {
+          valText = `${formatShortRate(snap?.netRxBytesPerSec)}/s`;
+          break;
+        }
+        case "net_up": {
+          valText = `${formatShortRate(snap?.netTxBytesPerSec)}/s`;
+          break;
+        }
+        case "disk": {
+          const dp = snap ? snap.diskUsedPercent : 50;
+          pct = dp;
+          valText = `${dp}%`;
+          break;
+        }
+        case "date": {
+          valText = `${dayShort} ${now.getDate()} ${monShort}`;
+          break;
+        }
+        case "volume": {
+          const vp = snap ? snap.volumePercent : 60;
+          pct = vp;
+          valText = snap?.volumeMuted ? "Mute" : `${vp}%`;
+          break;
+        }
+        case "notif": {
+          const cnt = typeof window.aikuGetUnreadNotifCount === "function" ? window.aikuGetUnreadNotifCount() : 0;
+          valText = String(cnt);
+          break;
+        }
+        case "uptime": {
+          valText = formatShortUptime(snap?.uptimeSeconds ?? 3600);
+          break;
+        }
+      }
+
+      if (statStyle === "minimal") {
+        return `<span class="stat-slot-item">${esc(valText)}</span>`;
+      }
+      if (statStyle === "label") {
+        return `<span class="stat-slot-item"><span class="stat-slot-lbl">${esc(cat.short)}</span><span>${esc(valText)}</span></span>`;
+      }
+      if (statStyle === "ring") {
+        const ringOrIco = pct !== null ? makeMiniRingSvg(pct) : `<span class="stat-slot-ico">${customIcon}</span>`;
+        return `<span class="stat-slot-item">${ringOrIco}<span>${esc(valText)}</span></span>`;
+      }
+      // Default: "icon"
+      return `<span class="stat-slot-item"><span class="stat-slot-ico">${customIcon}</span><span>${esc(valText)}</span></span>`;
+    }
+
+    function buildStatusPillHtml() {
+      const rendered = statSlots
+        .slice(0, 3)
+        .map((id) => evaluateMetricSlot(id, latestTelemetry))
+        .filter(Boolean);
+      return rendered.join('<span class="stat-sep">·</span>');
+    }
+
     function syncIdleStatsPill() {
       const el = document.getElementById("idle-live-stats");
       const headerStats = document.getElementById("header-live-stats");
-      if (latestTelemetry && headerStats) {
-        headerStats.textContent = `${latestTelemetry.cpuPercent}% · ${latestTelemetry.memoryPercent}%`;
+      const previewEl = document.getElementById("sw-status-live-preview");
+      const html = buildStatusPillHtml();
+
+      if (previewEl) {
+        previewEl.innerHTML = html;
+      }
+      if (headerStats) {
+        headerStats.innerHTML = html;
       }
       if (!el) return;
-      if (!liveStatsWhenIdle || !latestTelemetry) {
+      if (!liveStatsWhenIdle) {
         el.classList.add("hidden");
         return;
       }
       el.classList.remove("hidden");
-      el.textContent = `${latestTelemetry.cpuPercent}% · ${latestTelemetry.memoryPercent}%`;
+      el.innerHTML = html;
     }
+
+    window.aikuRefreshStatusPill = syncIdleStatsPill;
+    syncIdleStatsPill();
 
     async function pollTelemetry() {
       try {
@@ -1092,7 +1649,10 @@
       if (island?.dataset.state === "palette" && (activeTab === "notes" || activeTab === "calendar")) {
         renderCalendar();
       }
-    }, 15000);
+      if (liveStatsWhenIdle && statSlots.includes("clock")) {
+        syncIdleStatsPill();
+      }
+    }, 10000);
     renderCalendar();
 
     return {
@@ -1101,6 +1661,7 @@
       updateMediaView,
       addFilesToTray,
       shouldOpenFullOnHover: () => openOnHover,
+      shouldShowMediaInIdle: () => showMediaInIdle,
       refreshTelemetry: pollTelemetry,
     };
   }

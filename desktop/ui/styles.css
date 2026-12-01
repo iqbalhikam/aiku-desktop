@@ -2900,6 +2900,8 @@ body {
    ============================================================================ */
 :root,
 body[data-aiku-theme="mono"] {
+  --island-radius: 26px;
+  --island-idle-radius: 24px;
   --accent-primary: #f4f4f5;
   --accent-on: #09090b;
   --accent-timer: #f4f4f5;
@@ -3790,6 +3792,52 @@ body[data-aiku-theme="mono"] .lcal-day.today {
   background: #f4f4f5;
   color: #09090b;
   border-color: transparent;
+}
+.ls-radius-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ls-radius-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ls-radius-chip {
+  min-width: 26px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #191920;
+  color: #a1a1aa;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.ls-radius-chip:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f4f4f5;
+}
+.ls-radius-chip.active {
+  background: #f4f4f5;
+  color: #09090b;
+  border-color: transparent;
+}
+.ls-radius-slider {
+  width: 84px;
+  height: 4px;
+  accent-color: var(--accent-primary, #f4f4f5);
+  cursor: pointer;
+}
+.ls-radius-val {
+  min-width: 30px;
+  text-align: right;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #e4e4e7;
 }
 .ls-switch {
   position: relative;
@@ -5521,6 +5569,8 @@ body[data-aiku-theme="mono"] .ls-switch input:checked + span::before {
 
 :root,
 body[data-aiku-theme="mono"] {
+  --island-radius: 26px;
+  --island-idle-radius: 24px;
   --accent-primary: #f4f4f5;
   --accent-on: #08080b;
   --accent-timer: #d97706;
@@ -5560,10 +5610,10 @@ body[data-aiku-theme="rose"] {
   --art-grad: #221319;
 }
 
-/* 01. Idle Pill (310 × 40 • r:24 bottom • flat top + preserved concave ears) */
+/* 01. Idle Pill (310 × 40 • adjustable bottom radius • flat top + preserved concave ears) */
 .island.state-idle {
   width: 310px;
-  border-radius: 0 0 24px 24px;
+  border-radius: 0 0 var(--island-idle-radius, 24px) var(--island-idle-radius, 24px);
 }
 .island[data-ledge-size="S"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
   width: 264px;
@@ -5580,7 +5630,7 @@ body[data-aiku-theme="rose"] {
 
 .island.state-idle.is-hovered {
   width: 326px;
-  border-radius: 0 0 24px 24px;
+  border-radius: 0 0 var(--island-idle-radius, 24px) var(--island-idle-radius, 24px);
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
 }
 .island.state-idle.is-hovered.has-live-controls {
@@ -5647,7 +5697,7 @@ body[data-aiku-theme="rose"] {
 .island.state-palette,
 .island.chat-gemini.state-palette {
   width: 688px;
-  border-radius: 0 0 28px 28px;
+  border-radius: 0 0 var(--island-radius, 26px) var(--island-radius, 26px);
 }
 .island[data-ledge-size="S"].state-palette {
   width: 620px;
@@ -5661,9 +5711,14 @@ body[data-aiku-theme="rose"] {
 .island[data-ledge-size="XL"].state-palette {
   width: 816px;
 }
+.island.state-security,
+.island.state-inspector,
+.island.state-active,
+.island.state-active.is-notif {
+  border-radius: 0 0 var(--island-radius, 26px) var(--island-radius, 26px);
+}
 .island.state-security {
   width: 836px;
-  border-radius: 0 0 28px 28px;
 }
 
 .view-palette,
@@ -5823,34 +5878,50 @@ body[data-aiku-theme="rose"] {
   font-weight: 600;
 }
 
-/* Shared Top Strip (Sheet 02: Brand Left • Nav Dock Center • Telemetry Right) */
+/* Shared Top Strip (Sheet 02: aiku Icon + Engine Pill Left • Nav Dock Center • Telemetry Right) */
 .shared-top-strip {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 32px;
 }
 .sts-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   justify-self: start;
 }
 .sts-brand-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  color: #f4f4f5;
-  padding: 3px 6px 3px 2px;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border-radius: 999px;
+  background: #14141c;
+  border: 1px solid var(--hairline);
+  color: #f4f4f5;
   cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 .sts-brand-btn:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: #1e1e28;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.sts-brand-btn:active {
+  transform: scale(0.95);
+}
+.sts-brand-btn .aiku-wave-mark {
+  width: 14px;
+  height: 13px;
 }
 .sts-brand-word {
   font-size: 13px;
@@ -5861,15 +5932,18 @@ body[data-aiku-theme="rose"] {
 .sts-engine-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5.5px;
+  gap: 5px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   height: 24px;
-  max-width: 176px;
-  padding: 0 9px;
+  padding: 0 8px;
   border-radius: 999px;
   background: #121218;
   border: 1px solid var(--hairline);
   color: #d4d4d8;
   font-size: 10.5px;
+  overflow: hidden;
   cursor: pointer;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
@@ -5879,9 +5953,15 @@ body[data-aiku-theme="rose"] {
   color: #ffffff;
 }
 .sts-engine-pill span#sts-engine-label {
+  min-width: 0;
+  flex: 1 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.sts-engine-pill svg {
+  flex-shrink: 0;
+  opacity: 0.72;
 }
 .sts-engine-dot {
   width: 6px;
@@ -5896,6 +5976,9 @@ body[data-aiku-theme="rose"] {
 
 .ledge-nav {
   justify-self: center;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -5919,9 +6002,13 @@ body[data-aiku-theme="rose"] {
 
 .sts-right {
   justify-self: end;
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
+  overflow: hidden;
 }
 .sts-telemetry {
   font-size: 11px;
@@ -8146,4 +8233,1502 @@ body[data-aiku-theme="mono"] .lcal-day.today {
 }
 .obs-status-metrics {
   flex-shrink: 0;
+}
+
+
+/* ============================================================================
+   v1.13.0 — UNIFIED THEME CONSISTENCY, STANDALONE SETTINGS WINDOW (GAMBAR 2),
+   CUSTOM MOTION DELAY, CLASSIC/FLOATING NOTCH + GLASS & 3-SLOT LIVE STATUS BAR
+   ============================================================================ */
+
+:root,
+body[data-aiku-theme="mono"] {
+  --accent-primary: #f4f4f5;
+  --accent-on: #09090b;
+  --accent-soft: rgba(244, 244, 245, 0.14);
+  --accent-border: rgba(244, 244, 245, 0.34);
+  --accent-toggle: #f4f4f5;
+  --island-anim-dur: 560ms;
+  --island-view-dur: 480ms;
+  --island-enter-delay: 45ms;
+  --glass-bg-alpha: 0.82;
+  --glass-tint-alpha: 0.07;
+}
+
+body[data-aiku-theme="ledge"] {
+  --accent-primary: #f59e0b;
+  --accent-on: #09090b;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-border: rgba(245, 158, 11, 0.42);
+  --accent-timer: #f59e0b;
+  --accent-cal: #f59e0b;
+  --accent-toggle: #f59e0b;
+}
+
+body[data-aiku-theme="ice"] {
+  --accent-primary: #38bdf8;
+  --accent-on: #06131c;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-border: rgba(56, 189, 248, 0.42);
+  --accent-timer: #38bdf8;
+  --accent-cal: #38bdf8;
+  --accent-toggle: #38bdf8;
+}
+
+body[data-aiku-theme="rose"] {
+  --accent-primary: #fb7185;
+  --accent-on: #190509;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-border: rgba(251, 113, 133, 0.42);
+  --accent-timer: #fb7185;
+  --accent-cal: #fb7185;
+  --accent-toggle: #fb7185;
+}
+
+body[data-aiku-theme="emerald"] {
+  --accent-primary: #34d399;
+  --accent-on: #041710;
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-border: rgba(52, 211, 153, 0.42);
+  --accent-timer: #34d399;
+  --accent-cal: #34d399;
+  --accent-toggle: #34d399;
+}
+
+.dot-t-emerald {
+  background: #34d399;
+}
+
+/* 1. Universal Theme Consistency Across ALL Active Controls */
+.ledge-nav-btn.active,
+.quiet-seg-btn.active,
+.ls-pill.active,
+.ls-size-btn.active,
+.ls-radius-chip.active,
+.sw-seg-opt.active,
+.obs-ctrl-btn.active,
+.btn-apply,
+.sr-new-btn {
+  background: var(--accent-primary) !important;
+  color: var(--accent-on) !important;
+  border-color: transparent !important;
+}
+
+.btn-apply:hover:not(:disabled),
+.sr-new-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.ls-switch input:checked + span {
+  background: var(--accent-toggle) !important;
+}
+.ls-switch input:checked + span::before {
+  background: var(--accent-on) !important;
+}
+
+input[type="range"],
+.ls-radius-slider {
+  accent-color: var(--accent-primary);
+}
+
+.af-pin-dot,
+.af-live-dot,
+.sts-engine-dot:not(.is-cloud),
+.active-notif-bar,
+.toast-bar,
+.dl-progress-fill,
+.lm-bar-fill.fill-power {
+  background: var(--accent-primary);
+}
+
+.aiku-dd-opt.is-selected {
+  background: var(--accent-soft) !important;
+  color: var(--accent-primary) !important;
+  border-color: var(--accent-border) !important;
+}
+
+.af-mod-pill.is-pinned,
+.inbox-item.selected,
+.sr-scene-pill.active {
+  border-color: var(--accent-border) !important;
+}
+
+/* 2. Custom Smooth & Delayed Transitions (Driven by Motion Settings) */
+.island {
+  transition:
+    width var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1) var(--island-enter-delay, 45ms),
+    border-radius var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    background var(--island-view-dur, 480ms) ease,
+    box-shadow var(--island-view-dur, 480ms) ease;
+}
+
+.island.state-idle .view-idle {
+  transition:
+    height var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1) var(--island-enter-delay, 45ms),
+    min-height var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1) var(--island-enter-delay, 45ms),
+    padding var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view {
+  animation: viewMorphIn var(--island-view-dur, 480ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.notch-wrapper {
+  transition: padding-top var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.notch-ear {
+  transition:
+    opacity var(--island-view-dur, 480ms) ease,
+    width var(--island-view-dur, 480ms) ease,
+    transform var(--island-view-dur, 480ms) ease;
+}
+
+/* 3. Notch Style: Floating vs Classic + Frosted Glass Tint (Gambar 2) */
+body[data-notch-style="floating"] .notch-wrapper {
+  padding-top: 8px;
+}
+
+body[data-notch-style="floating"] .notch-ear {
+  opacity: 0;
+  width: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+body[data-notch-style="floating"] .island {
+  border-radius: var(--island-radius, 26px) !important;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.56),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.11);
+}
+
+body[data-notch-style="floating"] .island.state-idle {
+  border-radius: var(--island-idle-radius, 24px) !important;
+}
+
+body.aiku-glass-on .island {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent-primary) calc(var(--glass-tint-alpha, 0.07) * 100%), rgba(12, 12, 18, var(--glass-bg-alpha, 0.82))),
+      rgba(8, 8, 12, calc(var(--glass-bg-alpha, 0.82) + 0.06))
+    );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+
+body.aiku-glass-on .notch-ear {
+  color: rgba(10, 10, 15, var(--glass-bg-alpha, 0.82));
+}
+
+body.hide-hover-dock #idle-hover-dock {
+  display: none !important;
+}
+body.hide-hover-dock .island.state-idle.is-hovered:not(.has-live-controls) .view-idle {
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+}
+
+/* 4. Custom 3-Slot Status Bar Styling (Gambar 1) */
+.idle-live-stats,
+.sts-telemetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-slot-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  color: #d4d4dc;
+}
+
+.stat-slot-ico {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-primary);
+  opacity: 0.92;
+}
+
+.stat-slot-lbl {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-primary);
+  opacity: 0.85;
+}
+
+.stat-mini-ring {
+  flex-shrink: 0;
+  display: block;
+}
+
+.stat-sep {
+  opacity: 0.42;
+  margin: 0 0.5px;
+}
+
+/* Ruang otomatis saat user mengaktifkan 3 indikator sekaligus di kapsul Idle */
+.island[data-stat-count="3"][data-ledge-size="S"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 308px;
+}
+.island[data-stat-count="3"][data-ledge-size="M"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 344px;
+}
+.island[data-stat-count="3"][data-ledge-size="L"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 376px;
+}
+.island[data-stat-count="3"][data-ledge-size="XL"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 408px;
+}
+.island[data-stat-count="3"].state-idle.is-hovered {
+  width: 364px;
+}
+
+/* 5. Standalone Floating Settings Window (Gambar 2 Exact Layout) */
+.aiku-settings-window {
+  pointer-events: auto;
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  width: 860px;
+  max-width: calc(100vw - 24px);
+  height: 560px;
+  max-height: calc(100vh - 74px);
+  transform: translate3d(calc(-50% + var(--sw-tx, 0px)), var(--sw-ty, 0px), 0);
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+  border-radius: 20px;
+  background: #101015;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 26px 68px rgba(0, 0, 0, 0.72),
+    0 4px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  z-index: 80;
+  animation: swWindowOpen 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aiku-settings-window.hidden {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+.aiku-settings-window input,
+.aiku-settings-window textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  pointer-events: auto;
+}
+
+.aiku-settings-window button,
+.aiku-settings-window select,
+.aiku-settings-window label {
+  pointer-events: auto;
+}
+
+.aiku-settings-window .field-label {
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: #a1a1aa;
+  margin-bottom: 4px;
+}
+
+.aiku-settings-window .full-input,
+.aiku-settings-window .full-select,
+.aiku-settings-window .add-dir-row input,
+.aiku-settings-window .field-grid-5 input,
+.aiku-settings-window .field-grid-5 select {
+  background: #0e0e13;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  padding: 7.5px 11px;
+  font-size: 12px;
+  color: #f4f4f5;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+.aiku-settings-window .full-input:focus,
+.aiku-settings-window .full-select:focus,
+.aiku-settings-window .add-dir-row input:focus,
+.aiku-settings-window .field-grid-5 input:focus,
+.aiku-settings-window .field-grid-5 select:focus {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 2.5px var(--accent-soft);
+  background: #121218;
+  outline: none;
+}
+
+.aiku-settings-window .voice-engine-card,
+.aiku-settings-window .voice-sample-card,
+.aiku-settings-window .sc-builder-card,
+.aiku-settings-window .skills-card {
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: #181820;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (max-width: 780px) {
+  .aiku-settings-window {
+    grid-template-columns: 174px minmax(0, 1fr);
+  }
+  .sw-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+body.aiku-glass-on .aiku-settings-window {
+  background: rgba(14, 14, 20, 0.88);
+  backdrop-filter: blur(26px) saturate(150%);
+}
+
+.aiku-settings-window.sw-closing {
+  opacity: 0;
+  transform: translate3d(calc(-50% + var(--sw-tx, 0px)), calc(var(--sw-ty, 0px) + 10px), 0) scale(0.98);
+  transition: opacity 0.17s ease, transform 0.17s ease;
+}
+
+@keyframes swWindowOpen {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(-50% + var(--sw-tx, 0px)), calc(var(--sw-ty, 0px) + 12px), 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(calc(-50% + var(--sw-tx, 0px)), var(--sw-ty, 0px), 0) scale(1);
+  }
+}
+
+.sw-sidebar {
+  display: flex;
+  flex-direction: column;
+  background: #0b0b0f;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 12px 10px;
+  user-select: none;
+}
+
+.sw-win-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px 12px;
+  cursor: grab;
+}
+.sw-win-top:active {
+  cursor: grabbing;
+}
+
+.sw-traffic-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: none;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  color: transparent;
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+.sw-dot-close {
+  background: #ff5f57;
+}
+.sw-dot-center {
+  background: #febc2e;
+}
+.sw-win-top:hover .sw-traffic-dot {
+  color: rgba(0, 0, 0, 0.72);
+}
+.sw-traffic-dot:hover {
+  transform: scale(1.1);
+}
+
+.sw-win-label {
+  margin-left: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #a1a1aa;
+  letter-spacing: -0.01em;
+}
+
+.sw-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.sw-nav-sep {
+  height: 1px;
+  margin: 6px 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.sw-sidebar-foot {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sw-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6.5px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #d4d4d8;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.sw-nav-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+.sw-nav-item.active {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: var(--accent-border);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sw-ico {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+.sw-ico svg {
+  width: 13px;
+  height: 13px;
+}
+.sw-ico-gray { background: #52525b; }
+.sw-ico-green { background: #22c55e; }
+.sw-ico-contrast { background: #3f3f46; }
+.sw-ico-indigo { background: #6366f1; }
+.sw-ico-sky { background: #0ea5e9; }
+.sw-ico-orange { background: #f97316; }
+.sw-ico-purple { background: #a855f7; }
+.sw-ico-pink { background: #ec4899; }
+.sw-ico-amber { background: #eab308; color: #09090b; }
+.sw-ico-slate { background: #64748b; }
+
+.sw-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #131319;
+}
+
+.sw-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px 11px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: grab;
+  user-select: none;
+}
+.sw-main-head:active {
+  cursor: grabbing;
+}
+
+.sw-main-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #f4f4f5;
+}
+
+.sw-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sw-close-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: #a1a1aa;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sw-close-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.sw-scroll-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sw-group-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #8e8e98;
+  margin: 2px 2px 5px;
+}
+
+.sw-card {
+  border-radius: 14px;
+  background: #191922;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.sw-card-pad {
+  padding: 12px 14px;
+}
+
+.sw-row-flat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+}
+.sw-card-pad .sw-row-flat {
+  padding: 9px 2px;
+}
+
+.sw-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  margin: 0 14px;
+}
+.sw-card-pad .sw-divider {
+  margin: 8px 0;
+}
+
+/* Classic vs Floating Visual Notch Cards (Gambar 2) */
+.sw-notch-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sw-notch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 13px;
+  background: #21212c;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+.sw-notch-card:hover {
+  background: #262633;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.sw-notch-card.active {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 9%, #20202b);
+}
+
+.sw-notch-preview {
+  position: relative;
+  height: 58px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #3b4a78 0%, #2b3558 100%);
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.sw-np-top-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #08080b;
+}
+
+.sw-np-pill {
+  width: 108px;
+  height: 22px;
+  background: #08080b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  border-radius: 0 0 10px 10px;
+}
+.sw-notch-preview.is-floating .sw-np-pill {
+  margin-top: 7px;
+  border-radius: 999px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.sw-np-ring {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  border: 2px solid #22c55e;
+}
+.sw-np-time {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+
+.sw-notch-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sw-notch-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+.sw-notch-desc {
+  font-size: 10.5px;
+  color: #9ca3af;
+  margin-top: 1px;
+}
+.sw-check-badge {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--accent-primary);
+  color: var(--accent-on);
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.sw-notch-card.active .sw-check-badge {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Stepper (- 20% +) & Segmented Controls (Gambar 2) */
+.sw-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sw-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #262632;
+  color: #f4f4f5;
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.sw-step-btn:hover {
+  background: #323242;
+}
+.sw-step-val {
+  min-width: 34px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+}
+
+.sw-seg-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2.5px;
+  border-radius: 9px;
+  background: #111117;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  flex-shrink: 0;
+}
+.sw-seg-opt {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 6.5px;
+  border: none;
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sw-seg-opt:hover:not(.active) {
+  color: #f4f4f5;
+}
+
+.sw-wrap-pills {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Status 3-Slot Live Preview & Metric Selector Grid */
+.sw-status-preview-stage {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.sw-mock-island {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 280px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #08080b;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.sw-mock-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+}
+
+.sw-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.sw-metric-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: #22222e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.sw-metric-chip:hover {
+  background: #292938;
+  color: #ffffff;
+}
+.sw-metric-chip.active {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+  color: #ffffff;
+  font-weight: 600;
+}
+.sw-mc-ico {
+  display: inline-flex;
+  color: var(--accent-primary);
+}
+.sw-mc-name {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sw-mc-badge {
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--accent-primary);
+  color: var(--accent-on);
+  flex-shrink: 0;
+}
+.sw-hint-foot {
+  margin-top: 9px;
+  font-size: 10px;
+  color: #8e8e98;
+}
+
+.sw-about-card {
+  padding: 14px 16px;
+}
+.sw-about-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+}
+.sw-about-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-primary);
+  display: grid;
+  place-items: center;
+}
+.sw-about-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f4f4f5;
+}
+.sw-about-ver {
+  font-size: 11px;
+  color: #9ca3af;
+  margin-top: 2px;
+}
+
+
+/* ============================================================================
+   v1.13.1 — UNIVERSAL FLUID CHOREOGRAPHY & MICRO-INTERACTIONS
+   Semua elemen (kapsul, tinggi/lebar, tombol, ikon, kartu, tab, switch, dropdown)
+   memiliki animasi masuk bertingkat (stagger) & transisi interaktif yang halus.
+   ============================================================================ */
+
+:root {
+  interpolate-size: allow-keywords;
+}
+
+/* 1. Liquid Height + Width Shell Morphing */
+.island {
+  transition:
+    width var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    height var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top var(--island-anim-dur, 560ms) cubic-bezier(0.22, 1, 0.36, 1),
+    background var(--island-view-dur, 480ms) ease,
+    box-shadow var(--island-view-dur, 480ms) ease;
+}
+
+/* 2. Keyframes: Spring Button Pop, Soft Block Glide, Active Pill Bounce, Panel Close */
+@keyframes aikuBtnSpringIn {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.84);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aikuBlockGlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.982);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aikuSidebarGlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes aikuActivePillPop {
+  0% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes aikuPanelClose {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@keyframes aikuBellSwing {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(13deg); }
+  55% { transform: rotate(-11deg); }
+  80% { transform: rotate(5deg); }
+}
+
+.panel-closing {
+  animation: aikuPanelClose 0.16s cubic-bezier(0.4, 0, 1, 1) forwards !important;
+  pointer-events: none !important;
+}
+
+/* 3. Idle Hover Dock: Individual Buttons Bloom One-by-One */
+.island.state-idle .hover-sc-btn,
+.island.state-idle .hover-shortcut-edit {
+  opacity: 0;
+  transform: translateY(8px) scale(0.8);
+  transition:
+    opacity calc(var(--island-view-dur, 480ms) * 0.55) ease,
+    transform calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.32, 0.36, 1),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.island.state-idle.is-hovered .hover-sc-btn,
+.island.state-idle.is-hovered .hover-shortcut-edit {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: calc(32ms + var(--stagger-i, 0) * 42ms);
+}
+
+.island.state-idle.is-hovered .hover-sc-btn:hover,
+.island.state-idle.is-hovered .hover-shortcut-edit:hover {
+  transition-delay: 0ms;
+  transform: translateY(-2px) scale(1.06);
+}
+
+.island.state-idle.is-hovered .hover-sc-btn:active,
+.island.state-idle.is-hovered .hover-shortcut-edit:active {
+  transition-delay: 0ms;
+  transform: scale(0.92);
+}
+
+.ilc-row {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+/* 4. Top Strip & Navbar Buttons Cascade When Palette Opens */
+.island.state-palette .sts-brand-btn {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.26, 0.36, 1) 20ms both;
+}
+.island.state-palette .sts-engine-pill {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.26, 0.36, 1) 55ms both;
+}
+.island.state-palette .ledge-nav-btn {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.78) cubic-bezier(0.22, 1.28, 0.36, 1)
+    calc(45ms + var(--stagger-i, 0) * 28ms) both;
+}
+.island.state-palette .sts-telemetry {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.2, 0.36, 1) 110ms both;
+}
+.island.state-palette .sts-right > button:nth-of-type(1) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.28, 0.36, 1) 140ms both;
+}
+.island.state-palette .sts-right > button:nth-of-type(2) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.28, 0.36, 1) 170ms both;
+}
+.island.state-palette .sts-right > button:nth-of-type(3) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.28, 0.36, 1) 200ms both;
+}
+
+/* 5. Staggered Blocks & Buttons Inside Every Active Ledge Pane */
+.ledge-pane.active {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.78) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ledge-pane.active > *:nth-child(1) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.8) cubic-bezier(0.22, 1.15, 0.36, 1) 25ms both;
+}
+.ledge-pane.active > *:nth-child(2) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.8) cubic-bezier(0.22, 1.15, 0.36, 1) 65ms both;
+}
+.ledge-pane.active > *:nth-child(3) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.8) cubic-bezier(0.22, 1.15, 0.36, 1) 105ms both;
+}
+.ledge-pane.active > *:nth-child(4) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.8) cubic-bezier(0.22, 1.15, 0.36, 1) 145ms both;
+}
+.ledge-pane.active > *:nth-child(5) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.8) cubic-bezier(0.22, 1.15, 0.36, 1) 185ms both;
+}
+
+/* Individual Module Pills, Mode Pills, Quick Tiles, Timer Presets, Scene Pills, Inbox & Chat */
+.af-mod-pill {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.78) cubic-bezier(0.22, 1.24, 0.36, 1)
+    calc(30ms + var(--stagger-i, 0) * 26ms) both;
+}
+
+.ai-mode-pill:nth-child(1),
+.lh-qc-btn:nth-child(1),
+.lt-preset-btn:nth-child(1),
+.eqp-opt-pill:nth-child(1),
+.sr-scene-pill:nth-child(1),
+.inbox-item:nth-child(1) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 35ms both;
+}
+.ai-mode-pill:nth-child(2),
+.lh-qc-btn:nth-child(2),
+.lt-preset-btn:nth-child(2),
+.eqp-opt-pill:nth-child(2),
+.sr-scene-pill:nth-child(2),
+.inbox-item:nth-child(2) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 68ms both;
+}
+.ai-mode-pill:nth-child(3),
+.lh-qc-btn:nth-child(3),
+.lt-preset-btn:nth-child(3),
+.eqp-opt-pill:nth-child(3),
+.sr-scene-pill:nth-child(3),
+.inbox-item:nth-child(3) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 100ms both;
+}
+.ai-mode-pill:nth-child(4),
+.lh-qc-btn:nth-child(4),
+.lt-preset-btn:nth-child(4),
+.eqp-opt-pill:nth-child(4),
+.sr-scene-pill:nth-child(4),
+.inbox-item:nth-child(4) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 132ms both;
+}
+.lh-qc-btn:nth-child(5),
+.eqp-opt-pill:nth-child(5),
+.sr-scene-pill:nth-child(5),
+.inbox-item:nth-child(5) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 164ms both;
+}
+.lh-qc-btn:nth-child(6),
+.eqp-opt-pill:nth-child(6),
+.inbox-item:nth-child(6) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1) 196ms both;
+}
+
+.msg {
+  animation: aikuBlockGlideIn 0.34s cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+
+/* 6. Standalone Settings Window: Sidebar Items, Cards & Chips Cascade */
+.aiku-settings-window {
+  animation: swWindowOpen calc(var(--island-view-dur, 480ms) * 0.85) cubic-bezier(0.22, 1.16, 0.36, 1) both;
+}
+
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(1) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 25ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(2) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 50ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(3) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 75ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(4) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 100ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(5) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 125ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(6) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 150ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(7) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 175ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(8) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 200ms both; }
+.aiku-settings-window .sw-nav .sw-nav-item:nth-of-type(9) { animation: aikuSidebarGlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) 225ms both; }
+.aiku-settings-window .sw-sidebar-foot .sw-nav-item { animation: aikuSidebarGlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) 250ms both; }
+
+.aiku-settings-window .subtab-panel.active {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.aiku-settings-window .subtab-panel.active > *:nth-child(1) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.14, 0.36, 1) 20ms both;
+}
+.aiku-settings-window .subtab-panel.active > *:nth-child(2) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.14, 0.36, 1) 55ms both;
+}
+.aiku-settings-window .subtab-panel.active > *:nth-child(3) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.14, 0.36, 1) 90ms both;
+}
+.aiku-settings-window .subtab-panel.active > *:nth-child(4) {
+  animation: aikuBlockGlideIn calc(var(--island-view-dur, 480ms) * 0.75) cubic-bezier(0.22, 1.14, 0.36, 1) 125ms both;
+}
+
+.sw-metric-chip {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.72) cubic-bezier(0.22, 1.24, 0.36, 1)
+    calc(25ms + var(--stagger-i, 0) * 24ms) both;
+}
+
+.sw-notch-card:nth-child(1) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.76) cubic-bezier(0.22, 1.2, 0.36, 1) 35ms both;
+}
+.sw-notch-card:nth-child(2) {
+  animation: aikuBtnSpringIn calc(var(--island-view-dur, 480ms) * 0.76) cubic-bezier(0.22, 1.2, 0.36, 1) 80ms both;
+}
+
+/* 7. Universal Smooth Button, Icon, Switch & Dropdown Transitions */
+button,
+.icon-btn-tiny,
+.ledge-nav-btn,
+.quiet-seg-btn,
+.ai-mode-pill,
+.af-mod-pill,
+.island-chip,
+.btn-apply,
+.ls-pill,
+.ls-size-btn,
+.ls-radius-chip,
+.sw-seg-opt,
+.sw-nav-item,
+.sw-metric-chip,
+.sw-step-btn,
+.sw-close-btn,
+.sr-new-btn,
+.sr-preview-pop-btn,
+.sr-hw-badge,
+.sr-lib-toggle,
+.sr-scene-pill,
+.lh-qc-btn,
+.lt-preset-btn,
+.eqp-opt-pill,
+.aiku-dd-opt {
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.32, 0.36, 1),
+    background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.2s ease,
+    box-shadow 0.24s ease,
+    opacity 0.2s ease,
+    filter 0.2s ease;
+}
+
+/* Tactile Hover Float & Elastic Press Across Buttons */
+.icon-btn-tiny:hover:not(:disabled),
+.ledge-nav-btn:hover:not(:disabled),
+.sw-close-btn:hover:not(:disabled),
+.sw-step-btn:hover:not(:disabled) {
+  transform: translateY(-1px) scale(1.07);
+}
+
+.island-chip:hover:not(:disabled),
+.btn-apply:hover:not(:disabled),
+.ls-pill:hover:not(:disabled),
+.ls-size-btn:hover:not(:disabled),
+.ls-radius-chip:hover:not(:disabled),
+.af-mod-pill:hover:not(:disabled),
+.sw-metric-chip:hover:not(:disabled),
+.sw-notch-card:hover:not(:disabled),
+.lh-qc-btn:hover:not(:disabled),
+.lt-preset-btn:hover:not(:disabled),
+.eqp-opt-pill:hover:not(:disabled),
+.sr-new-btn:hover:not(:disabled),
+.sr-preview-pop-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+button:active:not(:disabled),
+.icon-btn-tiny:active:not(:disabled),
+.ledge-nav-btn:active:not(:disabled),
+.quiet-seg-btn:active:not(:disabled),
+.ls-pill:active:not(:disabled),
+.ls-size-btn:active:not(:disabled),
+.ls-radius-chip:active:not(:disabled),
+.sw-seg-opt:active:not(:disabled),
+.sw-nav-item:active:not(:disabled),
+.sw-metric-chip:active:not(:disabled),
+.sw-step-btn:active:not(:disabled) {
+  transform: scale(0.93) !important;
+}
+
+/* Spring Bounce When Any Pill/Tab Becomes Active */
+.ledge-nav-btn.active svg,
+.ls-size-btn.active,
+.ls-radius-chip.active,
+.sw-seg-opt.active,
+.quiet-seg-btn.active {
+  animation: aikuActivePillPop 0.32s cubic-bezier(0.22, 1.38, 0.36, 1);
+}
+
+/* Expressive SVG Icon Micro-Motions */
+#btn-open-security svg,
+#btn-customize-hover svg,
+.sts-brand-btn svg,
+.sw-ico svg {
+  transition: transform 0.36s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+#btn-open-security:hover svg {
+  transform: rotate(60deg);
+}
+#btn-customize-hover:hover svg {
+  transform: rotate(90deg) scale(1.08);
+}
+#btn-open-inbox:hover svg {
+  animation: aikuBellSwing 0.55s ease;
+}
+.sts-brand-btn:hover svg {
+  transform: scale(1.1);
+}
+.sw-nav-item:hover .sw-ico svg {
+  transform: scale(1.12);
+}
+
+/* Silky iOS/macOS Elastic Toggle Switch */
+.ls-switch span {
+  transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease !important;
+}
+.ls-switch span::before {
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1.38, 0.36, 1),
+    width 0.18s ease,
+    left 0.18s ease,
+    background-color 0.24s ease !important;
+}
+.ls-switch:active span::before {
+  width: 18px;
+}
+.ls-switch:active input:checked + span::before {
+  margin-left: -3px;
+}
+
+/* Dropdown Options Smooth Glide */
+.aiku-dd-opt:hover {
+  transform: translateX(2.5px);
+}
+
+
+/* ============================================================================
+   REACTIVE MINI COMPANION (Minimalist Adaptive Vector Eyes SVG + CSS)
+   Ultra-lightweight: pure CSS transitions & sparse keyframes, auto-paused in PAUSED.
+   ============================================================================ */
+
+.companion-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--accent-primary, #f4f4f5);
+  cursor: pointer;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.companion-slot:hover {
+  background: var(--accent-soft, rgba(244, 244, 245, 0.14));
+  border-color: var(--accent-border, rgba(244, 244, 245, 0.34));
+  transform: scale(1.06);
+}
+
+.sw-companion-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.companion-preview-chip {
+  width: 42px;
+  height: 26px;
+  background: #0d0d13;
+}
+
+.cmp-svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Default visibility of accessory layers */
+.cmp-headphones,
+.cmp-happy-arcs,
+.cmp-sleep-arcs,
+.cmp-paused-lines,
+.cmp-brows,
+.cmp-sweat,
+.cmp-zzz,
+.cmp-busy-dot,
+.cmp-sparks {
+  opacity: 0;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cmp-eyes-wrap {
+  transform: translate(var(--eye-x, 0px), var(--eye-y, 0px));
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cmp-eye {
+  transform-box: fill-box;
+  transform-origin: center center;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+/* Natural Blink (IDLE / CURIOUS / MUSIC) */
+.companion-slot.is-blinking .cmp-eye {
+  transform: scaleY(0.1);
+}
+
+/* Click Reaction: Joyful ^ ^ + Sparkles */
+.companion-slot.is-reacting .cmp-eye {
+  opacity: 0;
+}
+.companion-slot.is-reacting .cmp-happy-arcs {
+  opacity: 1;
+  transform: translateY(-0.6px);
+}
+.companion-slot.is-reacting .cmp-sparks {
+  opacity: 1;
+  animation: cmpSparkPop 0.9s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
+/* State: PAUSED (Fullscreen — zero animation overhead) */
+.companion-slot[data-mood="PAUSED"] {
+  opacity: 0.52;
+}
+.companion-slot[data-mood="PAUSED"] .cmp-eye {
+  opacity: 0;
+}
+.companion-slot[data-mood="PAUSED"] .cmp-paused-lines {
+  opacity: 0.85;
+}
+.companion-slot[data-mood="PAUSED"] * {
+  animation: none !important;
+}
+
+/* State: SPEAKING & LISTENING */
+.companion-slot[data-mood="SPEAKING"] .cmp-eye {
+  animation: cmpSpeakBounce 0.6s ease-in-out infinite alternate;
+}
+.companion-slot[data-mood="LISTENING"] {
+  border-color: var(--accent-primary, #f4f4f5);
+  box-shadow: 0 0 0 2px var(--accent-soft, rgba(244, 244, 245, 0.14));
+}
+.companion-slot[data-mood="LISTENING"] .cmp-eye {
+  transform: scale(1.08);
+}
+
+/* State: BUSY (Focused eyes + mini pulsing dot) */
+.companion-slot[data-mood="BUSY"] .cmp-eye {
+  transform: scaleY(0.76);
+}
+.companion-slot[data-mood="BUSY"] .cmp-busy-dot {
+  opacity: 1;
+  animation: cmpBusyPulse 1s ease-in-out infinite;
+}
+
+/* State: OVERHEATED (Slanted brows + bobbing sweat drop) */
+.companion-slot[data-mood="OVERHEATED"] {
+  color: #f59e0b;
+}
+.companion-slot[data-mood="OVERHEATED"] .cmp-brows {
+  opacity: 0.92;
+}
+.companion-slot[data-mood="OVERHEATED"] .cmp-eye {
+  transform: scaleY(0.78);
+}
+.companion-slot[data-mood="OVERHEATED"] .cmp-sweat {
+  opacity: 0.95;
+  animation: cmpSweatDrop 1.4s ease-in-out infinite;
+}
+
+/* State: LOW_BATTERY (Droopy half-closed eyes) */
+.companion-slot[data-mood="LOW_BATTERY"] {
+  color: #fb7185;
+  opacity: 0.88;
+}
+.companion-slot[data-mood="LOW_BATTERY"] .cmp-eye {
+  transform: scaleY(0.45) translateY(1.4px);
+}
+
+/* State: MUSIC (Headphones + gentle rhythm nod) */
+.companion-slot[data-mood="MUSIC"] .cmp-headphones {
+  opacity: 0.95;
+  animation: cmpMusicNod 1.3s ease-in-out infinite alternate;
+}
+.companion-slot[data-mood="MUSIC"] .cmp-eyes-wrap {
+  animation: cmpMusicNod 1.3s ease-in-out infinite alternate;
+}
+
+/* State: SLEEPY (Closed lids + floating zZz) */
+.companion-slot[data-mood="SLEEPY"] .cmp-eye {
+  opacity: 0;
+}
+.companion-slot[data-mood="SLEEPY"] .cmp-sleep-arcs {
+  opacity: 0.92;
+}
+.companion-slot[data-mood="SLEEPY"] .cmp-zzz {
+  opacity: 0.85;
+  animation: cmpZzzFloat 2.4s ease-in-out infinite;
+}
+
+/* Extra breathing room in Idle pill when both Companion + 3 Status Slots are active */
+.island[data-companion-on="1"][data-stat-count="3"][data-ledge-size="M"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 376px;
+}
+.island[data-companion-on="1"][data-stat-count="3"][data-ledge-size="S"].state-idle:not(.is-hovered):not(.boot-greeting):not(.boot-appear) {
+  width: 338px;
+}
+
+@keyframes cmpSpeakBounce {
+  from { transform: scaleY(0.92); }
+  to { transform: scaleY(1.14); }
+}
+@keyframes cmpBusyPulse {
+  0%, 100% { opacity: 0.35; transform: translateX(-3px); }
+  50% { opacity: 1; transform: translateX(3px); }
+}
+@keyframes cmpSweatDrop {
+  0%, 100% { transform: translateY(0); opacity: 0.9; }
+  70% { transform: translateY(2.2px); opacity: 0.55; }
+}
+@keyframes cmpMusicNod {
+  from { transform: translateY(-0.7px) rotate(-2deg); }
+  to { transform: translateY(0.9px) rotate(2deg); }
+}
+@keyframes cmpZzzFloat {
+  0%, 100% { transform: translate(0, 0) scale(0.92); opacity: 0.45; }
+  50% { transform: translate(1.2px, -2px) scale(1.06); opacity: 0.95; }
+}
+@keyframes cmpSparkPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  35% { opacity: 1; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(0.9) translateY(-1.5px); }
 }

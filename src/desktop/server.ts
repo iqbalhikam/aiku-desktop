@@ -22,7 +22,7 @@ function openDesktopWindow(url: string): void {
     // Buka di Edge App Mode kompak menyerupai Dynamic Island di bagian atas layar (0 download)
     const child = spawn(
       "cmd",
-      ["/c", "start", "", "msedge", `--app=${url}`, "--window-size=740,520", "--window-position=380,24"],
+      ["/c", "start", "", "msedge", `--app=${url}`, "--window-size=940,660", "--window-position=280,18"],
       {
         detached: true,
         stdio: "ignore",

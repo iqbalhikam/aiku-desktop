@@ -12,20 +12,69 @@
   const MAX_CUSTOM_PINS = MAX_NAV_TOTAL - 2;
 
   const AI_NAV_SVG =
-    '<svg viewBox="0 0 20 18" fill="none" aria-hidden="true"><rect x="2" y="5.5" width="2.2" height="7" rx="1.1" fill="currentColor" /><rect x="6.6" y="2" width="2.2" height="14" rx="1.1" fill="currentColor" /><rect x="11.2" y="4" width="2.2" height="10" rx="1.1" fill="currentColor" /><rect x="15.8" y="6.5" width="2.2" height="5" rx="1.1" fill="currentColor" opacity="0.65" /></svg>';
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9L12 3z" /><path d="M19 3v3M20.5 4.5h-3" stroke-width="1.7" /></svg>';
   const ALL_FEATURES_NAV_SVG =
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" opacity="0.65" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" opacity="0.65" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></svg>';
 
   const DRAWER_CATALOG = [
     {
-      category: "DOKUMEN",
+      catId: "produktivitas",
+      category: "PRODUKTIVITAS & HARIAN",
       items: [
+        {
+          id: "home",
+          title: "Home & Media",
+          desc: "Media player, volume & kontrol cepat sistem Windows 11",
+          keywords: "home media volume brightness kontrol cepat musik lagu",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/></svg>',
+        },
+        {
+          id: "timer",
+          title: "Timer & Fokus",
+          desc: "Pomodoro countdown dengan cincin progres langsung di Dynamic Island",
+          keywords: "timer fokus pomodoro countdown jam alarm istirahat",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg>',
+        },
+        {
+          id: "notes",
+          title: "Scratchpad & Jam",
+          desc: "Catatan cepat otomatis berdampingan dengan Kalender & Jam live",
+          keywords: "notes catatan scratchpad kalender calendar tanggal jam",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+        },
+        {
+          id: "clipboard",
+          title: "Clipboard Manager",
+          desc: "Riwayat copy-paste instan dengan pencarian & fitur Pin",
+          keywords: "clipboard copy paste salin riwayat teks",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1.2"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
+        },
+      ],
+    },
+    {
+      catId: "media-dokumen",
+      category: "DOKUMEN & STUDIO MEDIA",
+      items: [
+        {
+          id: "screen-rec",
+          title: "Snip & Screen Recorder",
+          desc: "4 Mode Snipping Tool · Multi-Scene · 60 FPS WGC GPU & WASAPI Audio",
+          keywords: "rekam layar screen recorder snipping tool freeform window rectangular fullscreen video gif gpu pause stealth",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>',
+        },
         {
           id: "pdf-tools",
           title: "DocForge PDF",
           desc: "Konversi JPG/Word/PPT/Excel/HTML ↔ PDF, Gabung, Potong & Kompres lokal",
           keywords: "docforge pdf word docx excel xlsx powerpoint pptx jpg html pdfa gabung merge potong split kompres",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6"/></svg>',
+        },
+        {
+          id: "img-conv",
+          title: "Gambar & Tray",
+          desc: "Kompres gambar WEBP/JPG/PNG berdampingan dengan rak simpan cepat File Tray",
+          keywords: "kompres gambar foto convert webp png jpg file tray rak shelf",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
         },
         {
           id: "ocr",
@@ -35,63 +84,24 @@
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>',
         },
         {
-          id: "img-conv",
-          title: "Gambar & Tray",
-          desc: "Kompres gambar WEBP/JPG/PNG berdampingan dengan rak simpan cepat File Tray",
-          keywords: "kompres gambar foto convert webp png jpg file tray rak",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
-        },
-        {
-          id: "clipboard",
-          title: "Clipboard Manager",
-          desc: "Riwayat copy-paste instan dengan pencarian & fitur Pin",
-          keywords: "clipboard copy paste salin riwayat",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1.2"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>',
-        },
-      ],
-    },
-    {
-      category: "MEDIA & BAHASA",
-      items: [
-        {
-          id: "screen-rec",
-          title: "Snip & Screen Recorder",
-          desc: "4 Mode Snipping Tool (Rectangular, Freeform, Window, Fullscreen) · 60 FPS WGC GPU & WASAPI Audio",
-          keywords: "rekam layar screen recorder snipping tool freeform window rectangular fullscreen video gif gpu pause stealth",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>',
-        },
-        {
           id: "translate",
           title: "Translate",
           desc: "Terjemah Indo ↔ Inggris & perhalus kalimat real-time via AI Lokal / Cloud Pool",
-          keywords: "translate terjemah inggris indonesia formal paraphrase",
+          keywords: "translate terjemah inggris indonesia formal paraphrase bahasa",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>',
-        },
-        {
-          id: "home",
-          title: "Home & Media",
-          desc: "Media player, volume & kontrol cepat sistem Windows 11",
-          keywords: "home media volume brightness kontrol cepat",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/></svg>',
-        },
-        {
-          id: "timer",
-          title: "Timer & Fokus",
-          desc: "Pomodoro countdown dengan cincin Amber langsung di Dynamic Island",
-          keywords: "timer fokus pomodoro countdown jam",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2h5"/></svg>',
         },
       ],
     },
     {
-      category: "DEVELOPER & ALAT",
+      catId: "dev-sistem",
+      category: "DEVELOPER & SISTEM",
       items: [
         {
-          id: "notes",
-          title: "Scratchpad & Jam",
-          desc: "Catatan cepat otomatis berdampingan dengan Kalender & Jam live",
-          keywords: "notes catatan scratchpad kalender calendar tanggal jam",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+          id: "monitor",
+          title: "Sistem & Monitor",
+          desc: "Pantau grafik real-time CPU, RAM, Jaringan, Disk & Baterai laptop",
+          keywords: "monitor sistem cpu ram memori baterai disk internet performa",
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
         },
         {
           id: "converter",
@@ -113,20 +123,6 @@
           desc: "Ping & Wi-Fi Diagnostics, Diff Checker kode, serta Knowledge Graph interaktif",
           keywords: "network ping wifi diff compare kode graph widget",
           svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.8"/><path d="M8.2 7.2 15.6 7.1M7.3 8.2l3.4 7.3M16.7 9.2l-3.3 6.3"/></svg>',
-        },
-        {
-          id: "ledge-settings",
-          title: "Pengaturan & Tema",
-          desc: "Tema kapsul (Mono / Ledge / Ice / Rose), ukuran pill, Auto-hide & Multi-API Hub",
-          keywords: "settings pengaturan tema warna ukuran api provider",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>',
-        },
-        {
-          id: "action:ai-hub",
-          title: "Multi-Provider AI Hub",
-          desc: "Atur AI Lokal (.gguf) atau kombinasikan banyak API Key dari semua provider",
-          keywords: "ai api key provider gemini openai claude groq openrouter deepseek ollama lokal",
-          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2l2.3 6.8L21 11l-6.7 2.2L12 20l-2.3-6.8L3 11l6.7-2.2L12 2z"/></svg>',
         },
       ],
     },
@@ -199,6 +195,7 @@
 
     let pinnedNavIds = loadNavbarPins();
     let pinEditMode = false;
+    let activeDrawerCategory = "all";
 
     function saveNavbarPins() {
       localStorage.setItem(NAV_PIN_STORAGE_KEY, JSON.stringify(pinnedNavIds));
@@ -234,10 +231,12 @@
 
       const frag = document.createDocumentFragment();
 
+      let navIdx = 0;
       const makeNavBtn = (tabId, svg, tip) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "ledge-nav-btn";
+        b.style.setProperty("--stagger-i", String(navIdx++));
         b.dataset.ledgeTab = tabId;
         b.dataset.tip = tip;
         b.setAttribute("aria-label", tip);
@@ -297,7 +296,11 @@
       drawerList.classList.toggle("pin-editing", pinEditMode);
 
       let totalVisible = 0;
+      let itemStaggerIdx = 0;
       DRAWER_CATALOG.forEach((sec) => {
+        if (activeDrawerCategory !== "all" && sec.catId !== activeDrawerCategory) {
+          return;
+        }
         const matched = sec.items.filter(
           (it) =>
             !q ||
@@ -320,6 +323,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = `af-mod-pill${isPinned ? " is-pinned" : ""}`;
+          btn.style.setProperty("--stagger-i", String(Math.min(14, itemStaggerIdx++)));
           btn.dataset.tip = `${it.title} — ${it.desc}`;
           btn.setAttribute("aria-label", it.title);
           btn.innerHTML = `${it.svg}<span class="af-mod-label">${it.title}</span>${isPinned ? '<span class="af-pin-dot" aria-hidden="true"></span>' : ""}`;
@@ -375,12 +379,14 @@
     }
 
     document.querySelector(".af-top-tabs")?.addEventListener("click", (ev) => {
-      const btn = ev.target?.closest?.("[data-af-jump]");
+      const btn = ev.target?.closest?.("[data-af-cat]");
       if (!btn) return;
-      const dest = btn.dataset.afJump;
-      if (dest === "monitor") bridge.switchTab("monitor");
-      else if (dest === "ledge-settings") bridge.switchTab("ledge-settings");
-      else if (dest === "ai-hub") document.getElementById("btn-open-security")?.click();
+      activeDrawerCategory = btn.dataset.afCat || "all";
+      document.querySelectorAll(".af-top-tabs [data-af-cat]").forEach((el) => {
+        el.classList.toggle("active", el.dataset.afCat === activeDrawerCategory);
+      });
+      renderDrawer();
+      bridge.trackHitBox(260);
     });
 
     document.getElementById("af-open-ports-full")?.addEventListener("click", () => {
