@@ -574,65 +574,105 @@ function shouldPopupIncomingNotif(item) {
   return true;
 }
 
+function ingestNotificationBatch(allItems, sourceLabel = "Real-time") {
+  if (!notifCaptureEnabled || !Array.isArray(allItems)) return;
+
+  const newlyArrived = [];
+  for (const item of allItems) {
+    if (!item || typeof item.id !== "string") continue;
+    if (!seenNotifIds.has(item.id)) {
+      seenNotifIds.add(item.id);
+      if (notifBridgeInitialized) {
+        newlyArrived.push(item);
+      }
+    }
+  }
+
+  // Gabungkan notifikasi nyata dengan item simulasi lokal (jika ada)
+  const simulated = inboxItems.filter((it) => it.id.startsWith("sim-"));
+  const mergedMap = new Map();
+  for (const it of [...simulated, ...allItems]) {
+    if (it && typeof it.id === "string" && !mergedMap.has(it.id)) {
+      mergedMap.set(it.id, it);
+    }
+  }
+  inboxItems = Array.from(mergedMap.values())
+    .sort((a, b) => (b.arrivalTimeMs || 0) - (a.arrivalTimeMs || 0))
+    .slice(0, 45);
+
+  const diagEl = document.getElementById("sw-notif-diag");
+  if (diagEl) {
+    const waCount = inboxItems.filter((it) => it.isWhatsApp).length;
+    diagEl.textContent = `Aktif (${sourceLabel}) · ${inboxItems.length} notif masuk (${waCount} WhatsApp)`;
+  }
+
+  if (!notifBridgeInitialized) {
+    notifBridgeInitialized = true;
+    const recentCutoffMs = Date.now() - 2 * 60 * 60 * 1000;
+    const recentCount = inboxItems.filter(
+      (it) => !it.id.startsWith("sim-") && (it.isWhatsApp || (it.arrivalTimeMs || 0) >= recentCutoffMs)
+    ).length;
+    if (recentCount > 0 && unreadNotifCount === 0) {
+      unreadNotifCount = Math.min(9, recentCount);
+      updateInboxBadge();
+    }
+    const inboxPanel = document.getElementById("inbox-panel");
+    if (inboxPanel && !inboxPanel.classList.contains("hidden")) {
+      renderInboxList();
+    }
+    return;
+  }
+
+  if (newlyArrived.length > 0) {
+    unreadNotifCount += newlyArrived.length;
+    updateInboxBadge();
+    const inboxPanel = document.getElementById("inbox-panel");
+    if (inboxPanel && !inboxPanel.classList.contains("hidden")) {
+      renderInboxList();
+    }
+
+    const popupCandidates = newlyArrived.filter(shouldPopupIncomingNotif);
+    if (popupCandidates.length > 0) {
+      const waFirst = popupCandidates.find((it) => it.isWhatsApp) || popupCandidates[0];
+      lastActiveNotifInboxId = waFirst.id;
+      if (notifSoundEnabled) {
+        playSoftChime();
+      }
+      const extraTag = popupCandidates.length > 1 ? ` (+${popupCandidates.length - 1} baru)` : "";
+      showIslandNotification(
+        `${waFirst.appName} • ${waFirst.sender}${extraTag}`,
+        waFirst.body,
+        waFirst.isWhatsApp ? "ok" : "info",
+        true
+      );
+    }
+  }
+}
+
 async function pollIncomingWindowsNotifications() {
   if (!notifCaptureEnabled) return;
   try {
+    // Prioritas 1: Native Rust winsqlite3 di dalam Tauri (100% mandiri, tidak butuh Node.js sidecar!)
+    if (typeof invoke === "function") {
+      try {
+        const nativeRes = await invoke("poll_native_notifications", { limit: 35 });
+        if (nativeRes?.supported && Array.isArray(nativeRes.items)) {
+          ingestNotificationBatch(nativeRes.items, "Native Push 0.7s");
+          return;
+        }
+      } catch {
+        // Lanjut ke fallback RPC Node jika command native belum tersedia
+      }
+    }
+
+    // Prioritas 2: Fallback RPC Node.js (untuk mode ui:web / dev lokal)
     const res = await rpc("pollNotifications");
     const diagEl = document.getElementById("sw-notif-diag");
     if (!res?.supported || !Array.isArray(res.items)) {
-      if (diagEl) diagEl.textContent = "Menunggu izin / layanan Windows Notification Center...";
+      if (diagEl) diagEl.textContent = "Menunggu layanan Windows Notification Center...";
       return;
     }
-
-    const newlyArrived = [];
-    for (const item of res.items) {
-      if (!seenNotifIds.has(item.id)) {
-        seenNotifIds.add(item.id);
-        if (notifBridgeInitialized) {
-          newlyArrived.push(item);
-        }
-      }
-    }
-
-    // Gabungkan notifikasi nyata dengan item simulasi lokal (jika ada)
-    const simulated = inboxItems.filter((it) => it.id.startsWith("sim-"));
-    inboxItems = [...simulated, ...res.items].sort((a, b) => b.arrivalTimeMs - a.arrivalTimeMs).slice(0, 40);
-
-    if (diagEl) {
-      const waCount = inboxItems.filter((it) => it.isWhatsApp).length;
-      diagEl.textContent = `Aktif · ${inboxItems.length} notif terekam (${waCount} WhatsApp) · Polling 1.8 dtk`;
-    }
-
-    if (!notifBridgeInitialized) {
-      notifBridgeInitialized = true;
-      return;
-    }
-
-    if (newlyArrived.length > 0) {
-      unreadNotifCount += newlyArrived.length;
-      updateInboxBadge();
-      const inboxPanel = document.getElementById("inbox-panel");
-      if (inboxPanel && !inboxPanel.classList.contains("hidden")) {
-        renderInboxList();
-      }
-
-      // Utamakan WhatsApp jika datang bersamaan dengan notif lain
-      const popupCandidates = newlyArrived.filter(shouldPopupIncomingNotif);
-      if (popupCandidates.length > 0) {
-        const waFirst = popupCandidates.find((it) => it.isWhatsApp) || popupCandidates[0];
-        lastActiveNotifInboxId = waFirst.id;
-        if (notifSoundEnabled) {
-          playSoftChime();
-        }
-        const extraTag = popupCandidates.length > 1 ? ` (+${popupCandidates.length - 1} baru)` : "";
-        showIslandNotification(
-          `${waFirst.appName} • ${waFirst.sender}${extraTag}`,
-          waFirst.body,
-          waFirst.isWhatsApp ? "ok" : "info",
-          true
-        );
-      }
-    }
+    ingestNotificationBatch(res.items, "SQLite WAL 1.8s");
   } catch {
     // Abaikan jika polling notifikasi sedang tidak tersedia
   }
@@ -2415,7 +2455,7 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
   // Hanya notifikasi penting (forceFase2 = true: WhatsApp, Timer selesai, File baru, Tes Notif)
   // yang mengambil alih Fase 2 Dynamic Island. Toast aksi biasa selalu tampil sebagai kapsul melayang di bawahnya
   // agar tidak mengganggu kontrol aktif di Dynamic Island!
-  if (forceFase2 && !liveVoiceActive) {
+  if (forceFase2 && !liveVoiceActive && currentState !== "palette") {
     if (activeNotifTimer) {
       clearTimeout(activeNotifTimer);
       activeNotifTimer = null;
@@ -2442,11 +2482,11 @@ function showIslandNotification(title, subtitle = "", type = "ok", forceFase2 = 
       notifActionBtn.classList.remove("hidden");
       notifActionBtn.onclick = (e) => {
         e.stopPropagation();
+        const targetId = lastActiveNotifInboxId;
         clearActiveNotifVisuals();
         setIslandState("palette");
-        if (isWhatsAppNotif) {
-          document.getElementById("btn-open-inbox")?.click();
-        }
+        ledgeHub?.switchTab("ai");
+        openInboxPanel(targetId);
       };
     }
 
@@ -5905,8 +5945,16 @@ document.addEventListener("DOMContentLoaded", () => {
     void listen("island-blur", () => {
       setIdleHovered(false);
       const current = document.getElementById("island")?.dataset.state;
-      if (current && current !== "idle" && (current !== "active" || activeNotifMode)) {
+      // Jangan menutup banner notifikasi masuk (activeNotifMode) saat user klik di aplikasi lain;
+      // biarkan hitung mundur durasi notifikasi selesai dengan tenang!
+      if (current && current !== "idle" && current !== "active") {
         setIslandState("idle");
+      }
+    });
+    void listen("aiku-native-notifications", (ev) => {
+      const payload = ev?.payload;
+      if (payload && Array.isArray(payload.allItems)) {
+        ingestNotificationBatch(payload.allItems, "Native Push 0.7s");
       }
     });
     void listen("island-cursor-enter", () => {
@@ -6292,7 +6340,11 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {}
     if (selected.isWhatsApp) {
       try {
-        await rpc("replyWhatsApp", { text: replyText });
+        if (typeof invoke === "function") {
+          await invoke("open_whatsapp_reply", { text: replyText });
+        } else {
+          await rpc("replyWhatsApp", { text: replyText });
+        }
         if (input) input.value = "";
         showIslandNotification(
           `Membuka WhatsApp (${selected.sender})`,

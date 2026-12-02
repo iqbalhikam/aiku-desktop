@@ -2,13 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+mod win_notif;
 
 /// Saklar global pelacakan kursor layar penuh untuk Mini Companion (dimatikan saat companion off).
 static COMPANION_TRACKING: AtomicBool = AtomicBool::new(true);
@@ -493,6 +495,21 @@ fn resolve_project_root() -> Result<PathBuf, String> {
         for ancestor in exe_path.ancestors().skip(1) {
             if ancestor.join("dist").join("rpc").join("worker.js").exists() {
                 return Ok(ancestor.to_path_buf());
+            }
+        }
+    }
+
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let base = PathBuf::from(profile);
+        let candidates = [
+            base.join("OneDrive").join("Desktop").join("aiKu"),
+            base.join("Desktop").join("aiKu"),
+            base.join("Documents").join("aiKu"),
+            base.join("aiKu"),
+        ];
+        for cand in candidates {
+            if cand.join("dist").join("rpc").join("worker.js").exists() {
+                return Ok(cand);
             }
         }
     }
@@ -1113,6 +1130,176 @@ fn read_dropped_files(paths: Vec<String>) -> Result<Vec<DroppedFilePayload>, Str
     Ok(results)
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeNotificationDto {
+    id: String,
+    app_id: String,
+    app_name: String,
+    is_whatsapp: bool,
+    category: &'static str,
+    sender: String,
+    body: String,
+    arrival_time_ms: i64,
+}
+
+impl From<win_notif::RawNativeNotification> for NativeNotificationDto {
+    fn from(r: win_notif::RawNativeNotification) -> Self {
+        Self {
+            id: r.id,
+            app_id: r.app_id,
+            app_name: r.app_name,
+            is_whatsapp: r.is_whatsapp,
+            category: r.category,
+            sender: r.sender,
+            body: r.body,
+            arrival_time_ms: r.arrival_time_ms,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct NativeNotificationPollResult {
+    supported: bool,
+    items: Vec<NativeNotificationDto>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeNotificationPushPayload {
+    newly_arrived: Vec<NativeNotificationDto>,
+    all_items: Vec<NativeNotificationDto>,
+}
+
+#[tauri::command]
+fn poll_native_notifications(limit: Option<usize>) -> NativeNotificationPollResult {
+    let lim = limit.unwrap_or(35).clamp(1, 60);
+    match win_notif::poll_wpn_notifications_native(lim) {
+        Some(raw_list) => NativeNotificationPollResult {
+            supported: true,
+            items: raw_list
+                .into_iter()
+                .map(NativeNotificationDto::from)
+                .collect(),
+        },
+        None => NativeNotificationPollResult {
+            supported: false,
+            items: Vec::new(),
+        },
+    }
+}
+
+fn percent_encode_component(input: &str) -> String {
+    let mut out = String::with_capacity(input.len() * 2);
+    for b in input.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push('%');
+            out.push_str(&format!("{b:02X}"));
+        }
+    }
+    out
+}
+
+#[tauri::command]
+fn open_whatsapp_reply(text: String, phone: Option<String>) -> Result<bool, String> {
+    let clean_text = text.trim();
+    if clean_text.is_empty() {
+        return Err("Teks balasan tidak boleh kosong.".to_string());
+    }
+    let query = match phone.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+        Some(ph) => format!(
+            "phone={}&text={}",
+            percent_encode_component(ph),
+            percent_encode_component(clean_text)
+        ),
+        None => format!("text={}", percent_encode_component(clean_text)),
+    };
+    let uri = format!("whatsapp://send?{query}");
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("rundll32.exe");
+        cmd.arg("url.dll,FileProtocolHandler")
+            .arg(&uri)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = cmd
+            .spawn()
+            .map_err(|e| format!("Gagal membuka WhatsApp Desktop: {e}"))?;
+        Ok(true)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = uri;
+        Ok(false)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_notification_daemon(app_handle: tauri::AppHandle) {
+    let _ = std::thread::Builder::new()
+        .name("aiku-notif-daemon".into())
+        .spawn(move || {
+            let mut seen_ids: HashSet<String> = HashSet::with_capacity(128);
+            let mut initialized = false;
+
+            loop {
+                std::thread::sleep(Duration::from_millis(750));
+
+                let Some(raw_items) = win_notif::poll_wpn_notifications_native(35) else {
+                    continue;
+                };
+
+                let all_dtos: Vec<NativeNotificationDto> = raw_items
+                    .into_iter()
+                    .map(NativeNotificationDto::from)
+                    .collect();
+
+                if !initialized {
+                    for it in &all_dtos {
+                        seen_ids.insert(it.id.clone());
+                    }
+                    initialized = true;
+                    let _ = app_handle.emit(
+                        "aiku-native-notifications",
+                        NativeNotificationPushPayload {
+                            newly_arrived: Vec::new(),
+                            all_items: all_dtos,
+                        },
+                    );
+                    continue;
+                }
+
+                let mut newly_arrived: Vec<NativeNotificationDto> = Vec::new();
+                for it in &all_dtos {
+                    if seen_ids.insert(it.id.clone()) {
+                        newly_arrived.push(it.clone());
+                    }
+                }
+
+                if !newly_arrived.is_empty() {
+                    if seen_ids.len() > 600 {
+                        seen_ids.clear();
+                        for it in &all_dtos {
+                            seen_ids.insert(it.id.clone());
+                        }
+                    }
+                    let _ = app_handle.emit(
+                        "aiku-native-notifications",
+                        NativeNotificationPushPayload {
+                            newly_arrived,
+                            all_items: all_dtos,
+                        },
+                    );
+                }
+            }
+        });
+}
+
 #[tauri::command]
 fn set_companion_tracking(enabled: bool) -> bool {
     COMPANION_TRACKING.store(enabled, Ordering::Relaxed);
@@ -1192,6 +1379,9 @@ fn main() {
                 hit_box_for_thread,
             );
 
+            #[cfg(target_os = "windows")]
+            spawn_notification_daemon(app.handle().clone());
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1206,6 +1396,8 @@ fn main() {
             pick_screen_region,
             complete_screen_region,
             read_dropped_files,
+            poll_native_notifications,
+            open_whatsapp_reply,
             trim_working_set,
             set_companion_tracking,
             quit_app
