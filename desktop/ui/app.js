@@ -285,12 +285,81 @@ function syncShortcutBuilderFields() {
   }
 }
 
-function getTimeGreeting() {
+function getTimeGreetingMeta() {
   const hour = new Date().getHours();
-  if (hour >= 4 && hour < 11) return "Selamat Pagi";
-  if (hour >= 11 && hour < 15) return "Selamat Siang";
-  if (hour >= 15 && hour < 18) return "Selamat Sore";
-  return "Selamat Malam";
+  if (hour >= 4 && hour < 11) {
+    return {
+      greeting: "Selamat Pagi",
+      period: "PAGI",
+      headline: "Selamat Pagi, siap mulai hari?",
+    };
+  }
+  if (hour >= 11 && hour < 15) {
+    return {
+      greeting: "Selamat Siang",
+      period: "SIANG",
+      headline: "Selamat Siang, ada yang bisa dibantu?",
+    };
+  }
+  if (hour >= 15 && hour < 18) {
+    return {
+      greeting: "Selamat Sore",
+      period: "SORE",
+      headline: "Selamat Sore, lanjutkan progresmu?",
+    };
+  }
+  return {
+    greeting: "Selamat Malam",
+    period: "MALAM",
+    headline: "Selamat Malam, tetap fokus & santai?",
+  };
+}
+
+function getTimeGreeting() {
+  return getTimeGreetingMeta().greeting;
+}
+
+const WELCOME_TIPS = [
+  "Seret file langsung ke tepi atas layar untuk aksi cepat instan",
+  "Ketik @ di kolom chat untuk melampirkan & menganalisis file lokal",
+  "Gunakan /ensemble untuk menggabungkan jawaban beberapa provider AI",
+  "Klik ikon mikrofon atau tekan hotkey untuk ngobrol suara secara live",
+  "Klik lencana mesin AI di kanan atas kartu untuk ganti mode lokal/cloud",
+];
+let welcomeTipIndex = 0;
+
+function updateWelcomeClock() {
+  const now = new Date();
+  const meta = getTimeGreetingMeta();
+  const periodEl = document.getElementById("welcome-period-chip");
+  const dateEl = document.getElementById("welcome-live-date");
+  const clockEl = document.getElementById("welcome-live-clock");
+
+  if (periodEl) periodEl.textContent = meta.period;
+  if (dateEl) {
+    const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+    const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const dayStr = String(now.getDate()).padStart(2, "0");
+    dateEl.textContent = `${days[now.getDay()]}, ${dayStr} ${months[now.getMonth()]}`;
+  }
+  if (clockEl) {
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    clockEl.textContent = `${hh}:${mm}`;
+  }
+}
+
+function cycleWelcomeTip(advance = true) {
+  const tipEl = document.getElementById("welcome-tip-text");
+  if (!tipEl) return;
+  if (advance) {
+    welcomeTipIndex = (welcomeTipIndex + 1) % WELCOME_TIPS.length;
+  }
+  tipEl.classList.add("is-switching");
+  setTimeout(() => {
+    tipEl.textContent = WELCOME_TIPS[welcomeTipIndex];
+    tipEl.classList.remove("is-switching");
+  }, 150);
 }
 
 function formatShortModelName(modelFileName = "") {
@@ -395,31 +464,47 @@ function renderQuickEnginePopover(status = latestStatusCache) {
 function updateWelcomeCard(status = latestStatusCache, fileCount = null) {
   const greetingEl = document.getElementById("welcome-greeting");
   const subEl = document.getElementById("welcome-sub");
-  const badgeEl = document.getElementById("welcome-engine-badge");
+  const badgeTextEl = document.getElementById("welcome-engine-text");
+  const badgeDotEl = document.getElementById("welcome-engine-dot");
+  const hubTitleEl = document.getElementById("welcome-hub-title");
+  const hubDescEl = document.getElementById("welcome-hub-desc");
   const chatIndicatorEl = document.getElementById("chat-engine-indicator");
   const stsEngineLabel = document.getElementById("sts-engine-label");
   const stsEngineDot = document.getElementById("sts-engine-dot");
 
+  const meta = getTimeGreetingMeta();
   if (greetingEl) {
-    greetingEl.textContent = `${getTimeGreeting()}, siap beraktivitas?`;
+    greetingEl.textContent = meta.headline;
   }
+  updateWelcomeClock();
 
   if (status) {
     const eng = describeActiveEngineSummary(status);
-    if (badgeEl) badgeEl.textContent = eng.pill;
+    if (badgeTextEl) badgeTextEl.textContent = eng.pill;
+    if (badgeDotEl) badgeDotEl.classList.toggle("is-cloud", eng.isCloud);
     if (chatIndicatorEl) chatIndicatorEl.textContent = eng.pill;
     if (stsEngineLabel) stsEngineLabel.textContent = eng.pill;
     if (stsEngineDot) stsEngineDot.classList.toggle("is-cloud", eng.isCloud);
     renderQuickEnginePopover(status);
 
+    const folderCount = Array.isArray(status.allowedDirectories) ? status.allowedDirectories.length : 1;
+    const countInfo = fileCount !== null ? ` · ${formatCompactCount(fileCount)} file siap` : "";
+    const poolCount = Array.isArray(status.providers)
+      ? status.providers.filter((p) => p.enabled).length
+      : 0;
+    const poolInfo = poolCount > 0 ? ` · ${poolCount} API aktif` : "";
+
     if (subEl) {
-      const folderCount = Array.isArray(status.allowedDirectories) ? status.allowedDirectories.length : 1;
-      const countInfo = fileCount !== null ? ` · ${formatCompactCount(fileCount)} file siap` : "";
-      const poolCount = Array.isArray(status.providers)
-        ? status.providers.filter((p) => p.enabled).length
-        : 0;
-      const poolInfo = poolCount > 0 ? ` · ${poolCount} API aktif` : "";
       subEl.textContent = `${folderCount} folder sandbox${countInfo}${poolInfo}`;
+    }
+    if (hubTitleEl && hubDescEl) {
+      if (poolCount > 0) {
+        hubTitleEl.textContent = "Multi-API Hub";
+        hubDescEl.textContent = `${poolCount} API aktif · Kelola routing`;
+      } else {
+        hubTitleEl.textContent = "Gabungkan API Key";
+        hubDescEl.textContent = "Hubungkan Multi-Cloud AI";
+      }
     }
   }
 }
@@ -693,21 +778,21 @@ function runBootWelcomeAnimation() {
   const idleLabel = document.getElementById("idle-label");
   if (!island || !idleLabel) return;
 
-  // Stage 1: Appear (126px) — simple, clean pure monochrome pill with Acoustic a logo
+  // Stage 1: Appear (132px) — smooth emergence with Acoustic wave logo bloom
   bootGreetingActive = true;
   island.classList.remove("boot-greeting");
   island.classList.add("boot-appear");
-  idleLabel.textContent = "aiku";
+  idleLabel.textContent = "";
 
-  // Stage 2: Greeting (316px) — smooth subtle expansion with friendly greeting
+  // Stage 2: Greeting (344px) — fluid expansion with luminous sheen & warm time-aware greeting
   setTimeout(() => {
-    if (!bootGreetingActive) return;
+    if (!bootGreetingActive || island.dataset.state !== "idle") return;
     island.classList.remove("boot-appear");
     island.classList.add("boot-greeting");
-    idleLabel.textContent = `${getTimeGreeting()} • aiku siap`;
-  }, 680);
+    idleLabel.textContent = `${getTimeGreeting()} · aiku siap`;
+  }, 540);
 
-  // Stage 3: Idle Ready (220px) — smoothly settles into Idle Pill
+  // Stage 3: Idle Ready — smoothly settles into Idle Pill (logo only)
   setTimeout(() => {
     bootGreetingActive = false;
     island.classList.remove("boot-appear", "boot-greeting");
@@ -716,13 +801,13 @@ function runBootWelcomeAnimation() {
         const t = currentMediaStatus.title;
         idleLabel.textContent = `${t.slice(0, 14)}${t.length > 14 ? "…" : ""}`;
       } else {
-        idleLabel.textContent = latestStatusCache && !latestStatusCache.modelReady ? "Setup AI" : "aiku";
+        idleLabel.textContent = latestStatusCache && !latestStatusCache.modelReady && !latestStatusCache.hasCloudProviders ? "Setup AI" : "";
       }
     }
     if (autoHideEnabled && !isIdleHovered && island.dataset.state === "idle") {
       scheduleAutoHide(650);
     }
-  }, 2400);
+  }, 2650);
 }
 
 function recordClipboardEntry(text) {
@@ -790,12 +875,12 @@ async function pollMediaPlayer(action = "get") {
       ) {
         idleLabel.textContent = `${media.title.slice(0, 14)}${media.title.length > 14 ? "…" : ""}`;
       } else if (!bootGreetingActive && timerRemainingSec === 0 && idleLabel && ledgeHub?.shouldShowMediaInIdle?.() === false) {
-        idleLabel.textContent = "aiku";
+        idleLabel.textContent = "";
       }
     } else {
       bar?.classList.add("hidden");
       if (!bootGreetingActive && timerRemainingSec === 0 && idleLabel) {
-        idleLabel.textContent = latestStatusCache && !latestStatusCache.modelReady ? "Setup AI" : "aiku";
+        idleLabel.textContent = latestStatusCache && !latestStatusCache.modelReady && !latestStatusCache.hasCloudProviders ? "Setup AI" : "";
       }
     }
   } catch {
@@ -837,7 +922,7 @@ function stopFocusTimer(silent = false) {
   document.getElementById("btn-active-plus5")?.classList.add("hidden");
   window.aikuLiveControls?.remove("focus-timer");
   const idleLabel = document.getElementById("idle-label");
-  if (idleLabel) idleLabel.textContent = "aiku";
+  if (idleLabel) idleLabel.textContent = "";
   const pomoLabel = document.getElementById("chip-pomodoro-label");
   if (pomoLabel) pomoLabel.textContent = "Fokus 25m";
   if (!silent) showToast("Timer fokus dihentikan.", "ok");
@@ -1492,7 +1577,7 @@ function startVoiceSetupPolling() {
         voiceSetupPollTimer = null;
         wrap?.classList.add("hidden");
         populateVoiceStudio(vStatus);
-        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "aiku";
+        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "";
         return;
       }
 
@@ -1510,7 +1595,7 @@ function startVoiceSetupPolling() {
         clearInterval(voiceSetupPollTimer);
         voiceSetupPollTimer = null;
         setTimeout(() => wrap?.classList.add("hidden"), 1800);
-        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "aiku";
+        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "";
         populateVoiceStudio(vStatus);
         showIslandNotification(
           "Mesin Suara Offline Siap",
@@ -1522,7 +1607,7 @@ function startVoiceSetupPolling() {
         clearInterval(voiceSetupPollTimer);
         voiceSetupPollTimer = null;
         wrap?.classList.add("hidden");
-        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "aiku";
+        if (idleLabel && timerRemainingSec === 0) idleLabel.textContent = "";
         populateVoiceStudio(vStatus);
         showToast(`Gagal mengunduh mesin suara: ${prog.error || "Network error"}`, "err");
       }
@@ -2408,6 +2493,7 @@ function setIslandState(state) {
     }
     if (state !== "idle") {
       isIdleHovered = false;
+      bootGreetingActive = false;
     }
 
     island.className = `island state-${state}${chatStyle === "gemini" ? " chat-gemini" : ""}${
@@ -2708,7 +2794,7 @@ async function refreshStatus() {
     document.getElementById("idle-file-count").textContent = formatCompactCount(count);
     if (!bootGreetingActive && timerRemainingSec === 0) {
       const hasAnyEngine = Boolean(status.modelReady || status.hasCloudProviders);
-      document.getElementById("idle-label").textContent = hasAnyEngine ? "aiku" : "Setup AI";
+      document.getElementById("idle-label").textContent = hasAnyEngine ? "" : "Setup AI";
     }
     document.getElementById("inspector-sandbox").textContent = `Sandbox: ${status.primarySandbox}`;
     syncLocalAiRamLiveControl(Boolean(status.modelLoaded));
@@ -6160,7 +6246,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => {
     const pop = document.getElementById("engine-quick-popover");
     if (pop && !pop.classList.contains("hidden")) {
-      if (!(e.target instanceof Element) || !e.target.closest("#engine-quick-popover, #btn-engine-pill")) {
+      if (!(e.target instanceof Element) || !e.target.closest("#engine-quick-popover, #btn-engine-pill, #welcome-engine-badge")) {
         pop.classList.add("hidden");
       }
     }
@@ -6419,6 +6505,58 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  // Interaktivitas Welcoming Hero Card (Spotlight, Emblem, Engine Switcher, Tips & Live Clock)
+  const welcomeCardEl = document.getElementById("palette-welcome");
+  if (welcomeCardEl) {
+    welcomeCardEl.addEventListener("pointermove", (e) => {
+      const rect = welcomeCardEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      welcomeCardEl.style.setProperty("--mx", `${xPct.toFixed(1)}%`);
+      welcomeCardEl.style.setProperty("--my", `${yPct.toFixed(1)}%`);
+    });
+    welcomeCardEl.addEventListener("pointerleave", () => {
+      welcomeCardEl.style.setProperty("--mx", "18%");
+      welcomeCardEl.style.setProperty("--my", "12%");
+    });
+  }
+
+  document.getElementById("welcome-emblem-btn")?.addEventListener("click", (e) => {
+    const btn = e.currentTarget;
+    btn.classList.remove("is-pulsing");
+    void btn.offsetWidth;
+    btn.classList.add("is-pulsing");
+    setTimeout(() => btn.classList.remove("is-pulsing"), 240);
+    cycleWelcomeTip(true);
+    updateWelcomeClock();
+  });
+
+  document.getElementById("welcome-engine-badge")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("btn-engine-pill")?.click();
+  });
+
+  document.getElementById("btn-welcome-tip-next")?.addEventListener("click", () => {
+    cycleWelcomeTip(true);
+  });
+
+  updateWelcomeClock();
+  setInterval(() => {
+    const wc = document.getElementById("palette-welcome");
+    if (wc && !wc.classList.contains("hidden")) {
+      updateWelcomeClock();
+    }
+  }, 30000);
+  setInterval(() => {
+    const wc = document.getElementById("palette-welcome");
+    const islandNode = document.getElementById("island");
+    if (wc && !wc.classList.contains("hidden") && islandNode?.dataset.state === "palette") {
+      cycleWelcomeTip(true);
+    }
+  }, 9500);
+
   document.getElementById("btn-clear-chat")?.addEventListener("click", () => clearChatConversation());
 
   // Music Player Controls (Windows 11 GSMTC)

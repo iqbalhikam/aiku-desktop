@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
-  --obsidian: #08080b;
-  --black: #08080b;
-  --charcoal: #101015;
-  --surface-2: #15151c;
-  --card: #101015;
-  --card-hover: #181820;
+  --obsidian: #000000;
+  --black: #000000;
+  --charcoal: #000000;
+  --surface-2: #050505;
+  --card: #000000;
+  --card-hover: #0a0a0a;
   --hairline: rgba(255, 255, 255, 0.08);
   --border: rgba(255, 255, 255, 0.08);
   --text: #f4f4f5;
@@ -5213,6 +5213,10 @@ body[data-aiku-theme="mono"] .ls-switch input:checked + span::before {
     opacity: 0.35;
   }
 }
+.idle-label:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .idle-timer-pill.is-rec .itp-dot {
     animation: none;
@@ -9904,9 +9908,1389 @@ button:active:not(:disabled),
   75% { transform: translate(calc(var(--eye-x, 0px) + 1px), var(--eye-y, 0px)) rotate(7deg); }
 }
 
+/* ==========================================================
+   ENHANCED WELCOMING EXPERIENCE (Boot Animation + Hero Card)
+   ========================================================== */
+
+/* 1. Upgraded Boot Welcome Animation (Top-Edge Dynamic Island) */
+.island.state-idle.boot-appear {
+  width: 132px;
+  border-radius: 0 0 18px 18px;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.island.state-idle.boot-appear .aiku-wave-mark {
+  animation: bootLogoBloom 0.65s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.island.state-idle.boot-greeting {
+  width: 344px;
+  border-radius: 0 0 21px 21px;
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.26),
+    0 10px 28px rgba(0, 0, 0, 0.52);
+  position: relative;
+  overflow: hidden;
+}
+
+.island.state-idle.boot-greeting::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.08) 45%,
+    var(--accent-soft, rgba(244, 244, 245, 0.14)) 52%,
+    transparent 74%
+  );
+  transform: translateX(-120%);
+  animation: bootSheenSweep 1.65s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+}
+
+.island.state-idle.boot-greeting .idle-center,
+.island.state-idle.boot-appear .idle-center {
+  opacity: 0;
+  width: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.island.state-idle.boot-greeting .idle-left {
+  gap: 9px;
+}
+
+.island.state-idle.boot-greeting .aiku-wave-mark {
+  color: var(--accent-primary, #f4f4f5);
+  filter: drop-shadow(0 0 6px var(--accent-soft, rgba(244, 244, 245, 0.35)));
+}
+
+.island.state-idle.boot-greeting .idle-label {
+  color: #ffffff;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  animation: bootLabelSlide 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bootLogoBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-8deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes bootSheenSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(135%);
+  }
+}
+
+@keyframes bootLabelSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* 2. Refined Palette Welcome Hero Card (True OLED Pitch Black #000000) */
+.welcome-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 14px 15px 12px;
+  border-radius: 18px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.welcome-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    200px circle at var(--mx, 18%) var(--my, 12%),
+    rgba(255, 255, 255, 0.045),
+    transparent 68%
+  );
+  transition: opacity 0.28s ease;
+}
+
+.welcome-card:hover .welcome-ambient {
+  opacity: 1;
+}
+
+.welcome-top,
+.welcome-pills,
+.welcome-tip-bar {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.welcome-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.welcome-emblem {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #000000;
+  color: var(--accent-primary, #f4f4f5);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.35, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.welcome-emblem:hover {
+  transform: translateY(-1px) scale(1.04);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 14px var(--accent-soft, rgba(244, 244, 245, 0.16));
+}
+
+.welcome-emblem:active,
+.welcome-emblem.is-pulsing {
+  transform: scale(0.95);
+}
+
+.welcome-emblem-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  border: 1px solid var(--accent-soft, rgba(244, 244, 245, 0.2));
+  opacity: 0.45;
+  pointer-events: none;
+  animation: welcomeHaloBreath 3.4s ease-in-out infinite;
+}
+
+.welcome-emblem-svg {
+  width: 22px;
+  height: 17px;
+  filter: drop-shadow(0 0 6px var(--accent-soft, rgba(244, 244, 245, 0.25)));
+}
+
+.welcome-status-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #34d399;
+  border: 2px solid #000000;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+}
+
+.welcome-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.welcome-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: #8e8e9a;
+  line-height: 1.2;
+}
+
+.welcome-period-chip {
+  color: var(--accent-primary, #e4e4e7);
+  font-weight: 600;
+}
+
+.welcome-meta-sep {
+  opacity: 0.45;
+}
+
+.welcome-live-clock {
+  color: #d4d4d8;
+  font-weight: 500;
+}
+
+.welcome-greeting {
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.22;
+  background: linear-gradient(100deg, #ffffff 12%, #d4d4dc 96%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome-sub {
+  font-size: 11px;
+  color: #8d8d99;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e4e4e7;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.welcome-badge:hover {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.welcome-badge:active {
+  transform: scale(0.97);
+}
+
+.welcome-engine-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 7px rgba(52, 211, 153, 0.7);
+  flex-shrink: 0;
+}
+
+.welcome-engine-dot.is-cloud {
+  background: #f59e0b;
+  box-shadow: 0 0 7px rgba(245, 158, 11, 0.75);
+}
+
+/* 2x2 Bento Quick-Action Grid (Pure Pitch Black Surfaces) */
+.welcome-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.welcome-pill {
+  flex: unset;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.2s cubic-bezier(0.22, 1.3, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.welcome-pill:hover {
+  background: #000000;
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.welcome-pill:active {
+  transform: scale(0.985);
+}
+
+.welcome-pill-icon-box {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #d4d4d8;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.2s ease;
+}
+
+.welcome-pill:hover .welcome-pill-icon-box {
+  background: #000000;
+  border-color: var(--accent-primary, rgba(255, 255, 255, 0.34));
+  color: var(--accent-primary, #ffffff);
+  transform: scale(1.04);
+}
+
+.welcome-pill-icon {
+  width: 14px;
+  height: 14px;
+  color: inherit;
+}
+
+.welcome-pill-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.welcome-pill-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f4f4f5;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-pill-desc {
+  font-size: 10px;
+  color: #848490;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-pill-arrow {
+  width: 12px;
+  height: 12px;
+  color: #6b6b76;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1.3, 0.36, 1),
+    opacity 0.18s ease,
+    color 0.18s ease;
+}
+
+.welcome-pill:hover .welcome-pill-arrow {
+  opacity: 1;
+  color: var(--accent-primary, #ffffff);
+  transform: translateX(2.5px);
+}
+
+/* Accent Multi-API Hub Card (Pitch Black Base + Crisp Amber Hairline) */
+.welcome-pill-accent {
+  background: #000000;
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #fde68a;
+}
+
+.welcome-pill-accent .welcome-pill-icon-accent {
+  background: #000000;
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.welcome-pill-accent .welcome-pill-title {
+  color: #fef3c7;
+}
+
+.welcome-pill-accent .welcome-pill-desc {
+  color: rgba(253, 230, 138, 0.72);
+}
+
+.welcome-pill-accent:hover {
+  background: #000000;
+  border-color: rgba(245, 158, 11, 0.78);
+}
+
+.welcome-pill-accent:hover .welcome-pill-icon-accent {
+  background: #000000;
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #fef3c7;
+}
+
+.welcome-pill-accent:hover .welcome-pill-arrow {
+  color: #fde68a;
+}
+
+/* Staggered card entrance when palette expands */
+.island.state-palette .welcome-pills .welcome-pill:nth-child(1) {
+  animation: staggerCascade 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) 0.08s both;
+}
+.island.state-palette .welcome-pills .welcome-pill:nth-child(2) {
+  animation: staggerCascade 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) 0.12s both;
+}
+.island.state-palette .welcome-pills .welcome-pill:nth-child(3) {
+  animation: staggerCascade 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) 0.16s both;
+}
+.island.state-palette .welcome-pills .welcome-pill:nth-child(4) {
+  animation: staggerCascade 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) 0.2s both;
+}
+
+/* Compact Rotating Tip Footer (Pitch Black) */
+.welcome-tip-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 9px;
+  border-radius: 10px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.welcome-tip-tag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 5.5px;
+  border-radius: 5px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--accent-primary, #f4f4f5);
+  flex-shrink: 0;
+}
+
+.welcome-tip-text {
+  font-size: 10.5px;
+  color: #9b9ba8;
+  flex: 1;
+  min-width: 0;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.welcome-tip-text.is-switching {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+.welcome-tip-next {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #7c7c89;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.welcome-tip-next:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f4f5;
+  transform: rotate(90deg);
+}
+
+@keyframes welcomeHaloBreath {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.03);
+  }
+}
+
+/* ==========================================================
+   MODERN TO-DO + SCRATCHPAD + GOOGLE CALENDAR (TRUE #000000)
+   ========================================================== */
+
+#ledge-pane-notes .ncal-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+#ledge-pane-notes .ncal-card {
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Segmented To-Do / Catatan Header */
+.ncal-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ncal-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ncal-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: #000000;
+  color: #8e8e98;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ncal-seg-btn:hover {
+  color: #f4f4f5;
+}
+
+.ncal-seg-btn.active {
+  background: #f4f4f5;
+  color: #000000;
+}
+
+.ncal-count-pill {
+  font-size: 9.5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  line-height: 1.45;
+}
+
+.ncal-seg-btn.active .ncal-count-pill {
+  background: rgba(0, 0, 0, 0.14);
+  color: #000000;
+}
+
+/* Modern To-Do Panel */
+.ltodo-panel,
+.lnote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ltodo-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 5px 4px 7px;
+  border-radius: 11px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  transition: border-color 0.16s ease;
+}
+
+.ltodo-form:focus-within {
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.ltodo-prio-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #000000;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.15s ease;
+}
+
+.ltodo-prio-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: scale(1.05);
+}
+
+.ltodo-prio-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #71717a;
+}
+
+.ltodo-prio-btn.prio-normal .ltodo-prio-dot {
+  background: #a1a1aa;
+}
+.ltodo-prio-btn.prio-high .ltodo-prio-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.65);
+}
+.ltodo-prio-btn.prio-urgent .ltodo-prio-dot {
+  background: #f87171;
+  box-shadow: 0 0 6px rgba(248, 113, 113, 0.7);
+}
+
+.ltodo-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f4f4f5;
+  font-size: 11.5px;
+  padding: 3px 2px;
+}
+
+.ltodo-input::placeholder {
+  color: #6b6b76;
+}
+
+.ltodo-date-chip {
+  font-size: 9.5px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #000000;
+  color: #9b9ba8;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.ltodo-date-chip:hover,
+.ltodo-date-chip.is-linked {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+
+.ltodo-add-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: none;
+  background: #f4f4f5;
+  color: #000000;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+
+.ltodo-add-btn:hover {
+  transform: scale(1.06);
+}
+
+.ltodo-add-btn:active {
+  transform: scale(0.95);
+}
+
+.ltodo-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ltodo-progress-track {
+  flex: 1;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.ltodo-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #34d399, #f59e0b);
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ltodo-progress-text {
+  font-size: 9.5px;
+  color: #8e8e98;
+  flex-shrink: 0;
+}
+
+.ltodo-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ltodo-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ltodo-filter-btn {
+  font-size: 10px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #000000;
+  color: #7c7c88;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.ltodo-filter-btn:hover {
+  color: #e4e4e7;
+}
+
+.ltodo-filter-btn.active {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.ltodo-clear-btn {
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  background: #000000;
+  color: #fca5a5;
+  cursor: pointer;
+}
+
+.ltodo-clear-btn:hover {
+  border-color: rgba(248, 113, 113, 0.6);
+}
+
+.ltodo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-height: 150px;
+  max-height: 215px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ltodo-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 11px;
+  color: #6b6b76;
+  border: 1px dashed rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: #000000;
+}
+
+.ltodo-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+  transition: border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.ltodo-item:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.ltodo-item.is-done {
+  opacity: 0.56;
+}
+
+.ltodo-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background: #000000;
+  color: #000000;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.ltodo-item.is-done .ltodo-check {
+  background: #34d399;
+  border-color: #34d399;
+}
+
+.ltodo-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ltodo-item-title {
+  font-size: 11.5px;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ltodo-item.is-done .ltodo-item-title {
+  text-decoration: line-through;
+  color: #8e8e98;
+}
+
+.ltodo-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  color: #7c7c88;
+}
+
+.ltodo-prio-pill {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.ltodo-prio-pill.prio-normal { background: #71717a; }
+.ltodo-prio-pill.prio-high { background: #f59e0b; }
+.ltodo-prio-pill.prio-urgent { background: #f87171; }
+
+.ltodo-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.ltodo-act-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: #000000;
+  color: #7c7c88;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 10px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.ltodo-act-btn:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.ltodo-act-btn.is-del:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+#ledge-pane-notes .ln-textarea {
+  height: 190px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 8px 9px;
+  color: #f4f4f5;
+  resize: none;
+}
+
+/* RIGHT CARD: Clean Minimalist Pitch-Black Calendar */
+.gcal-top-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.gcal-now-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gcal-now-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+#ledge-pane-notes .lcal-weekday {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #f59e0b;
+}
+
+.gcal-daynum-inline {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+#ledge-pane-notes .lcal-monthyear {
+  font-size: 11px;
+  color: #9b9ba8;
+  white-space: nowrap;
+}
+
+.gcal-time-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: #8e8e98;
+}
+
+#ledge-pane-notes .lcal-clock {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #d4d4d8;
+}
+
+.gcal-sep {
+  opacity: 0.4;
+}
+
+.gcal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.gcal-quiet-connect {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000000;
+  color: #e4e4e7;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.gcal-quiet-connect:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+
+.gcal-quiet-connect:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.gcal-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #000000;
+  color: #a1a1aa;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+
+.gcal-icon-btn:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.gcal-icon-btn.is-spinning svg {
+  animation: gcalSpin 0.8s linear infinite;
+}
+
+@keyframes gcalSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ltodo-synced-badge {
+  font-size: 8.5px;
+  padding: 0.5px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  color: #34d399;
+  background: #000000;
+}
+
+/* Zero-Overflow 7-Column Calendar Grid */
+#ledge-pane-notes .gcal-grid-wrap {
+  width: 100%;
+  min-width: 0;
+  gap: 5px;
+}
+
+#ledge-pane-notes .lcal-grid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+#ledge-pane-notes .lcal-view-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ledge-pane-notes .lcal-nav-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+#ledge-pane-notes .lcal-nav-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #000000;
+  color: #d4d4d8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+}
+
+#ledge-pane-notes .lcal-nav-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+#ledge-pane-notes .lcal-dow-row,
+#ledge-pane-notes .lcal-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px 2px;
+  width: 100%;
+  min-width: 0;
+  justify-items: center;
+}
+
+#ledge-pane-notes .lcal-dow-row span {
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #6b6b76;
+  padding: 2px 0;
+}
+
+#ledge-pane-notes .lcal-day {
+  position: relative;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: #000000;
+  color: #e4e4e7;
+  font-size: 10.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+#ledge-pane-notes .lcal-day:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+#ledge-pane-notes .lcal-day.muted {
+  color: #3f3f48;
+  cursor: default;
+}
+
+#ledge-pane-notes .lcal-day.today {
+  background: #f59e0b;
+  color: #000000;
+  font-weight: 700;
+}
+
+#ledge-pane-notes .lcal-day.selected:not(.today) {
+  border-color: rgba(255, 255, 255, 0.72);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+#ledge-pane-notes .lcal-day.selected.today {
+  box-shadow: 0 0 0 1.5px #000000, 0 0 0 3px #ffffff;
+}
+
+#ledge-pane-notes .lcal-day.has-dots {
+  padding-bottom: 3px;
+}
+
+.lcal-day-dots {
+  position: absolute;
+  bottom: 2.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.lcal-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+}
+
+.lcal-dot.dot-gcal { background: #34d399; }
+.lcal-dot.dot-todo { background: #f59e0b; }
+#ledge-pane-notes .lcal-day.today .lcal-dot { background: #000000; }
+
+/* Selected Date Agenda Strip */
+.gcal-agenda-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+}
+
+.gcal-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.gcal-agenda-date {
+  font-size: 10px;
+  color: #a1a1aa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gcal-agenda-add-btn {
+  font-size: 9.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000000;
+  color: #e4e4e7;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gcal-agenda-add-btn:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+}
+
+.gcal-quick-event-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gcal-ev-time {
+  width: 64px;
+  padding: 4px 5px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000000;
+  color: #f4f4f5;
+  font-size: 10px;
+  outline: none;
+  flex-shrink: 0;
+}
+
+.gcal-ev-title {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #000000;
+  color: #f4f4f5;
+  font-size: 10.5px;
+  outline: none;
+}
+
+.gcal-ev-save {
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: none;
+  background: #f4f4f5;
+  color: #000000;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.gcal-agenda-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 76px;
+  overflow-y: auto;
+}
+
+.gcal-agenda-empty {
+  font-size: 10px;
+  color: #6b6b76;
+  padding: 4px 2px;
+}
+
+.gcal-agenda-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #000000;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+}
+
+.gcal-agenda-bar {
+  width: 2.5px;
+  height: 14px;
+  border-radius: 999px;
+  background: #34d399;
+  flex-shrink: 0;
+}
+
+.gcal-agenda-bar.is-local {
+  background: #f59e0b;
+}
+
+.gcal-agenda-time {
+  font-size: 9.5px;
+  color: #9b9ba8;
+  flex-shrink: 0;
+}
+
+.gcal-agenda-title {
+  font-size: 10.5px;
+  color: #f4f4f5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.idle-label:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .companion-slot,
-  .companion-slot * {
+  .companion-slot *,
+  .welcome-emblem-ring,
+  .island.state-idle.boot-appear .aiku-wave-mark,
+  .island.state-idle.boot-greeting::after,
+  .island.state-idle.boot-greeting .idle-label,
+  .island.state-palette .welcome-pills .welcome-pill {
     animation: none !important;
   }
 }

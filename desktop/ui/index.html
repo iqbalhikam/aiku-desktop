@@ -29,7 +29,7 @@
             <div class="idle-top-row">
               <div class="idle-left">
                 <svg class="aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
-                <span id="idle-label" class="idle-label">aiku</span>
+                <span id="idle-label" class="idle-label"></span>
               </div>
 
               <div class="idle-center">
@@ -276,20 +276,122 @@
                 </form>
               </div>
 
-              <!-- Quiet Welcome Card (saat belum ada chat) -->
+              <!-- Quiet Welcome Hero Card (saat belum ada chat) -->
               <div id="palette-welcome" class="welcome-card">
+                <div class="welcome-ambient" aria-hidden="true"></div>
                 <div class="welcome-top">
-                  <div class="welcome-copy">
-                    <div id="welcome-greeting" class="welcome-greeting">Selamat Datang di aiku</div>
-                    <div id="welcome-sub" class="welcome-sub">Asisten lokal &amp; multi-cloud AI di tepi atas layar</div>
+                  <div class="welcome-title-wrap">
+                    <button id="welcome-emblem-btn" type="button" class="welcome-emblem" title="aiku siap membantu" aria-label="Logo aiku">
+                      <span class="welcome-emblem-ring" aria-hidden="true"></span>
+                      <svg class="aiku-wave-mark welcome-emblem-svg" viewBox="13 19 40 30" fill="none" aria-hidden="true">
+                        <circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" />
+                        <rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" />
+                        <circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" />
+                        <path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" />
+                      </svg>
+                      <span class="welcome-status-dot" aria-hidden="true"></span>
+                    </button>
+                    <div class="welcome-copy">
+                      <div class="welcome-meta-row mono">
+                        <span id="welcome-period-chip" class="welcome-period-chip">SIAP</span>
+                        <span class="welcome-meta-sep" aria-hidden="true">·</span>
+                        <span id="welcome-live-date" class="welcome-live-date">Hari ini</span>
+                        <span class="welcome-meta-sep" aria-hidden="true">·</span>
+                        <span id="welcome-live-clock" class="welcome-live-clock">--:--</span>
+                      </div>
+                      <div id="welcome-greeting" class="welcome-greeting">Selamat Datang di aiku</div>
+                      <div id="welcome-sub" class="welcome-sub">Asisten lokal &amp; multi-cloud AI di tepi atas layar</div>
+                    </div>
                   </div>
-                  <span id="welcome-engine-badge" class="welcome-badge mono">Qwen3-4B</span>
+                  <button
+                    id="welcome-engine-badge"
+                    type="button"
+                    class="welcome-badge mono"
+                    data-tip="Klik untuk ganti mesin AI aktif"
+                  >
+                    <span id="welcome-engine-dot" class="welcome-engine-dot" aria-hidden="true"></span>
+                    <span id="welcome-engine-text">Qwen3-4B</span>
+                  </button>
                 </div>
+
                 <div class="welcome-pills">
-                  <button type="button" class="welcome-pill" data-prompt="Rapikan file di folder sandbox saya">Rapikan File</button>
-                  <button type="button" class="welcome-pill" data-prompt="Cek duplikat file dan installer lama">Cek Duplikat</button>
-                  <button type="button" class="welcome-pill" data-prompt="Berapa 18% dari 2.450.000 lalu sisanya?">Hitung Cepat</button>
-                  <button id="btn-welcome-ai-hub" type="button" class="welcome-pill welcome-pill-accent">+ Gabungkan API Key</button>
+                  <button type="button" class="welcome-pill" data-prompt="Rapikan file di folder sandbox saya">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        <path d="m14.5 11.5 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Rapikan File</span>
+                      <span class="welcome-pill-desc">Tata otomatis isi sandbox</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button type="button" class="welcome-pill" data-prompt="Cek duplikat file dan installer lama">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="8" y="8" width="12" height="12" rx="2" />
+                        <path d="M4 16V6a2 2 0 0 1 2-2h10" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Cek Duplikat</span>
+                      <span class="welcome-pill-desc">Temukan file ganda &amp; lama</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button type="button" class="welcome-pill" data-prompt="Berapa 18% dari 2.450.000 lalu sisanya?">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+                        <path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Hitung Cepat</span>
+                      <span class="welcome-pill-desc">Kalkulasi &amp; konversi instan</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button id="btn-welcome-ai-hub" type="button" class="welcome-pill welcome-pill-accent">
+                    <span class="welcome-pill-icon-box welcome-pill-icon-accent" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                        <path d="M2 17l10 5 10-5" />
+                        <path d="M2 12l10 5 10-5" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span id="welcome-hub-title" class="welcome-pill-title">Gabungkan API Key</span>
+                      <span id="welcome-hub-desc" class="welcome-pill-desc">Hubungkan Multi-Cloud AI</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="welcome-tip-bar">
+                  <span class="welcome-tip-tag mono">TIP</span>
+                  <span id="welcome-tip-text" class="welcome-tip-text truncate">Seret file langsung ke tepi atas untuk aksi instan</span>
+                  <button id="btn-welcome-tip-next" type="button" class="welcome-tip-next" title="Tip berikutnya" aria-label="Tip berikutnya">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                      <path d="M16 16h5v5" />
+                    </svg>
+                  </button>
                 </div>
               </div>
 
@@ -538,49 +640,180 @@
             <div id="ledge-pane-tray" class="ledge-pane"></div>
 
             <!-- ==========================================================
-                 16. PANE CATATAN & WAKTU (Scratchpad + Kalender & Jam — Sheet 03)
+                 16. PANE CATATAN & WAKTU (Modern To-Do + Scratchpad + Google Calendar)
                  ========================================================== -->
             <div id="ledge-pane-notes" class="ledge-pane">
-              <div class="dual-cards-grid">
-                <div class="quiet-inner-card">
-                  <div class="qic-head">
-                    <span class="qic-title">Scratchpad</span>
-                    <span class="qic-tag mono">✓ Tersimpan otomatis</span>
+              <div class="dual-cards-grid ncal-dual-grid">
+                <!-- LEFT CARD: Modern To-Do + Scratchpad Switcher -->
+                <div class="quiet-inner-card ncal-card ncal-left-card">
+                  <div class="ncal-card-head">
+                    <div class="ncal-seg-tabs" role="tablist" aria-label="Mode Tugas atau Catatan">
+                      <button id="ncal-tab-todo" type="button" class="ncal-seg-btn active" role="tab" aria-selected="true">
+                        <span>To-Do</span>
+                        <span id="ltodo-count-badge" class="ncal-count-pill mono">0</span>
+                      </button>
+                      <button id="ncal-tab-note" type="button" class="ncal-seg-btn" role="tab" aria-selected="false">
+                        <span>Catatan</span>
+                      </button>
+                    </div>
+                    <span id="ncal-left-status" class="qic-tag mono">✓ Tersimpan</span>
                   </div>
-                  <textarea
-                    id="ln-textarea"
-                    class="ln-textarea"
-                    placeholder="Tulis ide, agenda rapat, atau catatan cepat di sini..."
-                  ></textarea>
-                  <div class="qic-foot mono">
-                    <span id="ln-word-stats">0 kata · 0 karakter</span>
-                    <span id="ln-saved-time">Lokal</span>
+
+                  <!-- Modern To-Do Panel -->
+                  <div id="ncal-panel-todo" class="ltodo-panel">
+                    <form id="ltodo-form" class="ltodo-form">
+                      <button
+                        id="ltodo-prio-btn"
+                        type="button"
+                        class="ltodo-prio-btn prio-normal"
+                        data-prio="normal"
+                        title="Prioritas: Normal (Klik untuk ubah)"
+                        aria-label="Ubah prioritas tugas"
+                      >
+                        <span class="ltodo-prio-dot"></span>
+                      </button>
+                      <input
+                        id="ltodo-input"
+                        type="text"
+                        class="ltodo-input"
+                        placeholder="Tambah tugas baru..."
+                        autocomplete="off"
+                      />
+                      <button
+                        id="ltodo-link-date-btn"
+                        type="button"
+                        class="ltodo-date-chip mono"
+                        title="Tautkan ke tanggal terpilih di kalender"
+                      >
+                        <span id="ltodo-link-date-label">Hari ini</span>
+                      </button>
+                      <button type="submit" class="ltodo-add-btn" title="Tambah tugas" aria-label="Tambah tugas">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="12" height="12">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    </form>
+
+                    <div class="ltodo-progress-row">
+                      <div class="ltodo-progress-track">
+                        <div id="ltodo-progress-fill" class="ltodo-progress-fill" style="width: 0%"></div>
+                      </div>
+                      <span id="ltodo-progress-text" class="ltodo-progress-text mono">0%</span>
+                    </div>
+
+                    <div class="ltodo-filter-row">
+                      <div class="ltodo-filters">
+                        <button type="button" class="ltodo-filter-btn active" data-todo-filter="all">Semua</button>
+                        <button type="button" class="ltodo-filter-btn" data-todo-filter="active">Aktif</button>
+                        <button type="button" class="ltodo-filter-btn" data-todo-filter="done">Selesai</button>
+                      </div>
+                      <button id="ltodo-clear-done" type="button" class="ltodo-clear-btn mono hidden">Hapus selesai</button>
+                    </div>
+
+                    <div id="ltodo-list" class="ltodo-list" role="list"></div>
+                  </div>
+
+                  <!-- Scratchpad Panel (Auto-saved) -->
+                  <div id="ncal-panel-note" class="lnote-panel hidden">
+                    <textarea
+                      id="ln-textarea"
+                      class="ln-textarea"
+                      placeholder="Tulis ide, agenda rapat, atau catatan cepat di sini..."
+                    ></textarea>
+                    <div class="qic-foot mono">
+                      <span id="ln-word-stats">0 kata · 0 karakter</span>
+                      <span id="ln-saved-time">Lokal</span>
+                    </div>
                   </div>
                 </div>
 
-                <div class="quiet-inner-card">
-                  <div class="lcal-layout">
-                    <div class="lcal-today-col">
-                      <div id="lcal-weekday" class="lcal-weekday">Monday</div>
-                      <div id="lcal-daynum" class="lcal-daynum mono">30</div>
-                      <div id="lcal-monthyear" class="lcal-monthyear">November 2026</div>
-                      <div id="lcal-clock" class="lcal-clock mono">13:45</div>
-                      <div id="lcal-weeknum" class="lcal-weeknum mono">WIB · Week 49</div>
-                    </div>
-                    <div class="lcal-grid-col">
-                      <div class="lcal-grid-head">
-                        <span id="lcal-view-title" class="lcal-view-title">Nov 2026</span>
-                        <div class="lcal-nav-btns">
-                          <button id="lcal-prev" type="button" class="lcal-nav-btn" title="Bulan sebelumnya">‹</button>
-                          <button id="lcal-today-btn" type="button" class="lcal-nav-btn" title="Hari ini">•</button>
-                          <button id="lcal-next" type="button" class="lcal-nav-btn" title="Bulan berikutnya">›</button>
-                        </div>
+                <!-- RIGHT CARD: Clean Minimalist Calendar + Background Google Calendar Sync -->
+                <div class="quiet-inner-card ncal-card ncal-right-card">
+                  <!-- Clean Live Date Header + Subtle Sync Icon -->
+                  <div class="gcal-top-strip">
+                    <div class="gcal-now-meta">
+                      <div class="gcal-now-line">
+                        <span id="lcal-weekday" class="lcal-weekday">Rabu</span>
+                        <span id="lcal-daynum" class="gcal-daynum-inline mono">2</span>
+                        <span id="lcal-monthyear" class="lcal-monthyear">Des 2026</span>
                       </div>
-                      <div class="lcal-dow-row mono">
-                        <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
+                      <div class="gcal-time-line mono">
+                        <span id="lcal-clock" class="lcal-clock">18:48</span>
+                        <span class="gcal-sep">·</span>
+                        <span id="lcal-weeknum" class="lcal-weeknum">W49</span>
                       </div>
-                      <div id="lcal-days-grid" class="lcal-days-grid mono"></div>
                     </div>
+                    <div class="gcal-actions">
+                      <button
+                        id="btn-gcal-connect-quiet"
+                        type="button"
+                        class="gcal-quiet-connect hidden"
+                        title="Hubungkan Google Calendar"
+                      >
+                        <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+                          <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1z"/>
+                          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4 3.1c.94-2.84 3.59-4.95 6.71-4.95z"/>
+                        </svg>
+                        <span>Hubungkan</span>
+                      </button>
+                      <button
+                        id="btn-gcal-refresh-quiet"
+                        type="button"
+                        class="gcal-icon-btn hidden"
+                        title="Sinkronkan ulang Google Calendar (Klik kanan untuk putus akun)"
+                        aria-label="Sinkronkan ulang Google Calendar"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                          <path d="M16 16h5v5" />
+                        </svg>
+                      </button>
+                      <button
+                        id="btn-gcal-open-web"
+                        type="button"
+                        class="gcal-icon-btn"
+                        title="Jadwalkan acara baru"
+                        aria-label="Jadwalkan acara baru"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" width="12" height="12">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Clean 7-Column Month Grid -->
+                  <div class="lcal-grid-col gcal-grid-wrap">
+                    <div class="lcal-grid-head">
+                      <span id="lcal-view-title" class="lcal-view-title">Desember 2026</span>
+                      <div class="lcal-nav-btns">
+                        <button id="lcal-prev" type="button" class="lcal-nav-btn" title="Bulan sebelumnya">‹</button>
+                        <button id="lcal-today-btn" type="button" class="lcal-nav-btn" title="Hari ini">•</button>
+                        <button id="lcal-next" type="button" class="lcal-nav-btn" title="Bulan berikutnya">›</button>
+                      </div>
+                    </div>
+                    <div class="lcal-dow-row mono">
+                      <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                    </div>
+                    <div id="lcal-days-grid" class="lcal-days-grid mono"></div>
+                  </div>
+
+                  <!-- Selected Date Agenda Strip -->
+                  <div class="gcal-agenda-box">
+                    <div class="gcal-agenda-head">
+                      <span id="gcal-agenda-date-label" class="gcal-agenda-date mono">Agenda · Hari ini</span>
+                      <button id="btn-gcal-quick-event" type="button" class="gcal-agenda-add-btn mono">+ Acara</button>
+                    </div>
+                    <form id="gcal-quick-event-form" class="gcal-quick-event-form hidden">
+                      <input id="gcal-ev-time" type="time" class="gcal-ev-time mono" value="09:00" />
+                      <input id="gcal-ev-title" type="text" class="gcal-ev-title" placeholder="Judul acara..." autocomplete="off" />
+                      <button type="submit" class="gcal-ev-save" title="Simpan acara">Simpan</button>
+                    </form>
+                    <div id="gcal-agenda-list" class="gcal-agenda-list"></div>
                   </div>
                 </div>
               </div>

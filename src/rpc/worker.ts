@@ -68,6 +68,15 @@ import {
 } from "../modules/ledge-system/power-tools.js";
 import { runDocForgePdf } from "../modules/ledge-system/docforge-pdf.js";
 import {
+  clearGoogleOAuthStore,
+  connectGoogleCalendarOAuth,
+  createGoogleCalendarApiEvent,
+  deleteGoogleCalendarApiEvent,
+  fetchAndParseGoogleCalendarIcs,
+  getGoogleOAuthStatus,
+  listGoogleCalendarApiEvents,
+} from "../modules/ledge-system/google-calendar.js";
+import {
   OfflineVoiceCloneEngine,
   StreamingSpeechClauseAccumulator,
 } from "../core/voice/voice-clone-engine.js";
@@ -191,6 +200,13 @@ const RpcRequestSchema = z
       "previewCompareFiles",
       "companion.getState",
       "companion.updateSignal",
+      "syncGoogleCalendar",
+      "gcalGetStatus",
+      "gcalConnectOAuth",
+      "gcalDisconnectOAuth",
+      "gcalListEvents",
+      "gcalCreateEvent",
+      "gcalDeleteEvent",
     ]),
     params: z.record(z.unknown()).default({}),
   })
@@ -1401,6 +1417,54 @@ export class AiKuRpcWorker {
       case "companion.updateSignal": {
         const patch = CompanionSignalPatchSchema.parse(params);
         return this.companion.updateSignals(patch);
+      }
+
+      case "syncGoogleCalendar": {
+        const parsed = z.object({ icsUrl: z.string().min(8).max(2048) }).strict().parse(params);
+        return fetchAndParseGoogleCalendarIcs(parsed.icsUrl);
+      }
+
+      case "gcalGetStatus": {
+        return getGoogleOAuthStatus();
+      }
+
+      case "gcalConnectOAuth": {
+        const parsed = z
+          .object({
+            clientId: z.string().max(300).optional(),
+            clientSecret: z.string().max(300).optional(),
+          })
+          .strict()
+          .parse(params);
+        return connectGoogleCalendarOAuth(parsed.clientId, parsed.clientSecret);
+      }
+
+      case "gcalDisconnectOAuth": {
+        await clearGoogleOAuthStore();
+        return getGoogleOAuthStatus();
+      }
+
+      case "gcalListEvents": {
+        return listGoogleCalendarApiEvents();
+      }
+
+      case "gcalCreateEvent": {
+        const parsed = z
+          .object({
+            title: z.string().min(1).max(240),
+            dateKey: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            startTime: z.string().max(10).optional(),
+            durationMinutes: z.number().int().min(15).max(480).optional(),
+            description: z.string().max(1000).optional(),
+          })
+          .strict()
+          .parse(params);
+        return createGoogleCalendarApiEvent(parsed);
+      }
+
+      case "gcalDeleteEvent": {
+        const parsed = z.object({ eventId: z.string().min(1).max(300) }).strict().parse(params);
+        return deleteGoogleCalendarApiEvent(parsed.eventId);
       }
 
       case "ledgeControl": {
