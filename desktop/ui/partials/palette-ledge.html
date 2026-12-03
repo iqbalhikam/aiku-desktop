@@ -1,0 +1,424 @@
+            <!-- ==========================================================
+                 07. PANE HOME: MEDIA PLAYER & QUICK CONTROLS (Sheet 02)
+                 ========================================================== -->
+            <div id="ledge-pane-home" class="ledge-pane">
+              <div class="lh-media-card">
+                <div id="lh-art" class="lh-art">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="24" height="24">
+                    <path d="M9 18V5l12-2v13" />
+                    <circle cx="6" cy="18" r="3" />
+                    <circle cx="18" cy="16" r="3" />
+                  </svg>
+                </div>
+                <div class="lh-media-body">
+                  <div class="lh-media-top">
+                    <div class="lh-track-meta">
+                      <div id="lh-title" class="lh-title truncate">Tidak ada media diputar</div>
+                      <div id="lh-artist" class="lh-artist truncate">Spotify · YouTube</div>
+                    </div>
+                    <div id="lh-eq" class="lh-eq paused" aria-hidden="true">
+                      <span></span><span></span><span></span><span></span>
+                    </div>
+                  </div>
+                  <div class="lh-progress-track">
+                    <div id="lh-progress-fill" class="lh-progress-fill" style="width: 0%"></div>
+                  </div>
+                  <div class="lh-media-bottom">
+                    <span id="lh-time-cur" class="lh-time mono">0:00</span>
+                    <div class="lh-transport">
+                      <button id="lh-prev" type="button" class="lh-ctrl-btn" title="Sebelumnya">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+                      </button>
+                      <button id="lh-play" type="button" class="lh-ctrl-btn lh-play-circle" title="Play / Pause">
+                        <svg id="lh-play-icon" viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M8 5v14l11-7z" /></svg>
+                      </button>
+                      <button id="lh-next" type="button" class="lh-ctrl-btn" title="Berikutnya">
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
+                      </button>
+                    </div>
+                    <span id="lh-time-rem" class="lh-time mono">0:00</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lh-unified-bar">
+                <div class="lh-vol-pill">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="14" height="14">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                  <input id="lh-vol-slider" class="lh-vol-slider" type="range" min="0" max="100" value="65" />
+                  <span id="lh-vol-val" class="lh-vol-val mono">65</span>
+                </div>
+
+                <div class="lh-quick-toggles">
+                  <button id="qc-bright" type="button" class="qc-circle-btn" data-tip="Siklus Kecerahan Layar (25% / 50% / 75% / 100%)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+                  </button>
+                  <button id="qc-awake" type="button" class="qc-circle-btn" data-tip="Keep Awake — Cegah layar tidur otomatis">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                  </button>
+                  <button id="qc-dark" type="button" class="qc-circle-btn" data-tip="Toggle Dark / Light Mode Windows">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" /></svg>
+                  </button>
+                  <button id="qc-shot" type="button" class="qc-circle-btn" data-tip="Screenshot Cepat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2v14a2 2 0 0 0 2 2h14" /><path d="M18 22V8a2 2 0 0 0-2-2H2" /></svg>
+                  </button>
+                  <button id="qc-lock" type="button" class="qc-circle-btn" data-tip="Kunci Layar Windows (Win+L)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 08. PANE TIMER & FOKUS (Pomodoro • Amber Ring — Sheet 02)
+                 ========================================================== -->
+            <div id="ledge-pane-timer" class="ledge-pane">
+              <div class="lt-layout">
+                <div class="lt-ring-wrap">
+                  <svg class="lt-ring-svg" viewBox="0 0 128 128">
+                    <circle class="lt-ring-bg" cx="64" cy="64" r="54" />
+                    <circle id="lt-ring-prog" class="lt-ring-prog" cx="64" cy="64" r="54" />
+                  </svg>
+                  <div class="lt-ring-center">
+                    <div id="lt-time-display" class="lt-time-display mono">25:00</div>
+                    <div id="lt-state-label" class="lt-state-label">ready</div>
+                  </div>
+                </div>
+
+                <div class="lt-controls-col">
+                  <div class="micro-label">SESI FOKUS</div>
+                  <div id="lt-sub-caption" class="lt-sub-caption">Sesi 1 dari 4 · istirahat 5 mnt</div>
+                  <div class="lt-main-btns">
+                    <button id="lt-btn-toggle" type="button" class="lt-btn-play" title="Mulai / Jeda">
+                      <svg id="lt-toggle-icon" viewBox="0 0 24 24" fill="currentColor" width="17" height="17"><path d="M8 5v14l11-7z" /></svg>
+                    </button>
+                    <button id="lt-btn-reset" type="button" class="lt-btn-reset-pill">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+                      <span>Reset</span>
+                    </button>
+                  </div>
+                  <div class="lt-delta-pills">
+                    <button type="button" class="lt-delta-btn mono" data-delta="60">+1 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="300">+5 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="-60">-1 min</button>
+                    <button type="button" class="lt-delta-btn mono" data-delta="900">+15 min</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 09. PANE CLIPBOARD MANAGER (History • Pin • Copy — Sheet 02)
+                 ========================================================== -->
+            <div id="ledge-pane-clipboard" class="ledge-pane">
+              <div class="lc-top-row">
+                <div class="lc-search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                    <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="lc-search-input" type="text" placeholder="Search clipboard..." autocomplete="off" />
+                  <span class="kbd-hint mono">Ctrl+V</span>
+                </div>
+                <button id="lc-btn-grab" type="button" class="qc-circle-btn" data-tip="Ambil teks terbaru dari Clipboard sekarang">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button id="lc-btn-clear" type="button" class="qc-circle-btn" data-tip="Bersihkan item yang tidak di-pin">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="14" height="14"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+                </button>
+              </div>
+              <div id="lc-items-list" class="lc-items-list"></div>
+              <div id="lc-footer-meta" class="pane-micro-footer mono">0 item · disimpan lokal</div>
+            </div>
+
+            <!-- ==========================================================
+                 12. PANE GAMBAR & TRAY (Two Compact Side-by-Side Cards — Sheet 02)
+                 ========================================================== -->
+            <div id="ledge-pane-img-conv" class="ledge-pane">
+              <div class="dual-cards-grid">
+                <!-- Left Card: Kompres Gambar -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Kompres Gambar</span>
+                    <span class="qic-tag mono">Lokal</span>
+                  </div>
+                  <div id="ic-dropzone" class="ic-drop-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="18" height="18">
+                      <path d="M12 3v12m0 0-4-4m4 4 4-4M5 20h14" />
+                    </svg>
+                    <div class="ic-drop-label">Drop gambar di sini</div>
+                    <button id="ic-btn-pick" type="button" class="ic-pick-link">atau klik untuk memilih</button>
+                    <input id="ic-file-input" type="file" accept="image/*" class="hidden" />
+                  </div>
+                  <div class="field-group">
+                    <label class="micro-label" for="ic-format">FORMAT OUTPUT</label>
+                    <select id="ic-format" class="full-select pill-select">
+                      <option value="image/webp" selected>WEBP / Ringan</option>
+                      <option value="image/jpeg">JPG / Standar</option>
+                      <option value="image/png">PNG / Lossless</option>
+                    </select>
+                  </div>
+                  <div class="ic-qual-row">
+                    <span class="ic-qual-label">Kualitas</span>
+                    <span id="ic-qual-val" class="mono">80%</span>
+                  </div>
+                  <input id="ic-quality" class="quiet-slider" type="range" min="15" max="100" step="5" value="80" />
+                  <div id="ic-stats" class="ic-stats-line mono truncate">Belum ada gambar dipilih</div>
+                  <button id="ic-btn-save" type="button" class="btn-apply btn-full-pill" disabled>↓ Unduh Hasil</button>
+                </div>
+
+                <!-- Right Card: File Tray (4 Slots) -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <div>
+                      <div class="qic-title">File Tray</div>
+                      <div class="qic-sub">Rak Simpan Cepat</div>
+                    </div>
+                    <div class="header-right-group">
+                      <button id="lf-btn-add" type="button" class="icon-btn-tiny" data-tip="Tambah file ke File Tray">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M12 5v14M5 12h14" /></svg>
+                      </button>
+                      <button id="lf-btn-clear" type="button" class="icon-btn-tiny" data-tip="Kosongkan File Tray">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="13" height="13"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="lf-dropzone" class="lf-tray-row">
+                    <div id="lf-cards" class="lf-cards"></div>
+                    <input id="lf-file-input" type="file" multiple class="hidden" />
+                  </div>
+                  <div class="qic-foot mono">
+                    <span><span id="lf-count">0</span> / 4 terisi</span>
+                    <span>Klik file untuk olah AI</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Alias pane id kept hidden (tab "tray" routes to "img-conv" unified card!) -->
+            <div id="ledge-pane-tray" class="ledge-pane"></div>
+
+            <!-- ==========================================================
+                 16. PANE CATATAN & WAKTU (Modern To-Do + Scratchpad + Google Calendar)
+                 ========================================================== -->
+            <div id="ledge-pane-notes" class="ledge-pane">
+              <div class="dual-cards-grid ncal-dual-grid">
+                <!-- LEFT CARD: Modern To-Do + Scratchpad Switcher -->
+                <div class="quiet-inner-card ncal-card ncal-left-card">
+                  <div class="ncal-card-head">
+                    <div class="ncal-seg-tabs" role="tablist" aria-label="Mode Tugas atau Catatan">
+                      <button id="ncal-tab-todo" type="button" class="ncal-seg-btn active" role="tab" aria-selected="true">
+                        <span>To-Do</span>
+                        <span id="ltodo-count-badge" class="ncal-count-pill mono">0</span>
+                      </button>
+                      <button id="ncal-tab-note" type="button" class="ncal-seg-btn" role="tab" aria-selected="false">
+                        <span>Catatan</span>
+                      </button>
+                    </div>
+                    <span id="ncal-left-status" class="qic-tag mono">✓ Tersimpan</span>
+                  </div>
+
+                  <!-- Modern To-Do Panel -->
+                  <div id="ncal-panel-todo" class="ltodo-panel">
+                    <form id="ltodo-form" class="ltodo-form">
+                      <button
+                        id="ltodo-prio-btn"
+                        type="button"
+                        class="ltodo-prio-btn prio-normal"
+                        data-prio="normal"
+                        title="Prioritas: Normal (Klik untuk ubah)"
+                        aria-label="Ubah prioritas tugas"
+                      >
+                        <span class="ltodo-prio-dot"></span>
+                      </button>
+                      <input
+                        id="ltodo-input"
+                        type="text"
+                        class="ltodo-input"
+                        placeholder="Tambah tugas baru..."
+                        autocomplete="off"
+                      />
+                      <button
+                        id="ltodo-link-date-btn"
+                        type="button"
+                        class="ltodo-date-chip mono"
+                        title="Tautkan ke tanggal terpilih di kalender"
+                      >
+                        <span id="ltodo-link-date-label">Hari ini</span>
+                      </button>
+                      <button type="submit" class="ltodo-add-btn" title="Tambah tugas" aria-label="Tambah tugas">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" width="12" height="12">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    </form>
+
+                    <div class="ltodo-progress-row">
+                      <div class="ltodo-progress-track">
+                        <div id="ltodo-progress-fill" class="ltodo-progress-fill" style="width: 0%"></div>
+                      </div>
+                      <span id="ltodo-progress-text" class="ltodo-progress-text mono">0%</span>
+                    </div>
+
+                    <div class="ltodo-filter-row">
+                      <div class="ltodo-filters">
+                        <button type="button" class="ltodo-filter-btn active" data-todo-filter="all">Semua</button>
+                        <button type="button" class="ltodo-filter-btn" data-todo-filter="active">Aktif</button>
+                        <button type="button" class="ltodo-filter-btn" data-todo-filter="done">Selesai</button>
+                      </div>
+                      <button id="ltodo-clear-done" type="button" class="ltodo-clear-btn mono hidden">Hapus selesai</button>
+                    </div>
+
+                    <div id="ltodo-list" class="ltodo-list" role="list"></div>
+                  </div>
+
+                  <!-- Scratchpad Panel (Auto-saved) -->
+                  <div id="ncal-panel-note" class="lnote-panel hidden">
+                    <textarea
+                      id="ln-textarea"
+                      class="ln-textarea"
+                      placeholder="Tulis ide, agenda rapat, atau catatan cepat di sini..."
+                    ></textarea>
+                    <div class="qic-foot mono">
+                      <span id="ln-word-stats">0 kata · 0 karakter</span>
+                      <span id="ln-saved-time">Lokal</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- RIGHT CARD: Clean Minimalist Calendar + Background Google Calendar Sync -->
+                <div class="quiet-inner-card ncal-card ncal-right-card">
+                  <!-- Clean Live Date Header + Subtle Sync Icon -->
+                  <div class="gcal-top-strip">
+                    <div class="gcal-now-meta">
+                      <div class="gcal-now-line">
+                        <span id="lcal-weekday" class="lcal-weekday">Rabu</span>
+                        <span id="lcal-daynum" class="gcal-daynum-inline mono">2</span>
+                        <span id="lcal-monthyear" class="lcal-monthyear">Des 2026</span>
+                      </div>
+                      <div class="gcal-time-line mono">
+                        <span id="lcal-clock" class="lcal-clock">18:48</span>
+                        <span class="gcal-sep">·</span>
+                        <span id="lcal-weeknum" class="lcal-weeknum">W49</span>
+                      </div>
+                    </div>
+                    <div class="gcal-actions">
+                      <button
+                        id="btn-gcal-connect-quiet"
+                        type="button"
+                        class="gcal-quiet-connect hidden"
+                        title="Hubungkan Google Calendar"
+                      >
+                        <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z"/>
+                          <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1z"/>
+                          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l4 3.1c.94-2.84 3.59-4.95 6.71-4.95z"/>
+                        </svg>
+                        <span>Hubungkan</span>
+                      </button>
+                      <button
+                        id="btn-gcal-refresh-quiet"
+                        type="button"
+                        class="gcal-icon-btn hidden"
+                        title="Sinkronkan ulang Google Calendar (Klik kanan untuk putus akun)"
+                        aria-label="Sinkronkan ulang Google Calendar"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12">
+                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                          <path d="M3 3v5h5" />
+                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                          <path d="M16 16h5v5" />
+                        </svg>
+                      </button>
+                      <button
+                        id="btn-gcal-open-web"
+                        type="button"
+                        class="gcal-icon-btn"
+                        title="Jadwalkan acara baru"
+                        aria-label="Jadwalkan acara baru"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" width="12" height="12">
+                          <path d="M12 5v14M5 12h14" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Clean 7-Column Month Grid -->
+                  <div class="lcal-grid-col gcal-grid-wrap">
+                    <div class="lcal-grid-head">
+                      <span id="lcal-view-title" class="lcal-view-title">Desember 2026</span>
+                      <div class="lcal-nav-btns">
+                        <button id="lcal-prev" type="button" class="lcal-nav-btn" title="Bulan sebelumnya">‹</button>
+                        <button id="lcal-today-btn" type="button" class="lcal-nav-btn" title="Hari ini">•</button>
+                        <button id="lcal-next" type="button" class="lcal-nav-btn" title="Bulan berikutnya">›</button>
+                      </div>
+                    </div>
+                    <div class="lcal-dow-row mono">
+                      <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                    </div>
+                    <div id="lcal-days-grid" class="lcal-days-grid mono"></div>
+                  </div>
+
+                  <!-- Selected Date Agenda Strip -->
+                  <div class="gcal-agenda-box">
+                    <div class="gcal-agenda-head">
+                      <span id="gcal-agenda-date-label" class="gcal-agenda-date mono">Agenda · Hari ini</span>
+                      <button id="btn-gcal-quick-event" type="button" class="gcal-agenda-add-btn mono">+ Acara</button>
+                    </div>
+                    <form id="gcal-quick-event-form" class="gcal-quick-event-form hidden">
+                      <input id="gcal-ev-time" type="time" class="gcal-ev-time mono" value="09:00" />
+                      <input id="gcal-ev-title" type="text" class="gcal-ev-title" placeholder="Judul acara..." autocomplete="off" />
+                      <button type="submit" class="gcal-ev-save" title="Simpan acara">Simpan</button>
+                    </form>
+                    <div id="gcal-agenda-list" class="gcal-agenda-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="ledge-pane-calendar" class="ledge-pane"></div>
+
+            <!-- ==========================================================
+                 PANE SYSTEM MONITOR (Full Telemetry Detail)
+                 ========================================================== -->
+            <div id="ledge-pane-monitor" class="ledge-pane">
+              <div class="lm-top-grid">
+                <div class="lm-stat-card">
+                  <div class="lm-card-label">CPU</div>
+                  <div id="lm-cpu-val" class="lm-card-val mono">8%</div>
+                  <svg id="lm-cpu-spark" class="lm-spark spark-cpu" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+                </div>
+                <div class="lm-stat-card">
+                  <div class="lm-card-label">MEMORI</div>
+                  <div id="lm-mem-val" class="lm-card-val mono">48%</div>
+                  <svg id="lm-mem-spark" class="lm-spark spark-mem" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+                </div>
+                <div class="lm-stat-card">
+                  <div class="lm-card-head-split">
+                    <span class="lm-card-label">JARINGAN</span>
+                    <span id="lm-net-up" class="lm-sub-rate mono">↑ 0 B/s</span>
+                  </div>
+                  <div id="lm-net-val" class="lm-card-val mono">0 B/s</div>
+                  <svg id="lm-net-spark" class="lm-spark spark-net" viewBox="0 0 120 28" preserveAspectRatio="none"></svg>
+                </div>
+              </div>
+              <div class="lm-bottom-grid">
+                <div class="lm-bar-card">
+                  <div class="lm-bar-head">
+                    <span class="lm-bar-title">Daya</span>
+                    <strong id="lm-power-val" class="mono">AC · 100%</strong>
+                  </div>
+                  <div class="lm-bar-track"><div id="lm-power-fill" class="lm-bar-fill fill-power" style="width: 100%"></div></div>
+                </div>
+                <div class="lm-bar-card">
+                  <div class="lm-bar-head">
+                    <span class="lm-bar-title">System Disk (C:)</span>
+                    <strong id="lm-disk-val" class="mono">50%</strong>
+                  </div>
+                  <div class="lm-bar-track"><div id="lm-disk-fill" class="lm-bar-fill fill-disk" style="width: 50%"></div></div>
+                </div>
+              </div>
+            </div>

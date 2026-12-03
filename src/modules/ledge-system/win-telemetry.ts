@@ -155,6 +155,16 @@ public static class AikuUserActivity {
     return (long)(nowTick - lii.dwTime);
   }
 
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint format);
+  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr hWndNewOwner);
+  [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint uFormat);
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr hMem);
+  [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr hMem);
+
   public static bool IsForegroundFullscreen() {
     IntPtr hwnd = GetForegroundWindow();
     if (hwnd == IntPtr.Zero) return false;
@@ -181,11 +191,57 @@ public static class AikuUserActivity {
            ww >= mw - 4 &&
            wh >= mh - 4;
   }
+
+  public static string GetForegroundTitle() {
+    IntPtr hwnd = GetForegroundWindow();
+    if (hwnd == IntPtr.Zero) return "";
+    var sb = new System.Text.StringBuilder(300);
+    GetWindowText(hwnd, sb, sb.Capacity);
+    return sb.ToString();
+  }
+
+  public static string GetForegroundProcessName() {
+    IntPtr hwnd = GetForegroundWindow();
+    if (hwnd == IntPtr.Zero) return "";
+    uint pid;
+    GetWindowThreadProcessId(hwnd, out pid);
+    if (pid == 0) return "";
+    try {
+      return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName;
+    } catch {
+      return "";
+    }
+  }
+
+  public static uint GetClipSeq() {
+    return GetClipboardSequenceNumber();
+  }
+
+  public static string ReadClipboardText(int maxLen) {
+    if (!IsClipboardFormatAvailable(13)) return "";
+    if (!OpenClipboard(IntPtr.Zero)) return "";
+    try {
+      IntPtr handle = GetClipboardData(13);
+      if (handle == IntPtr.Zero) return "";
+      IntPtr ptr = GlobalLock(handle);
+      if (ptr == IntPtr.Zero) return "";
+      try {
+        string s = Marshal.PtrToStringUni(ptr);
+        if (string.IsNullOrEmpty(s)) return "";
+        return s.Length > maxLen ? s.Substring(0, maxLen) : s;
+      } finally {
+        GlobalUnlock(handle);
+      }
+    } finally {
+      CloseClipboard();
+    }
+  }
 }
 "@ -ErrorAction SilentlyContinue
 
 $script:asTaskGeneric = $null
 $script:gsmtcMgr = $null
+$script:lastClipSeq = -1L
 
 try {
   $script:asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
@@ -301,6 +357,27 @@ while (($cmdLine = [Console]::In.ReadLine()) -ne $null) {
       $script:gsmtcMgr = $null
       [Console]::Out.WriteLine('{"active":false}')
     }
+    [Console]::Out.Flush()
+    continue
+  }
+
+  if ($cmd -eq 'CONTEXT' -or $cmd -eq 'CONTEXT:FORCE') {
+    $proc = try { [AikuUserActivity]::GetForegroundProcessName() } catch { '' }
+    $title = try { [AikuUserActivity]::GetForegroundTitle() } catch { '' }
+    $clipSeq = try { [int64][AikuUserActivity]::GetClipSeq() } catch { 0L }
+    $clipChanged = ($cmd -eq 'CONTEXT:FORCE') -or ($clipSeq -ne $script:lastClipSeq)
+    $clipText = $null
+    if ($clipChanged) {
+      $script:lastClipSeq = $clipSeq
+      $clipText = try { [AikuUserActivity]::ReadClipboardText(4000) } catch { '' }
+    }
+    [Console]::Out.WriteLine((@{
+      proc = $proc
+      title = $title
+      clipSeq = $clipSeq
+      clipChanged = [bool]$clipChanged
+      clipText = $clipText
+    } | ConvertTo-Json -Compress))
     [Console]::Out.Flush()
     continue
   }

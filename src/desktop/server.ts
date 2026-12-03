@@ -11,7 +11,11 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
 };
 
 // Izinkan hingga 80 MB untuk unggahan sampel WAV Voice Clone, screenshot OCR, dan penggabungan PDF lokal (127.0.0.1 only)
@@ -198,13 +202,19 @@ async function startDesktopServer(): Promise<void> {
       // Layani file statis UI (index.html, styles.css, app.js)
       if (req.method === "GET") {
         const requestedFile = reqUrl.pathname === "/" ? "index.html" : reqUrl.pathname.replace(/^\/+/, "");
-        if (requestedFile.includes("..") || requestedFile.includes("/") || requestedFile.includes("\\")) {
+        if (requestedFile.includes("..") || requestedFile.includes("\\") || requestedFile.includes("\0")) {
           res.writeHead(400);
           res.end("Bad request");
           return;
         }
 
-        const filePath = path.join(uiDir, requestedFile);
+        const filePath = path.resolve(uiDir, requestedFile);
+        const normalizedUiRoot = uiDir.endsWith(path.sep) ? uiDir : `${uiDir}${path.sep}`;
+        if (filePath !== uiDir && !filePath.startsWith(normalizedUiRoot)) {
+          res.writeHead(403);
+          res.end("Forbidden");
+          return;
+        }
         const ext = path.extname(filePath).toLowerCase();
         const contentType = CONTENT_TYPES[ext];
         if (!contentType) {

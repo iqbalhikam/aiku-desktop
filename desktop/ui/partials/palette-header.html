@@ -1,0 +1,92 @@
+          <div id="view-palette" class="view view-palette">
+            <!-- Shared Top Strip (Brand + Centered White-Pill Nav + Live Telemetry & Studio) -->
+            <div id="shared-top-strip" class="shared-top-strip">
+              <div class="sts-left">
+                <button id="btn-brand-home" type="button" class="sts-brand-btn" aria-label="aiku — Kembali ke AI Command &amp; Chat" data-tip="aiku — Kembali ke AI Command &amp; Chat">
+                  <svg class="aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
+                </button>
+
+                <button
+                  id="btn-engine-pill"
+                  type="button"
+                  class="sts-engine-pill mono"
+                  data-tip="Pilih Mesin AI Aktif (Lokal / Multi-API Pool / Ensemble)"
+                >
+                  <span id="sts-engine-dot" class="sts-engine-dot"></span>
+                  <span id="sts-engine-label">Qwen3-4B · Lokal</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="10" height="10">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
+                </button>
+              </div>
+
+              <nav id="ledge-nav" class="ledge-nav" aria-label="Menu Utama aiku"></nav>
+
+              <div class="sts-right">
+                <span id="header-live-stats" class="sts-telemetry mono" data-tip="Penggunaan CPU · Memori Sistem">12% · 64%</span>
+                <button id="btn-open-inbox" type="button" class="icon-btn-tiny icon-btn-inbox" title="Inbox Notifikasi &amp; WhatsApp">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  <span id="inbox-unread-badge" class="inbox-badge hidden">0</span>
+                </button>
+                <button id="btn-open-security" type="button" class="icon-btn-tiny" title="Pengaturan aiku (Jendela Pengaturan)">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+                <button id="btn-quit-app" type="button" class="icon-btn-tiny hidden" title="Tutup aiku">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Engine Switcher Popover (Lokal vs Multi-API Pool vs Ensemble vs Pin Provider) -->
+            <div id="engine-quick-popover" class="engine-quick-popover hidden">
+              <div class="eqp-head">
+                <span class="micro-label">PILIH MESIN EKSEKUSI CHAT</span>
+                <button id="eqp-open-hub" type="button" class="eqp-manage-btn">+ Kelola API Key &amp; Provider →</button>
+              </div>
+              <div id="eqp-options-list" class="eqp-options-list"></div>
+            </div>
+
+            <!-- Shared Sub-Module Bar (Sheet 03: Semua Fitur kiri + Judul modul rata kanan) -->
+            <div id="subtool-back-bar" class="subtool-back-bar hidden">
+              <button id="btn-back-all-features" type="button" class="subtool-back-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                  <path d="M19 12H5M12 19l-7-7 7-7" />
+                </svg>
+                <span>Semua Fitur</span>
+              </button>
+              <span id="subtool-active-title" class="subtool-active-title">Modul</span>
+            </div>
+
+            <!-- 04 & 11b. CONTEXTUAL DROP BAR (Muncul otomatis saat file diseret ke kapsul) -->
+            <div id="smart-drop-sheet" class="smart-drop-sheet hidden" aria-label="Aksi Cepat File yang Diseret">
+              <div class="sd-micro-row">
+                <span class="sd-micro-hint">Lepaskan untuk bertindak</span>
+                <span id="sd-file-count" class="sd-micro-count mono">1 file</span>
+              </div>
+              <div class="sd-file-card">
+                <div class="sd-file-icon-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                  </svg>
+                </div>
+                <div class="sd-file-copy">
+                  <div id="sd-file-title" class="sd-file-title truncate">dokumen.pdf</div>
+                  <div class="sd-file-sub mono">
+                    <span id="sd-ext-badge">PDF</span>
+                    <span>·</span>
+                    <span id="sd-file-size">0 KB</span>
+                  </div>
+                </div>
+                <button id="sd-btn-close" type="button" class="sd-close-btn" title="Tutup">×</button>
+              </div>
+              <div id="sd-actions-grid" class="sd-actions-grid"></div>
+            </div>

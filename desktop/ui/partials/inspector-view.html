@@ -1,0 +1,73 @@
+          <!-- ========================================
+               STATE 4: SAFE DRY-RUN PREVIEW (QUIET v2.0)
+               ======================================== -->
+          <div id="view-inspector" class="view view-inspector">
+            <div class="inspector-header">
+              <div class="inspector-title-row">
+                <span class="aiku-voice-mark" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+                <span id="inspector-title" class="inspector-heading">Pratinjau Perapian Aman</span>
+              </div>
+              <div class="header-right-group">
+                <span class="security-pill mono">
+                  <span class="status-dot dot-platinum"></span>
+                  <span>Tanpa Hapus Permanen · Bisa Rollback</span>
+                </span>
+                <button id="btn-inspector-gear" type="button" class="icon-btn-tiny" title="Pengaturan Sandbox">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="inspector-toolbar" class="inspector-toolbar">
+              <div id="inspector-filter-pills" class="quiet-seg-pills"></div>
+              <div class="inspector-tools-right">
+                <input
+                  id="inspector-search"
+                  type="text"
+                  class="inspector-search-input"
+                  placeholder="Cari nama file..."
+                  autocomplete="off"
+                />
+                <button id="btn-inspector-toggle-all" type="button" class="pill-btn-muted mono">Lepas Semua</button>
+              </div>
+            </div>
+
+            <div class="sandbox-subbar mono">
+              <span id="inspector-sandbox" class="truncate">Folder: ...</span>
+              <span id="inspector-meta" class="text-muted">0 dipilih</span>
+            </div>
+
+            <div id="inspector-list" class="inspector-list"></div>
+
+            <!-- Panel Review & Verifikasi Isi Langsung (Kiri vs Kanan) di dalam Dynamic Island -->
+            <div id="inspector-compare-panel" class="insp-compare-panel hidden">
+              <div class="insp-cmp-top">
+                <button id="btn-cmp-back" type="button" class="pill-btn-muted mono">← Kembali ke Daftar</button>
+                <div id="insp-cmp-verdict" class="insp-cmp-verdict mono">Memverifikasi byte-per-byte...</div>
+              </div>
+              <div id="insp-cmp-verdict-sub" class="insp-cmp-sub"></div>
+              <div id="insp-cmp-body" class="insp-cmp-body"></div>
+              <div class="insp-cmp-footer">
+                <label class="insp-cmp-keep-toggle">
+                  <input id="insp-cmp-checkbox" type="checkbox" class="insp-checkbox" />
+                  <span id="insp-cmp-toggle-label">Pindahkan File 2 ke _AI_Karantina</span>
+                </label>
+                <span id="insp-cmp-hash-note" class="mono text-muted"></span>
+              </div>
+            </div>
+
+            <div class="inspector-footer">
+              <button id="btn-inspector-undo" type="button" class="pill-btn-muted mono">Riwayat &amp; Rollback</button>
+              <div class="inspector-actions">
+                <button id="btn-inspector-cancel" type="button" class="btn-text">Batalkan</button>
+                <button id="btn-inspector-apply" type="button" class="btn-apply">Pindahkan Terpilih</button>
+              </div>
+            </div>
+
+            <div id="handle-inspector" class="notch-grabber clickable" title="Perkecil (Esc)"></div>
+          </div>

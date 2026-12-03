@@ -27,6 +27,7 @@ use tauri::{
     Emitter, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
 };
+use tauri_plugin_updater::UpdaterExt;
 use tokio::sync::oneshot;
 
 #[cfg(target_os = "windows")]
@@ -1319,6 +1320,88 @@ fn trim_working_set() -> bool {
     }
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateCheckResult {
+    available: bool,
+    configured: bool,
+    current_version: String,
+    version: Option<String>,
+    notes: Option<String>,
+    date: Option<String>,
+    message: String,
+}
+
+#[tauri::command]
+fn get_app_version(app: tauri::AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[tauri::command]
+async fn check_app_update(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {
+    let current_version = app.package_info().version.to_string();
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(err) => {
+            return Ok(UpdateCheckResult {
+                available: false,
+                configured: false,
+                current_version,
+                version: None,
+                notes: None,
+                date: None,
+                message: format!(
+                    "Auto-updater belum ditandatangani pada build lokal ({}).",
+                    err
+                ),
+            });
+        }
+    };
+
+    match updater.check().await {
+        Ok(Some(update)) => Ok(UpdateCheckResult {
+            available: true,
+            configured: true,
+            current_version,
+            version: Some(update.version.clone()),
+            notes: update.body.clone(),
+            date: update.date.map(|d| d.to_string()),
+            message: format!("Versi baru v{} tersedia untuk dipasang.", update.version),
+        }),
+        Ok(None) => Ok(UpdateCheckResult {
+            available: false,
+            configured: true,
+            current_version: current_version.clone(),
+            version: None,
+            notes: None,
+            date: None,
+            message: format!("aiku v{} sudah merupakan versi terbaru.", current_version),
+        }),
+        Err(err) => Err(format!("Gagal memeriksa pembaruan: {}", err)),
+    }
+}
+
+#[tauri::command]
+async fn install_app_update(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let updater = app
+        .updater()
+        .map_err(|e| format!("Auto-updater belum aktif: {}", e))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| format!("Gagal mengecek rilis terbaru: {}", e))?
+        .ok_or_else(|| "Tidak ada pembaruan baru yang tersedia.".to_string())?;
+
+    let target_ver = update.version.clone();
+    update
+        .download_and_install(|_chunk_len, _content_len| {}, || {})
+        .await
+        .map_err(|e| format!("Gagal mengunduh/memasang pembaruan v{}: {}", target_ver, e))?;
+
+    state.bridge.shutdown();
+    app.restart();
+}
+
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle, state: State<'_, AppState>) {
     state.bridge.shutdown();
@@ -1343,6 +1426,7 @@ fn main() {
     };
 
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(app_state)
         .setup(move |app| {
             let mut main_hwnd_raw: usize = 0;
@@ -1400,6 +1484,9 @@ fn main() {
             open_whatsapp_reply,
             trim_working_set,
             set_companion_tracking,
+            get_app_version,
+            check_app_update,
+            install_app_update,
             quit_app
         ])
         .build(tauri::generate_context!())

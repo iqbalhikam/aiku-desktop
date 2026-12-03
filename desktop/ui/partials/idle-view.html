@@ -1,0 +1,40 @@
+          <!-- ========================================
+               01. STATE IDLE PILL (310 × 40 • r:24 bottom • flat top)
+               ======================================== -->
+          <div id="view-idle" class="view view-idle" role="button" tabindex="0" title="Klik untuk membuka aiku">
+            <div class="idle-top-row">
+              <div class="idle-left">
+                <svg class="aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
+                <span id="idle-label" class="idle-label"></span>
+              </div>
+
+              <div class="idle-center">
+                <button id="idle-companion-slot" type="button" class="companion-slot" data-mood="IDLE" aria-label="Mini Companion: Siaga" data-tip="Mini Companion · Siaga (Klik untuk menyapa)"></button>
+                <span id="idle-live-stats" class="idle-live-stats mono">12% · 64%</span>
+                <span id="idle-timer-pill" class="idle-timer-pill mono hidden"></span>
+                <span id="idle-file-count" class="new-pill mono hidden">0</span>
+              </div>
+
+              <div class="idle-right">
+                <button id="btn-idle-mic" type="button" class="icon-btn-tiny idle-mic-quiet" aria-label="Input Suara">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Live Active Simple Controls (muncul saat hover bila ada fitur aktif) -->
+            <div id="idle-live-controls" class="idle-live-controls hidden" aria-label="Kontrol Cepat Fitur Aktif"></div>
+
+            <!-- Hover Quick Access Dock -->
+            <div id="idle-hover-dock" class="idle-hover-dock">
+              <div id="hover-shortcuts-list" class="hover-shortcuts-list"></div>
+              <button id="btn-customize-hover" type="button" class="hover-shortcut-edit" title="Atur Pintasan Hover">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            </div>
+          </div>

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default capability for aiKu windows",
   "windows": ["main", "wallpaper", "region-picker"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "updater:default"]
 }

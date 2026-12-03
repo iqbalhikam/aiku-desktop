@@ -1,0 +1,288 @@
+            <!-- ==========================================================
+                 02. PANE AI: LOCAL & MULTI-CLOUD AI COMMAND & CHAT
+                 ========================================================== -->
+            <div id="ledge-pane-ai" class="ledge-pane active">
+              <!-- AI Mode & Quick Controls Strip -->
+              <div class="ai-substrip">
+                <div class="ai-substrip-left">
+                  <span id="chat-engine-indicator" class="chat-engine-indicator mono">Qwen3-4B · Lokal</span>
+                  <div class="ai-tool-icons">
+                    <button id="btn-palette-think" type="button" class="chip-toggle-quiet" data-tip="Mode Thinking Mendalam (ON/OFF)">
+                      <span>Think</span>
+                    </button>
+                    <button id="btn-palette-tts" type="button" class="chip-toggle-quiet" data-tip="Auto-Bicara Realtime (Balas dengan Suara)">
+                      <span>Suara</span>
+                    </button>
+                    <button id="btn-palette-graph" type="button" class="chip-toggle-quiet" data-tip="Buka/Tutup Knowledge Graph Widget di Desktop">
+                      <span>Graph</span>
+                    </button>
+                    <button id="btn-palette-docsearch" type="button" class="chip-toggle-quiet" data-tip="Cari Isi PDF, DOCX &amp; TXT Berdasarkan Makna (Indexed Folder Search)">
+                      <span>Dokumen</span>
+                    </button>
+                    <button id="btn-clear-chat" type="button" class="chip-toggle-quiet" data-tip="Mulai percakapan baru">
+                      <span>Reset</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="ai-mode-pills" class="quiet-seg-pills">
+                  <button type="button" class="quiet-seg-btn active" data-ai-tab-mode="chat">Chat</button>
+                  <button type="button" class="quiet-seg-btn" data-ai-tab-mode="calc">Hitung</button>
+                  <button type="button" class="quiet-seg-btn" data-ai-tab-mode="file">File</button>
+                </div>
+              </div>
+
+              <!-- Compact Now Playing Bar -->
+              <div id="media-bar" class="media-bar hidden">
+                <div class="media-info">
+                  <span class="media-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+                  <div class="media-text">
+                    <div id="media-title" class="media-title truncate">Now Playing</div>
+                    <div id="media-artist" class="media-artist truncate">Artist</div>
+                  </div>
+                </div>
+                <div class="media-controls">
+                  <button id="btn-media-prev" type="button" class="icon-btn-tiny" title="Sebelumnya">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+                  </button>
+                  <button id="btn-media-toggle" type="button" class="icon-btn-tiny" title="Play / Pause">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+                  </button>
+                  <button id="btn-media-next" type="button" class="icon-btn-tiny" title="Berikutnya">
+                    <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Indexed Folder Semantic Search Panel (PDF/DOCX/TXT Content Search) -->
+              <div id="docsearch-panel" class="docsearch-panel hidden" aria-label="Pencarian Isi Dokumen Terindeks">
+                <div class="docsearch-head">
+                  <div class="docsearch-input-wrap">
+                    <input
+                      id="docsearch-input"
+                      type="text"
+                      class="docsearch-input"
+                      placeholder="Cari isi PDF/DOCX/TXT berdasarkan makna (mis. metodologi, anggaran, bab 5)…"
+                      autocomplete="off"
+                    />
+                    <select id="docsearch-ext" class="docsearch-ext mono" title="Filter format file">
+                      <option value="">Semua</option>
+                      <option value=".pdf">PDF</option>
+                      <option value=".docx">DOCX</option>
+                      <option value=".txt">TXT</option>
+                      <option value=".md">MD</option>
+                    </select>
+                  </div>
+                  <div class="docsearch-head-actions">
+                    <button id="docsearch-btn-folders" type="button" class="island-chip mono" title="Kelola folder terindeks">+ Folder</button>
+                    <button id="docsearch-btn-reindex" type="button" class="island-chip mono" title="Indeks ulang folder pilihan">Indeks</button>
+                    <button id="docsearch-btn-close" type="button" class="icon-btn-tiny" title="Tutup">×</button>
+                  </div>
+                </div>
+
+                <div id="docsearch-folders-bar" class="docsearch-folders-bar hidden">
+                  <div class="docsearch-folder-add-row">
+                    <input
+                      id="docsearch-folder-input"
+                      type="text"
+                      class="docsearch-folder-input mono"
+                      placeholder="Masukkan path folder (mis. C:\Users\...\Documents\Skripsi)"
+                    />
+                    <button id="docsearch-btn-add-folder" type="button" class="island-chip mono">Tambah</button>
+                  </div>
+                  <div id="docsearch-folders-list" class="docsearch-folders-list"></div>
+                </div>
+
+                <div id="docsearch-status" class="docsearch-status mono">Memuat status indeks folder…</div>
+                <div id="docsearch-results" class="docsearch-results"></div>
+              </div>
+
+              <!-- Inbox Notifikasi Windows & WhatsApp -->
+              <div id="inbox-panel" class="inbox-panel hidden">
+                <div class="inbox-header">
+                  <div class="inbox-header-left">
+                    <span class="inbox-title">Inbox Notifikasi</span>
+                    <div class="inbox-filter-group">
+                      <button id="inbox-filter-all" type="button" class="inbox-filter-btn active mono">Semua</button>
+                      <button id="inbox-filter-wa" type="button" class="inbox-filter-btn mono">WhatsApp</button>
+                    </div>
+                  </div>
+                  <div class="inbox-header-right">
+                    <button id="btn-inbox-sim" type="button" class="chat-clear-btn mono" title="Simulasi pesan WhatsApp masuk">Tes WA</button>
+                    <button id="btn-inbox-close" type="button" class="chat-clear-btn mono">Tutup</button>
+                  </div>
+                </div>
+                <div id="inbox-list" class="inbox-list"></div>
+                <form id="inbox-reply-box" class="inbox-reply-box hidden">
+                  <div class="inbox-reply-meta mono">
+                    <span id="inbox-reply-target" class="truncate">Membalas: ...</span>
+                  </div>
+                  <div class="inbox-reply-row">
+                    <input id="inbox-reply-input" type="text" placeholder="Ketik balasan atau klik Draft AI..." autocomplete="off" />
+                    <button id="btn-inbox-draft" type="button" class="island-chip mono">Draft AI</button>
+                    <button id="btn-inbox-send" type="submit" class="btn-apply">Kirim WA</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Quiet Welcome Hero Card (saat belum ada chat) -->
+              <div id="palette-welcome" class="welcome-card">
+                <div class="welcome-ambient" aria-hidden="true"></div>
+                <div class="welcome-top">
+                  <div class="welcome-title-wrap">
+                    <button id="welcome-emblem-btn" type="button" class="welcome-emblem" title="aiku siap membantu" aria-label="Logo aiku">
+                      <span class="welcome-emblem-ring" aria-hidden="true"></span>
+                      <svg class="aiku-wave-mark welcome-emblem-svg" viewBox="13 19 40 30" fill="none" aria-hidden="true">
+                        <circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" />
+                        <rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" />
+                        <circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" />
+                        <path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" />
+                      </svg>
+                      <span class="welcome-status-dot" aria-hidden="true"></span>
+                    </button>
+                    <div class="welcome-copy">
+                      <div class="welcome-meta-row mono">
+                        <span id="welcome-period-chip" class="welcome-period-chip">SIAP</span>
+                        <span class="welcome-meta-sep" aria-hidden="true">·</span>
+                        <span id="welcome-live-date" class="welcome-live-date">Hari ini</span>
+                        <span class="welcome-meta-sep" aria-hidden="true">·</span>
+                        <span id="welcome-live-clock" class="welcome-live-clock">--:--</span>
+                      </div>
+                      <div id="welcome-greeting" class="welcome-greeting">Selamat Datang di aiku</div>
+                      <div id="welcome-sub" class="welcome-sub">Asisten lokal &amp; multi-cloud AI di tepi atas layar</div>
+                    </div>
+                  </div>
+                  <button
+                    id="welcome-engine-badge"
+                    type="button"
+                    class="welcome-badge mono"
+                    data-tip="Klik untuk ganti mesin AI aktif"
+                  >
+                    <span id="welcome-engine-dot" class="welcome-engine-dot" aria-hidden="true"></span>
+                    <span id="welcome-engine-text">Qwen3-4B</span>
+                  </button>
+                </div>
+
+                <div class="welcome-pills">
+                  <button type="button" class="welcome-pill" data-prompt="Rapikan file di folder sandbox saya">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                        <path d="m14.5 11.5 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Rapikan File</span>
+                      <span class="welcome-pill-desc">Tata otomatis isi sandbox</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button type="button" class="welcome-pill" data-prompt="Cek duplikat file dan installer lama">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="8" y="8" width="12" height="12" rx="2" />
+                        <path d="M4 16V6a2 2 0 0 1 2-2h10" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Cek Duplikat</span>
+                      <span class="welcome-pill-desc">Temukan file ganda &amp; lama</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button type="button" class="welcome-pill" data-prompt="Berapa 18% dari 2.450.000 lalu sisanya?">
+                    <span class="welcome-pill-icon-box" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="4" y="3" width="16" height="18" rx="2.5" />
+                        <path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span class="welcome-pill-title">Hitung Cepat</span>
+                      <span class="welcome-pill-desc">Kalkulasi &amp; konversi instan</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+
+                  <button id="btn-welcome-ai-hub" type="button" class="welcome-pill welcome-pill-accent">
+                    <span class="welcome-pill-icon-box welcome-pill-icon-accent" aria-hidden="true">
+                      <svg class="welcome-pill-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                        <path d="M2 17l10 5 10-5" />
+                        <path d="M2 12l10 5 10-5" />
+                      </svg>
+                    </span>
+                    <span class="welcome-pill-copy">
+                      <span id="welcome-hub-title" class="welcome-pill-title">Gabungkan API Key</span>
+                      <span id="welcome-hub-desc" class="welcome-pill-desc">Hubungkan Multi-Cloud AI</span>
+                    </span>
+                    <svg class="welcome-pill-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="welcome-tip-bar">
+                  <span class="welcome-tip-tag mono">TIP</span>
+                  <span id="welcome-tip-text" class="welcome-tip-text truncate">Seret file langsung ke tepi atas untuk aksi instan</span>
+                  <button id="btn-welcome-tip-next" type="button" class="welcome-tip-next" title="Tip berikutnya" aria-label="Tip berikutnya">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11">
+                      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                      <path d="M3 3v5h5" />
+                      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                      <path d="M16 16h5v5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Hidden legacy toolbar anchor for compatibility -->
+              <div id="chat-toolbar" class="chat-toolbar hidden"></div>
+
+              <!-- Conversation Stream -->
+              <div id="palette-chat-stream" class="palette-chat-stream hidden"></div>
+
+              <!-- Bottom Full-Pill Input Bar (Sheet 01 - 02) -->
+              <form id="palette-form" class="palette-input-bar">
+                <svg class="input-prompt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  id="palette-input"
+                  type="text"
+                  placeholder="Tanya aiku, hitung, cari file, atau ketik perintah..."
+                  autocomplete="off"
+                />
+                <input id="chat-file-picker" type="file" class="hidden" />
+                <button id="btn-chat-attach" type="button" class="icon-btn-tiny" data-tip="Lampirkan / baca file lokal untuk dianalisis AI">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                  </svg>
+                </button>
+                <button id="btn-palette-mic" type="button" class="icon-btn-tiny icon-btn-mic" data-tip="Ngobrol Suara Live">
+                  <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4" />
+                  </svg>
+                </button>
+                <button id="btn-palette-send" type="submit" class="chat-send-circle" aria-label="Kirim">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" width="13" height="13">
+                    <path d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                </button>
+              </form>
+
+              <div class="chat-micro-footer mono">
+                <span id="chat-footer-left">/local · /cloud · /ensemble · @ file</span>
+                <span>Enter kirim · Esc tutup</span>
+              </div>
+            </div>

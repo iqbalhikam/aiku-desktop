@@ -1,0 +1,569 @@
+            <!-- ==========================================================
+                 06. PANE PENGATURAN & THEME STRIP (Sheet 01 - 06)
+                 ========================================================== -->
+            <!-- ==========================================================
+                 05. PANE UTILITY DRAWER & SYSTEM LIVE (3 Kategori Bersih Tanpa Duplikasi)
+                 ========================================================== -->
+            <div id="ledge-pane-all-features" class="ledge-pane">
+              <div class="af-toolbar">
+                <div class="quiet-seg-pills af-top-tabs">
+                  <button type="button" class="quiet-seg-btn active" data-af-cat="all">Semua</button>
+                  <button type="button" class="quiet-seg-btn" data-af-cat="produktivitas">Produktivitas</button>
+                  <button type="button" class="quiet-seg-btn" data-af-cat="media-dokumen">Media &amp; Dok</button>
+                  <button type="button" class="quiet-seg-btn" data-af-cat="dev-sistem">Dev &amp; Sistem</button>
+                </div>
+
+                <div class="lc-search-box af-search-grow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13">
+                    <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="af-search-input" type="text" placeholder="Cari modul..." autocomplete="off" />
+                </div>
+
+                <button id="af-btn-pin-mode" type="button" class="af-pin-mode-btn mono" data-tip="Atur ikon modul yang di-pin ke navbar atas (maksimal 8 ikon)">
+                  <span id="af-pin-count">Pin 6/8</span>
+                </button>
+                <button id="af-btn-pin-reset" type="button" class="af-pin-reset-btn hidden" data-tip="Reset navbar ke default">Reset</button>
+              </div>
+
+              <div class="af-split-dashboard">
+                <!-- Left Column: Categorized Utilities -->
+                <div class="quiet-inner-card af-modules-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Utilitas</span>
+                    <span id="af-mod-count" class="qic-tag mono">12 modul</span>
+                  </div>
+                  <div id="af-drawer-list" class="af-drawer-list"></div>
+                </div>
+
+                <!-- Right Column: Live System + Active Ports -->
+                <div class="quiet-inner-card af-system-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Sistem</span>
+                    <span class="af-live-pill mono"><span class="af-live-dot"></span>Live</span>
+                  </div>
+
+                  <div class="af-sys-metrics">
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>CPU</span><strong id="af-sys-cpu" class="mono">12%</strong></div>
+                      <svg id="af-cpu-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Memori</span><strong id="af-sys-mem" class="mono">64%</strong></div>
+                      <svg id="af-mem-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Jaringan</span><strong id="af-sys-net" class="mono">0 KB/s</strong></div>
+                      <svg id="af-net-spark" class="af-mini-spark" viewBox="0 0 120 22" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div class="af-sys-cell">
+                      <div class="af-sys-top"><span>Daya</span><strong id="af-sys-pwr" class="mono">AC 100%</strong></div>
+                      <div class="lm-bar-track" style="margin-top:8px"><div id="af-pwr-bar" class="lm-bar-fill fill-power" style="width:100%"></div></div>
+                    </div>
+                  </div>
+
+                  <div class="af-ports-head">
+                    <span class="micro-label">PORT AKTIF</span>
+                    <button id="af-open-ports-full" type="button" class="ic-pick-link mono">Semua →</button>
+                  </div>
+                  <div id="af-ports-mini" class="af-ports-mini mono"></div>
+                </div>
+              </div>
+
+              <div id="af-hover-bar" class="af-hover-bar">
+                <span id="af-hover-title" class="af-hover-title">Utilitas &amp; Sistem</span>
+                <span id="af-hover-desc" class="af-hover-desc">Klik modul untuk membuka · Klik kanan untuk pin ke navbar atas</span>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 10. PANE SCREEN RECORDER & SNIPPING STUDIO (4 Mode ala Snipping Tool + 60 FPS WGC GPU)
+                 ========================================================== -->
+            <div id="ledge-pane-screen-rec" class="ledge-pane">
+              <div class="pt-card sr-studio-card">
+                <div class="sr-top-bar">
+                  <div class="sr-top-left">
+                    <button id="sr-btn-new-snip" type="button" class="sr-new-btn" data-tip="Buka overlay interaktif di layar (Pilih area / bentuk bebas / jendela / layar penuh)">
+                      <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M8 2.5v11M2.5 8h11" />
+                      </svg>
+                      <span>Baru</span>
+                    </button>
+                    <div id="sr-capture-kind" class="quiet-seg-pills sr-kind-pills" role="tablist" aria-label="Jenis tangkapan">
+                      <button type="button" class="quiet-seg-btn active" data-sr-kind="video" data-tip="Rekam Video 60 FPS (MP4 / GIF)">
+                        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="3.5" width="9.5" height="9" rx="1.8"/><path d="m11 7 3.5-2v6L11 9z"/></svg>
+                        <span>Rekam</span>
+                      </button>
+                      <button type="button" class="quiet-seg-btn" data-sr-kind="snip" data-tip="Tangkap Screenshot PNG & salin ke Clipboard">
+                        <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="10" rx="1.8"/><circle cx="8" cy="8" r="2.3"/></svg>
+                        <span>Snip</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="sr-top-right">
+                    <button id="sr-btn-float-preview" type="button" class="sr-preview-pop-btn mono" data-tip="Buka Jendela Preview Mengambang Lebar (terpisah dari Dynamic Island)">
+                      <svg viewBox="0 0 16 16" width="11.5" height="11.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="1.5" y="2.5" width="13" height="9.5" rx="1.8" />
+                        <path d="M5.5 14h5M8 12v2" />
+                      </svg>
+                      <span>Preview Lebar</span>
+                    </button>
+                    <button id="sr-hw-badge" type="button" class="sr-hw-badge mono gpu-on" data-tip="Beralih Akselerasi WGC GPU / CPU">
+                      <span class="sr-hw-dot"></span>
+                      <span id="sr-hw-label">WGC · 60 FPS</span>
+                    </button>
+                    <button id="sr-btn-library" type="button" class="sr-lib-toggle mono" data-tip="Daftar hasil rekaman & snip">
+                      <span>Galeri</span>
+                      <span id="sr-lib-count" class="sr-lib-badge">0</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Bar Multi-Scene Studio (Bisa pindah scene kapan saja, termasuk saat sedang merekam!) -->
+                <div id="sr-scenes-strip" class="sr-scenes-strip">
+                  <span class="sr-ctx-tag sr-scene-tag mono">SCENE</span>
+                  <div id="sr-scenes-list" class="sr-scenes-list" role="tablist" aria-label="Daftar Scene Studio"></div>
+                  <div class="sr-scenes-actions">
+                    <button id="sr-btn-add-scene" type="button" class="sr-scene-icon-btn mono" data-tip="Tambah Scene baru dari pengaturan saat ini (Klik 2× nama scene untuk ubah nama)">+</button>
+                    <button id="sr-btn-del-scene" type="button" class="sr-scene-icon-btn danger mono" data-tip="Hapus Scene terpilih">×</button>
+                    <span class="sr-hotkey-hint mono" title="Pindah Scene instan kapan saja (termasuk saat merekam) dengan Alt+1 s/d Alt+9">Alt+1..9</span>
+                  </div>
+                </div>
+
+                <!-- 4 Kartu Mode Snipping Tool: Rectangular, Freeform, Window, Fullscreen -->
+                <div id="sr-mode-pills" class="sr-snip-grid" role="tablist" aria-label="Mode area tangkapan">
+                  <button type="button" class="sr-snip-card active" data-sr-mode="region" data-snip-mode="rect" data-tip="Klik untuk pilih mode · Klik 2× untuk langsung tarik kotak di layar">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="7" y="5" width="28" height="20" rx="2" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3" />
+                      <path d="M27 18l2.5 13 3.2-4.2 5.3 1.2L27 18z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                    </svg>
+                    <span class="sr-snip-title">Rectangular</span>
+                    <span class="sr-snip-sub">Area Kotak</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="freeform" data-snip-mode="freeform" data-tip="Gambar bentuk bebas (lasso) untuk Rekam Video bermasker atau Snip PNG transparan">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <path d="M14 9c5-4 15-4 19 1s4 12-2 16-11 2-14-2c-2-3 1-5-3-8s-3-4 0-7z" stroke="currentColor" stroke-width="2" stroke-dasharray="3.8 3" stroke-linecap="round" />
+                    </svg>
+                    <span class="sr-snip-title">Freeform</span>
+                    <span class="sr-snip-sub">Area Bebas</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="window" data-snip-mode="window" data-tip="Rekam atau tangkap satu jendela aplikasi spesifik">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="8" y="5" width="32" height="25" rx="3" stroke="currentColor" stroke-width="2" />
+                      <line x1="8" y1="11" x2="40" y2="11" stroke="currentColor" stroke-width="1.8" />
+                      <circle cx="12.5" cy="8" r="1.1" fill="currentColor" />
+                      <circle cx="16" cy="8" r="1.1" fill="currentColor" />
+                      <circle cx="19.5" cy="8" r="1.1" fill="currentColor" />
+                      <rect x="12.5" y="14.5" width="23" height="11.5" rx="1.2" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 2.5" />
+                    </svg>
+                    <span class="sr-snip-title">Window</span>
+                    <span class="sr-snip-sub">Jendela App</span>
+                  </button>
+
+                  <button type="button" class="sr-snip-card" data-sr-mode="desktop" data-snip-mode="fullscreen" data-tip="Rekam atau tangkap seluruh layar monitor penuh">
+                    <svg class="sr-snip-svg" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+                      <rect x="8" y="5" width="32" height="21" rx="2.5" stroke="currentColor" stroke-width="2" />
+                      <rect x="12" y="8.5" width="24" height="14" rx="1" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3.5 2.5" />
+                      <path d="M24 26v4.5M18 30.5h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <span class="sr-snip-title">Fullscreen</span>
+                    <span class="sr-snip-sub">Layar Penuh</span>
+                  </button>
+                </div>
+
+                <!-- Bar Konteks Area Kotak / Freeform -->
+                <div id="sr-region-bar" class="sr-context-bar">
+                  <div class="sr-region-meta mono">
+                    <span id="sr-ctx-mode-tag" class="sr-ctx-tag">RECT</span>
+                    <span id="sr-region-label" class="truncate">1280 × 720 px · Siap pilih di layar</span>
+                  </div>
+                  <div class="sr-region-actions">
+                    <button type="button" class="sr-preset-chip mono" data-rw="1280" data-rh="720">720p</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="1920" data-rh="1080">1080p</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="1080" data-rh="1080">1:1</button>
+                    <button type="button" class="sr-preset-chip mono" data-rw="608" data-rh="1080">9:16</button>
+                    <button id="sr-btn-pick-region" type="button" class="btn-apply sr-pick-btn">Pilih di Layar</button>
+                  </div>
+                </div>
+
+                <!-- Bar Konteks Jendela Aplikasi (Window Snip) -->
+                <div id="sr-window-bar" class="sr-context-bar hidden">
+                  <div class="sr-region-meta mono" style="flex:1">
+                    <span class="sr-ctx-tag">WINDOW</span>
+                    <select id="sr-target" class="full-select sr-win-select">
+                      <option value="">Klik "Hover Jendela" atau pilih aplikasi...</option>
+                    </select>
+                  </div>
+                  <div class="sr-region-actions">
+                    <button id="sr-btn-refresh-win" type="button" class="sr-preset-chip mono" data-tip="Segarkan daftar jendela">↻</button>
+                    <button id="sr-btn-pick-window" type="button" class="btn-apply sr-pick-btn">Hover Jendela</button>
+                  </div>
+                </div>
+
+                <!-- Bar Konteks Layar Penuh (Multi-Monitor) -->
+                <div id="sr-desktop-bar" class="sr-context-bar hidden">
+                  <div class="sr-region-meta mono" style="flex:1">
+                    <span class="sr-ctx-tag">MONITOR</span>
+                    <select id="obs-display-select" class="full-select sr-win-select">
+                      <option value="0">Monitor 1 (Utama)</option>
+                    </select>
+                  </div>
+                  <div class="sr-region-actions">
+                    <button id="sr-btn-pick-screen" type="button" class="sr-preset-chip mono">Pilih Monitor</button>
+                  </div>
+                </div>
+
+                <!-- Pengaturan Kualitas & Audio Pro (60 FPS + WASAPI System Loopback Default) -->
+                <div id="sr-video-params" class="sr-param-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-fps">FRAME RATE</label>
+                    <select id="sr-fps" class="full-select">
+                      <option value="60" selected>60 FPS (Ultra Mulus)</option>
+                      <option value="30">30 FPS (Ringan)</option>
+                      <option value="24">24 FPS (Sinematik)</option>
+                    </select>
+                  </div>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-res">RESOLUSI</label>
+                    <select id="sr-res" class="full-select">
+                      <option value="0" selected>Asli Layar (Tajam)</option>
+                      <option value="1080">FHD 1080p</option>
+                      <option value="720">HD 720p</option>
+                    </select>
+                  </div>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-audio">SUMBER SUARA</label>
+                    <select id="sr-audio" class="full-select">
+                      <option value="both" selected>Sistem + Mic</option>
+                      <option value="system">Suara PC Saja</option>
+                      <option value="mic">Mic Saja</option>
+                      <option value="none">Tanpa Suara</option>
+                    </select>
+                  </div>
+                  <div class="sr-param-box">
+                    <label class="micro-label" for="sr-format">FORMAT</label>
+                    <select id="sr-format" class="full-select">
+                      <option value="mp4" selected>MP4 (H.264)</option>
+                      <option value="gif">GIF Animasi</option>
+                      <option value="mkv">MKV</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="sr-chip-row">
+                  <button id="sr-opt-zoom" type="button" class="sr-toggle-chip" data-tip="Zoom halus mengikuti kursor mouse ala OBS Zoom-to-Mouse (Klik / Alt+Z)">
+                    <span class="sr-chip-dot"></span><span>Zoom to Mouse</span>
+                  </button>
+                  <button id="sr-opt-preview-rec" type="button" class="sr-toggle-chip sr-vis-chip" data-tip="Atur apakah Jendela Preview Mengambang ikut terekam di video atau disembunyikan">
+                    <span class="sr-chip-dot"></span><span id="sr-opt-preview-rec-label">Preview: Sembunyi</span>
+                  </button>
+                  <button id="sr-opt-stealth" type="button" class="sr-toggle-chip sr-vis-chip" data-tip="Atur apakah kapsul Dynamic Island ikut terekam di video atau disembunyikan">
+                    <span class="sr-chip-dot"></span><span id="sr-opt-island-rec-label">Island: Sembunyi</span>
+                  </button>
+                  <button id="sr-opt-cursor" type="button" class="sr-toggle-chip active" data-tip="Tampilkan kursor mouse di hasil rekaman/snip">
+                    <span class="sr-chip-dot"></span><span>Kursor Mouse</span>
+                  </button>
+                  <button id="sr-opt-countdown" type="button" class="sr-toggle-chip" data-tip="Hitung mundur 3 detik sebelum mulai merekam">
+                    <span class="sr-chip-dot"></span><span>Countdown 3s</span>
+                  </button>
+                </div>
+
+                <!-- Bar Konfigurasi Zoom to Mouse ala OBS -->
+                <div id="sr-zoom-bar" class="sr-context-bar sr-zoom-bar hidden">
+                  <div class="sr-zoom-left mono">
+                    <span class="sr-ctx-tag sr-zoom-tag">ZOOM</span>
+                    <select id="sr-zoom-mode" class="full-select sr-zoom-select" aria-label="Mode pemicu Zoom to Mouse">
+                      <option value="auto" selected>Smart Klik + Alt+Z</option>
+                      <option value="hotkey">Hotkey Alt+Z / Klik Tengah (OBS)</option>
+                      <option value="always">Ikuti Kursor Terus</option>
+                    </select>
+                  </div>
+                  <div class="sr-zoom-right">
+                    <select id="sr-zoom-scale" class="full-select sr-zoom-mini-select mono" aria-label="Faktor perbesaran Zoom">
+                      <option value="1.5">1.5×</option>
+                      <option value="2.0" selected>2.0×</option>
+                      <option value="2.5">2.5×</option>
+                      <option value="3.0">3.0×</option>
+                    </select>
+                    <select id="sr-zoom-speed" class="full-select sr-zoom-mini-select" aria-label="Kecepatan transisi kamera">
+                      <option value="slow">Sinematik</option>
+                      <option value="balanced" selected>Halus OBS</option>
+                      <option value="fast">Responsif</option>
+                    </select>
+                    <span class="sr-hotkey-hint mono" title="Tekan Alt+Z kapan saja saat merekam untuk Zoom In / Out">Alt+Z</span>
+                  </div>
+                </div>
+
+                <div class="pt-action-bar sr-live-bar">
+                  <div class="sr-status-wrap">
+                    <span id="sr-status-dot" class="sr-status-dot"></span>
+                    <span id="sr-status-text" class="pt-muted mono truncate">SIAP · WGC D3D11 + Hardware H.264 · 60 FPS</span>
+                  </div>
+                  <div class="header-right-group sr-btn-group">
+                    <button id="sr-btn-folder" type="button" class="island-chip">Folder</button>
+                    <button id="sr-btn-zoom-live" type="button" class="island-chip sr-zoom-live-btn hidden" data-tip="Aktifkan / lepas Zoom to Mouse sekarang (Alt+Z)">Zoom</button>
+                    <button id="sr-btn-pause" type="button" class="island-chip sr-pause-btn hidden">Jeda</button>
+                    <button id="sr-btn-toggle" type="button" class="btn-apply sr-rec-btn">● Mulai Rekam</button>
+                  </div>
+                </div>
+
+                <div id="sr-library-drawer" class="sr-library-drawer hidden">
+                  <div id="sr-recent-list" class="sr-recent-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 11. PANE DOCFORGE PDF (Sheet 02 - 11)
+                 ========================================================== -->
+            <div id="ledge-pane-pdf-tools" class="ledge-pane">
+              <div class="pt-card dfp-card">
+                <div class="dfp-head">
+                  <div id="dfp-cat-pills" class="ls-seg-pills">
+                    <button type="button" class="ls-pill active" data-dfp-cat="to-pdf">Ke PDF</button>
+                    <button type="button" class="ls-pill" data-dfp-cat="from-pdf">Dari PDF</button>
+                    <button type="button" class="ls-pill" data-dfp-cat="edit-pdf">Olah PDF</button>
+                  </div>
+                  <span class="dfp-brand-tag mono">DocForge · 100% Lokal</span>
+                </div>
+
+                <div id="dfp-tool-grid" class="dfp-tool-grid"></div>
+
+                <div id="dfp-dropzone" class="dfp-hero-dropzone">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="22" height="22">
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                  <div id="dfp-active-name" class="dfp-active-name">Pilih 1 atau banyak gambar</div>
+                  <div id="pdf-files-info" class="pt-muted mono truncate">Tarik file ke sini atau klik Pilih File</div>
+                  <button id="pdf-btn-pick" type="button" class="island-chip">+ Pilih File</button>
+                  <input id="pdf-file-input" type="file" accept=".jpg,.jpeg,.png,.webp" multiple class="hidden" />
+                </div>
+
+                <div id="dfp-opt-range" class="dfp-opt-row hidden">
+                  <input id="pdf-range-input" type="text" class="full-input" placeholder="Rentang halaman (mis. 1-3, 5)" />
+                </div>
+                <div id="dfp-opt-rotate" class="dfp-opt-row hidden">
+                  <select id="dfp-angle-sel" class="full-select">
+                    <option value="90" selected>Putar 90° Kanan</option>
+                    <option value="180">Putar 180°</option>
+                    <option value="270">Putar 270° Kiri</option>
+                  </select>
+                </div>
+                <div id="dfp-opt-watermark" class="dfp-opt-row hidden">
+                  <input id="dfp-watermark-input" type="text" class="full-input" placeholder="Teks watermark" value="RAHASIA" />
+                </div>
+                <div id="dfp-opt-orient" class="dfp-opt-row hidden">
+                  <select id="dfp-orient-sel" class="full-select">
+                    <option value="auto" selected>Ukuran Sesuai Gambar (Auto)</option>
+                    <option value="portrait">A4 Potret</option>
+                    <option value="landscape">A4 Lanskap</option>
+                  </select>
+                </div>
+                <div id="dfp-opt-html" class="dfp-opt-row hidden">
+                  <textarea id="dfp-html-input" class="pt-textarea pt-textarea-sm mono" placeholder="Tempel kode HTML..."></textarea>
+                </div>
+
+                <div class="pt-action-bar">
+                  <span id="dfp-status-text" class="pt-muted mono truncate">0 file dipilih · 100% lokal</span>
+                  <button id="pdf-btn-run" type="button" class="btn-apply">↓ Konversi &amp; Unduh</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 13. PANE OCR GAMBAR & SCREENSHOT (Sheet 03 - 13)
+                 ========================================================== -->
+            <div id="ledge-pane-ocr" class="ledge-pane">
+              <div id="ocr-dropzone" class="ocr-top-strip">
+                <span class="pt-muted">Tekan <kbd class="kbd-hint mono">Ctrl+V</kbd> untuk paste screenshot atau tarik gambar ke sini</span>
+                <button id="ocr-btn-pick" type="button" class="btn-apply">Pilih Gambar</button>
+                <input id="ocr-file-input" type="file" accept="image/*" class="hidden" />
+              </div>
+              <div class="quiet-inner-card ocr-result-card">
+                <div class="qic-head">
+                  <span class="micro-label">TEKS TERDETEKSI</span>
+                  <span class="qic-tag mono">● 100% Offline Windows OCR</span>
+                </div>
+                <textarea id="ocr-output" class="ocr-clean-textarea" placeholder="Teks dari gambar / invoice / tangkapan layar akan muncul di sini..."></textarea>
+                <div class="pt-action-bar">
+                  <span id="ocr-meta" class="pt-muted mono">Siap membaca teks gambar</span>
+                  <button id="ocr-btn-copy" type="button" class="island-chip">Salin Teks</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 14. PANE QUICK TRANSLATE & PARAPHRASE (Sheet 03 - 14)
+                 ========================================================== -->
+            <div id="ledge-pane-translate" class="ledge-pane">
+              <div class="quiet-inner-card tr-card">
+                <div class="qic-head">
+                  <span class="qic-sub">Teks sumber</span>
+                  <span id="tr-char-count" class="qic-tag mono">0 / 3000</span>
+                </div>
+                <textarea id="tr-input" class="tr-clean-area" spellcheck="false" placeholder="Ketik atau paste teks — otomatis diterjemahkan real-time..."></textarea>
+                <div class="tr-card-foot">
+                  <button id="tr-copy-input" type="button" class="tr-copy-inline mono"><span class="tr-copy-label">Salin</span></button>
+                </div>
+              </div>
+
+              <div class="pt-action-bar tr-mid-bar">
+                <div class="header-right-group">
+                  <select id="tr-lang" class="full-select pill-select" style="width:auto">
+                    <option value="en">Ke Bahasa Inggris</option>
+                    <option value="id">Ke Bahasa Indonesia</option>
+                  </select>
+                  <button id="tr-btn-swap" type="button" class="tr-swap-btn" title="Tukar bahasa &amp; teks">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
+                  </button>
+                  <select id="tr-style" class="full-select pill-select" style="width:auto">
+                    <option value="natural">Gaya Natural</option>
+                    <option value="formal">Formal</option>
+                    <option value="casual">Santai</option>
+                    <option value="concise">Ringkas</option>
+                  </select>
+                </div>
+                <span id="tr-live-status" class="tr-live-badge mono">
+                  <span class="tr-live-dot"></span>
+                  <span id="tr-live-text">Live Otomatis</span>
+                </span>
+              </div>
+
+              <div class="quiet-inner-card tr-card">
+                <div class="qic-head">
+                  <span id="tr-target-meta" class="qic-sub">Hasil terjemahan</span>
+                  <span id="tr-engine-meta" class="qic-tag mono">AI Aktif</span>
+                </div>
+                <textarea id="tr-output" class="tr-clean-area" readonly spellcheck="false" placeholder="Hasil terjemahan muncul otomatis di sini..."></textarea>
+                <div class="tr-card-foot">
+                  <button id="tr-speak-output" type="button" class="tr-copy-inline mono">Bacakan</button>
+                  <button id="tr-copy-output" type="button" class="tr-copy-inline mono"><span class="tr-copy-label">Copy</span></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 15. PANE SMART CONVERTER, PASSWORD & UUID (Sheet 03 - 15)
+                 ========================================================== -->
+            <div id="ledge-pane-converter" class="ledge-pane">
+              <div class="lc-search-box cv-expr-bar">
+                <span class="mono text-muted">&gt;_</span>
+                <input id="cv-input" type="text" placeholder="24px to rem, 1024 mb to gb, 100 f to c, 20% * 500000" value="24px to rem" />
+                <span class="kbd-hint mono">Enter</span>
+              </div>
+
+              <div class="cv-hero-card">
+                <div class="micro-label">HASIL (KLIK UNTUK SALIN)</div>
+                <div id="cv-result" class="cv-hero-val mono">1.5 rem</div>
+              </div>
+
+              <div class="cv-presets-row">
+                <button type="button" class="cv-preset-card mono" data-cv-expr="1024 mb to gb">
+                  <span class="cv-p-top">1024 MB</span>
+                  <strong class="cv-p-bot">1 GB</strong>
+                </button>
+                <button type="button" class="cv-preset-card mono" data-cv-expr="100 f to c">
+                  <span class="cv-p-top">100 °F</span>
+                  <strong class="cv-p-bot">37.78 °C</strong>
+                </button>
+                <button type="button" class="cv-preset-card mono" data-cv-expr="20% * 500000">
+                  <span class="cv-p-top">20% × 500.000</span>
+                  <strong class="cv-p-bot">100.000</strong>
+                </button>
+              </div>
+
+              <div class="pt-action-bar">
+                <span class="micro-label">GENERATOR KEAMANAN · 1 KLIK</span>
+                <div class="header-right-group">
+                  <button id="cv-btn-pass16" type="button" class="btn-apply mono">Password 16</button>
+                  <button id="cv-btn-pass24" type="button" class="island-chip mono">Password 24</button>
+                  <button id="cv-btn-uuid" type="button" class="island-chip mono">UUID v4</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 17. PANE DEV PORT & PROCESS MANAGER (Sheet 03 - 17)
+                 ========================================================== -->
+            <div id="ledge-pane-ports" class="ledge-pane">
+              <div class="lc-top-row">
+                <div class="lc-search-box">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                    <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
+                  </svg>
+                  <input id="dp-filter" type="text" placeholder="Filter port atau nama proses (mis. 3000, 5432, node)..." autocomplete="off" />
+                </div>
+                <button id="dp-btn-refresh" type="button" class="island-chip mono">↻ Refresh</button>
+              </div>
+              <div class="dp-table-card">
+                <div class="dp-table-head mono">
+                  <span>PORT</span><span>PROSES</span><span>PID</span><span>AKSI</span>
+                </div>
+                <div id="dp-list" class="lc-items-list dp-rows-list"></div>
+              </div>
+              <div id="dp-footer-meta" class="pane-micro-footer mono">TCP · 127.0.0.1</div>
+            </div>
+
+            <!-- ==========================================================
+                 18. PANE DEV TOOLKIT: PING, DIFF & KNOWLEDGE GRAPH (Sheet 03 - 18)
+                 ========================================================== -->
+            <div id="ledge-pane-net-diag" class="ledge-pane">
+              <div class="dual-cards-grid">
+                <!-- Top-Left: Ping & Wi-Fi -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Ping &amp; Wi-Fi</span>
+                    <span id="nd-status" class="qic-tag mono">Online</span>
+                  </div>
+                  <div class="nd-rows">
+                    <div class="nd-row">
+                      <div><div class="nd-name">Cloudflare</div><div class="nd-sub mono">1.1.1.1</div></div>
+                      <strong id="nd-cf" class="nd-val mono">-- ms</strong>
+                    </div>
+                    <div class="nd-row">
+                      <div><div class="nd-name">Google</div><div class="nd-sub mono">8.8.8.8</div></div>
+                      <strong id="nd-gg" class="nd-val mono">-- ms</strong>
+                    </div>
+                    <div class="nd-row">
+                      <div><div id="nd-ssid" class="nd-name">Wi-Fi / LAN</div><div id="nd-dns" class="nd-sub mono">IPv4 Lokal</div></div>
+                      <strong id="nd-ip" class="nd-val mono" style="font-size:11.5px">-</strong>
+                    </div>
+                  </div>
+                  <button id="nd-btn-run" type="button" class="btn-apply btn-full-pill">↻ Tes Ping Ulang</button>
+                </div>
+
+                <!-- Top-Right: Diff Checker -->
+                <div class="quiet-inner-card">
+                  <div class="qic-head">
+                    <span class="qic-title">Diff Checker</span>
+                    <span id="df-stat-badge" class="qic-tag mono">A ↔ B</span>
+                  </div>
+                  <div class="df-inputs-grid">
+                    <textarea id="df-left" class="pt-textarea pt-textarea-sm mono" placeholder="Awal A..."></textarea>
+                    <textarea id="df-right" class="pt-textarea pt-textarea-sm mono" placeholder="Baru B..."></textarea>
+                  </div>
+                  <div id="df-output" class="df-output mono">Ketik 2 teks untuk membandingkan baris secara instan.</div>
+                </div>
+              </div>
+
+              <!-- Bottom: Inline Knowledge Graph -->
+              <div class="quiet-inner-card dt-graph-card">
+                <div class="qic-head">
+                  <span class="qic-title">Knowledge Graph</span>
+                  <div class="header-right-group">
+                    <span id="dt-graph-meta" class="qic-tag mono">aiku · Multi-AI · Files · Notes</span>
+                    <button id="dt-btn-widget" type="button" class="ic-pick-link mono">Widget Desktop ↗</button>
+                  </div>
+                </div>
+                <canvas id="dt-graph-canvas" class="dt-graph-canvas" width="620" height="96"></canvas>
+              </div>
+            </div>
+
+            <div id="ledge-pane-diff" class="ledge-pane"></div>
+
+            <div id="handle-palette" class="notch-grabber clickable" title="Perkecil (Esc)"></div>
+          </div>

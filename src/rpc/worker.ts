@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -36,6 +37,9 @@ import { SkillManager } from "../core/skills/skill-manager.js";
 import { buildWorkspaceGraph } from "../core/graph/workspace-graph.js";
 import { AiMemoryHub } from "../core/graph/ai-memory-hub.js";
 import { LedgeControlActionSchema, WindowsTelemetryService } from "../modules/ledge-system/win-telemetry.js";
+import { formatJsonClipboard, formatTableClipboard } from "../modules/context-sense/context-engine.js";
+import { ContextSenseService } from "../modules/context-sense/service.js";
+import { FolderContentIndexer } from "../modules/file-manager/folder-indexer.js";
 import {
   CompanionSignalPatchSchema,
   CompanionStateMachine,
@@ -164,6 +168,16 @@ const RpcRequestSchema = z
       "getMemoryGraph",
       "syncAntigravityMemory",
       "getSystemTelemetry",
+      "getContextSense",
+      "formatJsonClipboard",
+      "formatTableClipboard",
+      "folderIndex.getStatus",
+      "folderIndex.addFolder",
+      "folderIndex.removeFolder",
+      "folderIndex.rebuild",
+      "folderIndex.search",
+      "openFilePath",
+      "openExternalUrl",
       "ledgeControl",
       "ocrImage",
       "listDevPorts",
@@ -683,6 +697,8 @@ export class AiKuRpcWorker {
   private readonly skillManager: SkillManager;
   private readonly memoryHub: AiMemoryHub;
   private readonly telemetryService: WindowsTelemetryService;
+  private readonly contextSense: ContextSenseService;
+  private readonly folderIndexer: FolderContentIndexer;
   private readonly companion: CompanionStateMachine;
   private eventEmitter: ((event: string, payload: unknown) => void) | null = null;
   private readonly notesStore: QuickNotesStore;
@@ -715,6 +731,14 @@ export class AiKuRpcWorker {
     this.skillManager = new SkillManager(path.dirname(this.configPath));
     this.memoryHub = new AiMemoryHub(path.dirname(this.configPath));
     this.telemetryService = new WindowsTelemetryService();
+    this.contextSense = new ContextSenseService();
+    this.folderIndexer = new FolderContentIndexer(
+      path.join(path.dirname(this.configPath), "data"),
+      config.allowedDirectories
+    );
+    setTimeout(() => {
+      void this.folderIndexer.rebuild(false).catch(() => {});
+    }, 5000).unref();
     this.companion = new CompanionStateMachine();
     this.companion.onStateChanged((snapshot) => {
       this.eventEmitter?.("companion.stateChanged", snapshot);
@@ -1392,6 +1416,103 @@ export class AiKuRpcWorker {
           isFullscreen: snap.isFullscreen,
         });
         return snap;
+      }
+
+      case "getContextSense": {
+        const forceClipboard = Boolean(params.forceClipboard);
+        return this.contextSense.poll(forceClipboard);
+      }
+
+      case "formatJsonClipboard": {
+        const parsed = FormatClipboardParamsSchema.parse(params);
+        return formatJsonClipboard(parsed.text);
+      }
+
+      case "formatTableClipboard": {
+        const parsed = FormatClipboardParamsSchema.parse(params);
+        return formatTableClipboard(parsed.text);
+      }
+
+      case "folderIndex.getStatus": {
+        return this.folderIndexer.getStatus();
+      }
+
+      case "folderIndex.addFolder": {
+        const folderPath = typeof params.folderPath === "string" ? params.folderPath.trim() : "";
+        if (!folderPath) {
+          throw new Error("Parameter folderPath wajib diisi.");
+        }
+        return this.folderIndexer.addFolder(folderPath);
+      }
+
+      case "folderIndex.removeFolder": {
+        const folderPath = typeof params.folderPath === "string" ? params.folderPath.trim() : "";
+        if (!folderPath) {
+          throw new Error("Parameter folderPath wajib diisi.");
+        }
+        return this.folderIndexer.removeFolder(folderPath);
+      }
+
+      case "folderIndex.rebuild": {
+        const force = Boolean(params.force);
+        return this.folderIndexer.rebuild(force);
+      }
+
+      case "folderIndex.search": {
+        const query = typeof params.query === "string" ? params.query : "";
+        const searchOpts: { limit?: number; ext?: string; folder?: string } = {
+          limit: typeof params.limit === "number" ? params.limit : 10,
+        };
+        if (typeof params.ext === "string" && params.ext.trim()) {
+          searchOpts.ext = params.ext.trim();
+        }
+        if (typeof params.folder === "string" && params.folder.trim()) {
+          searchOpts.folder = params.folder.trim();
+        }
+        return this.folderIndexer.search(query, searchOpts);
+      }
+
+      case "openFilePath": {
+        const rawPath = typeof params.filePath === "string" ? params.filePath.trim() : "";
+        if (!rawPath) throw new Error("Parameter filePath wajib diisi.");
+        const resolved = path.resolve(rawPath);
+        const status = await this.folderIndexer.getStatus();
+        const allowedRoots = [...this.config.allowedDirectories, ...status.folders].map((d) =>
+          path.resolve(d).toLowerCase()
+        );
+        const resolvedLower = resolved.toLowerCase();
+        const inAllowedRoot = allowedRoots.some(
+          (root) => resolvedLower === root || resolvedLower.startsWith(`${root}${path.sep}`)
+        );
+        if (!inAllowedRoot) {
+          throw new Error("Akses ditolak: file berada di luar folder terindeks atau sandbox.");
+        }
+        await fs.access(resolved);
+        if (process.platform === "win32") {
+          const child = spawn("cmd", ["/c", "start", "", resolved], {
+            detached: true,
+            stdio: "ignore",
+            windowsHide: true,
+          });
+          child.unref();
+        }
+        return { opened: true, filePath: resolved };
+      }
+
+      case "openExternalUrl": {
+        const rawUrl = typeof params.url === "string" ? params.url.trim() : "";
+        if (!/^https?:\/\/[^\s]+$/i.test(rawUrl)) {
+          throw new Error("URL tidak valid (hanya http:// atau https:// yang diizinkan).");
+        }
+        if (process.platform === "win32") {
+          const child = spawn("cmd", ["/c", "start", "", rawUrl], {
+            detached: true,
+            stdio: "ignore",
+            windowsHide: true,
+          });
+          child.unref();
+        }
+        return { opened: true, url: rawUrl };
       }
 
       case "companion.getState": {

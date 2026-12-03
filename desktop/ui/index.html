@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- GENERATED FILE: Edit desktop/ui/index.template.html & desktop/ui/partials/*.html, then run `npm run build:ui` -->
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
@@ -213,6 +214,9 @@
                     <button id="btn-palette-graph" type="button" class="chip-toggle-quiet" data-tip="Buka/Tutup Knowledge Graph Widget di Desktop">
                       <span>Graph</span>
                     </button>
+                    <button id="btn-palette-docsearch" type="button" class="chip-toggle-quiet" data-tip="Cari Isi PDF, DOCX &amp; TXT Berdasarkan Makna (Indexed Folder Search)">
+                      <span>Dokumen</span>
+                    </button>
                     <button id="btn-clear-chat" type="button" class="chip-toggle-quiet" data-tip="Mulai percakapan baru">
                       <span>Reset</span>
                     </button>
@@ -246,6 +250,49 @@
                     <svg class="icon-xs" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
                   </button>
                 </div>
+              </div>
+
+              <!-- Indexed Folder Semantic Search Panel (PDF/DOCX/TXT Content Search) -->
+              <div id="docsearch-panel" class="docsearch-panel hidden" aria-label="Pencarian Isi Dokumen Terindeks">
+                <div class="docsearch-head">
+                  <div class="docsearch-input-wrap">
+                    <input
+                      id="docsearch-input"
+                      type="text"
+                      class="docsearch-input"
+                      placeholder="Cari isi PDF/DOCX/TXT berdasarkan makna (mis. metodologi, anggaran, bab 5)…"
+                      autocomplete="off"
+                    />
+                    <select id="docsearch-ext" class="docsearch-ext mono" title="Filter format file">
+                      <option value="">Semua</option>
+                      <option value=".pdf">PDF</option>
+                      <option value=".docx">DOCX</option>
+                      <option value=".txt">TXT</option>
+                      <option value=".md">MD</option>
+                    </select>
+                  </div>
+                  <div class="docsearch-head-actions">
+                    <button id="docsearch-btn-folders" type="button" class="island-chip mono" title="Kelola folder terindeks">+ Folder</button>
+                    <button id="docsearch-btn-reindex" type="button" class="island-chip mono" title="Indeks ulang folder pilihan">Indeks</button>
+                    <button id="docsearch-btn-close" type="button" class="icon-btn-tiny" title="Tutup">×</button>
+                  </div>
+                </div>
+
+                <div id="docsearch-folders-bar" class="docsearch-folders-bar hidden">
+                  <div class="docsearch-folder-add-row">
+                    <input
+                      id="docsearch-folder-input"
+                      type="text"
+                      class="docsearch-folder-input mono"
+                      placeholder="Masukkan path folder (mis. C:\Users\...\Documents\Skripsi)"
+                    />
+                    <button id="docsearch-btn-add-folder" type="button" class="island-chip mono">Tambah</button>
+                  </div>
+                  <div id="docsearch-folders-list" class="docsearch-folders-list"></div>
+                </div>
+
+                <div id="docsearch-status" class="docsearch-status mono">Memuat status indeks folder…</div>
+                <div id="docsearch-results" class="docsearch-results"></div>
               </div>
 
               <!-- Inbox Notifikasi Windows & WhatsApp -->
@@ -1514,6 +1561,7 @@
         </svg>
       </div>
 
+
       <!-- ==================================================================
            STANDALONE SETTINGS WINDOW (Gambar 2 Style: Sidebar + Live Preview)
            Satu pintu terpusat untuk semua pengaturan Tampilan, Status 3-Slot,
@@ -2428,7 +2476,18 @@
                   </div>
                   <div>
                     <div class="sw-about-title">aiku Desktop Studio</div>
-                    <div class="sw-about-ver mono">Versi 1.13.2 · Windows 11 Top-Edge Dynamic Island</div>
+                    <div id="sw-about-version" class="sw-about-ver mono">Versi 1.15.0 · Windows 11 Top-Edge Dynamic Island</div>
+                  </div>
+                </div>
+                <div class="sw-divider"></div>
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Pembaruan Otomatis (Tauri Auto-Updater)</div>
+                    <div id="sw-updater-status" class="ls-row-sub mono">Periksa rilis terbaru langsung dari GitHub Releases (NSIS/MSI)</div>
+                  </div>
+                  <div class="header-right-group">
+                    <button id="sw-btn-check-update" type="button" class="island-chip mono">Cek Pembaruan</button>
+                    <button id="sw-btn-install-update" type="button" class="island-chip mono hidden">Pasang &amp; Restart</button>
                   </div>
                 </div>
                 <div class="sw-divider"></div>
@@ -2469,7 +2528,7 @@
       <div id="aiku-dropdown-portal" class="aiku-dd-portal hidden" role="listbox" aria-label="Pilihan menu"></div>
     </main>
 
-    <script src="ledge-tabs.js"></script>
+    <script type="module" src="modules/ledge/index.js"></script>
     <script src="companion-ui.js"></script>
     <script src="power-tools-ui.js"></script>
     <script src="app.js"></script>

@@ -1,0 +1,949 @@
+      <!-- ==================================================================
+           STANDALONE SETTINGS WINDOW (Gambar 2 Style: Sidebar + Live Preview)
+           Satu pintu terpusat untuk semua pengaturan Tampilan, Status 3-Slot,
+           Animasi Delay, Notifikasi/WA, Umum, AI Hub, Voice, & Keamanan
+           ================================================================== -->
+      <section id="aiku-settings-window" class="aiku-settings-window hidden" aria-label="Jendela Pengaturan aiku">
+        <aside class="sw-sidebar">
+          <div id="sw-sidebar-drag" class="sw-win-top" title="Seret untuk memindahkan jendela pengaturan">
+            <button id="btn-sw-traffic-close" type="button" class="sw-traffic-dot sw-dot-close" aria-label="Tutup Pengaturan" title="Tutup (Esc)">
+              <span>×</span>
+            </button>
+            <button id="btn-sw-center-win" type="button" class="sw-traffic-dot sw-dot-center" aria-label="Tengahkan Jendela" title="Kembalikan posisi ke tengah">
+              <span>•</span>
+            </button>
+            <span class="sw-win-label">Pengaturan aiku</span>
+          </div>
+
+          <nav id="sw-sidebar-nav" class="sw-nav" aria-label="Kategori Pengaturan">
+            <button type="button" class="sw-nav-item" data-sw-target="general">
+              <span class="sw-ico sw-ico-gray">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              </span>
+              <span>Umum &amp; Sistem</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="status">
+              <span class="sw-ico sw-ico-green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="7"/></svg>
+              </span>
+              <span>Status &amp; Indikator</span>
+            </button>
+
+            <button type="button" class="sw-nav-item active" data-sw-target="appearance">
+              <span class="sw-ico sw-ico-contrast">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
+              </span>
+              <span>Tampilan</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="motion">
+              <span class="sw-ico sw-ico-indigo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </span>
+              <span>Animasi &amp; Transisi</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="notifications">
+              <span class="sw-ico sw-ico-sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              </span>
+              <span>Notifikasi &amp; WA</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="productivity">
+              <span class="sw-ico sw-ico-orange">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5v3.8l2.5 1.8M9.5 2.5h5"/></svg>
+              </span>
+              <span>Musik, Timer &amp; Rak</span>
+            </button>
+
+            <div class="sw-nav-sep"></div>
+
+            <button type="button" class="sw-nav-item" data-sw-target="ai-hub">
+              <span class="sw-ico sw-ico-purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.1 6.1L20 11.2l-5.9 2.1L12 19.4l-2.1-6.1L4 11.2l5.9-2.1L12 3z"/></svg>
+              </span>
+              <span>AI &amp; Multi-API</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="voice">
+              <span class="sw-ico sw-ico-pink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4"/></svg>
+              </span>
+              <span>Voice Studio</span>
+            </button>
+
+            <button type="button" class="sw-nav-item" data-sw-target="history">
+              <span class="sw-ico sw-ico-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </span>
+              <span>Riwayat SHA-256</span>
+            </button>
+          </nav>
+
+          <div class="sw-sidebar-foot">
+            <button type="button" class="sw-nav-item" data-sw-target="about">
+              <span class="sw-ico sw-ico-slate">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>
+              </span>
+              <span>Tentang</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="sw-main">
+          <header id="sw-header-drag" class="sw-main-head">
+            <h2 id="sw-active-title" class="sw-main-title">Tampilan</h2>
+            <div class="sw-head-actions">
+              <span class="security-pill mono">
+                <span class="status-dot dot-platinum"></span>
+                <span id="sec-header-pill-text">Live Sync</span>
+              </span>
+              <button id="btn-security-back" type="button" class="sw-close-btn" title="Tutup Jendela Pengaturan (Esc)">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- Legacy hidden tab buttons kept so any internal JS calls remain safe -->
+          <div class="hidden" aria-hidden="true">
+            <button id="seg-ai-hub" type="button"></button>
+            <button id="seg-sandbox" type="button"></button>
+            <button id="seg-voice" type="button"></button>
+            <button id="seg-shortcuts" type="button"></button>
+            <button id="seg-history" type="button"></button>
+          </div>
+
+          <div id="sw-scroll-area" class="sw-scroll-area">
+            <!-- ==========================================================
+                 PANE: APPEARANCE / TAMPILAN (Gambar 2 Exact + Tema Konsisten)
+                 ========================================================== -->
+            <div id="sw-pane-appearance" class="subtab-panel active">
+              <div class="sw-group-label">Gaya Notch</div>
+              <div class="sw-card sw-card-pad">
+                <div id="sw-notch-style-cards" class="sw-notch-cards">
+                  <button type="button" class="sw-notch-card active" data-notch-style="classic">
+                    <div class="sw-notch-preview is-classic">
+                      <div class="sw-np-top-line"></div>
+                      <div class="sw-np-pill">
+                        <span class="sw-np-ring"></span>
+                        <span class="sw-np-time mono">10:08</span>
+                      </div>
+                    </div>
+                    <div class="sw-notch-meta">
+                      <div>
+                        <div class="sw-notch-name">Classic</div>
+                        <div class="sw-notch-desc">Menyatu mulus di tepi atas layar</div>
+                      </div>
+                      <span class="sw-check-badge">✓</span>
+                    </div>
+                  </button>
+
+                  <button type="button" class="sw-notch-card" data-notch-style="floating">
+                    <div class="sw-notch-preview is-floating">
+                      <div class="sw-np-pill">
+                        <span class="sw-np-ring"></span>
+                        <span class="sw-np-time mono">10:08</span>
+                      </div>
+                    </div>
+                    <div class="sw-notch-meta">
+                      <div>
+                        <div class="sw-notch-name">Floating</div>
+                        <div class="sw-notch-desc">Mengambang sedikit di bawah tepi atas</div>
+                      </div>
+                      <span class="sw-check-badge">✓</span>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Glass</div>
+                    <div class="ls-row-sub">Efek kaca buram halus (frosted glass) pada latar kapsul</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-glass-toggle" type="checkbox" /><span></span></label>
+                </div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Glass tint</div>
+                    <div class="ls-row-sub">Intensitas transparansi &amp; bias warna aksen kaca</div>
+                  </div>
+                  <div class="sw-stepper">
+                    <button id="sw-glass-minus" type="button" class="sw-step-btn" aria-label="Kurangi tint">−</button>
+                    <span id="sw-glass-val" class="sw-step-val mono">20%</span>
+                    <button id="sw-glass-plus" type="button" class="sw-step-btn" aria-label="Tambah tint">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sw-group-label">Tema &amp; Dimensi Kapsul</div>
+              <div class="sw-card">
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Tema Aksen Menyeluruh</div>
+                    <div class="ls-row-sub">Diterapkan konsisten ke seluruh tombol, indikator, toggle &amp; jendela</div>
+                  </div>
+                  <div id="ls-theme-pills" class="ls-seg-pills sw-wrap-pills">
+                    <button type="button" class="ls-pill active" data-theme="mono"><span class="theme-dot dot-t-mono"></span>Mono</button>
+                    <button type="button" class="ls-pill" data-theme="ledge"><span class="theme-dot dot-t-ledge"></span>Amber</button>
+                    <button type="button" class="ls-pill" data-theme="ice"><span class="theme-dot dot-t-ice"></span>Ice</button>
+                    <button type="button" class="ls-pill" data-theme="rose"><span class="theme-dot dot-t-rose"></span>Rose</button>
+                    <button type="button" class="ls-pill" data-theme="emerald"><span class="theme-dot dot-t-emerald"></span>Emerald</button>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Ukuran kapsul</div>
+                    <div class="ls-row-sub">Proporsi lebar Dynamic Island di layar</div>
+                  </div>
+                  <div id="ls-size-pills" class="ls-size-circles">
+                    <button type="button" class="ls-size-btn" data-size="S">S</button>
+                    <button type="button" class="ls-size-btn active" data-size="M">M</button>
+                    <button type="button" class="ls-size-btn" data-size="L">L</button>
+                    <button type="button" class="ls-size-btn" data-size="XL">XL</button>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Kelengkungan sudut (Rounded)</div>
+                    <div class="ls-row-sub">Atur radius sudut Dynamic Island (0–36px)</div>
+                  </div>
+                  <div class="ls-radius-ctrl">
+                    <div id="ls-radius-presets" class="ls-radius-presets">
+                      <button type="button" class="ls-radius-chip" data-radius="0">0</button>
+                      <button type="button" class="ls-radius-chip" data-radius="14">14</button>
+                      <button type="button" class="ls-radius-chip active" data-radius="26">26</button>
+                      <button type="button" class="ls-radius-chip" data-radius="36">36</button>
+                    </div>
+                    <input id="ls-radius-slider" class="ls-radius-slider" type="range" min="0" max="36" step="2" value="26" aria-label="Kelengkungan sudut Dynamic Island" />
+                    <span id="ls-radius-val" class="ls-radius-val mono">26px</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: STATUS & INDIKATOR KAPSUL (Gambar 1: Custom 3 Sekaligus)
+                 ========================================================== -->
+            <div id="sw-pane-status" class="subtab-panel">
+              <div class="sw-group-label">Pratinjau Indikator Kapsul</div>
+              <div class="sw-card sw-card-pad">
+                <div class="sw-status-preview-stage">
+                  <div class="sw-mock-island">
+                    <span class="sw-mock-brand">
+                      <svg class="aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
+                      <span>aiku</span>
+                    </span>
+                    <span id="sw-status-live-preview" class="idle-live-stats mono">10% · 61%</span>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Reactive Mini Companion</div>
+                    <div id="sw-companion-mood" class="ls-row-sub">Ikon mata minimalis reaktif terhadap CPU, baterai, musik &amp; kursor</div>
+                  </div>
+                  <div class="sw-companion-ctrl">
+                    <button id="sw-companion-preview" type="button" class="companion-slot companion-preview-chip" data-mood="IDLE" title="Klik untuk tes ekspresi"></button>
+                    <label class="ls-switch"><input id="sw-companion-toggle" type="checkbox" checked /><span></span></label>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Tampilkan Indikator di Kapsul</div>
+                    <div class="ls-row-sub">Muncul di tengah Dynamic Island saat diam &amp; di bar atas</div>
+                  </div>
+                  <label class="ls-switch"><input id="ls-idle-stats" type="checkbox" checked /><span></span></label>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Gaya Tampilan Indikator</div>
+                    <div class="ls-row-sub">Pilih tampilan angka murni, ikon mini, cincin progres, atau label</div>
+                  </div>
+                  <div id="sw-stat-style-pills" class="sw-seg-box">
+                    <button type="button" class="sw-seg-opt" data-stat-style="minimal">Angka</button>
+                    <button type="button" class="sw-seg-opt active" data-stat-style="icon">Ikon</button>
+                    <button type="button" class="sw-seg-opt" data-stat-style="ring">Ring</button>
+                    <button type="button" class="sw-seg-opt" data-stat-style="label">Label</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sw-group-label">Pilih Maksimal 3 Indikator Sekaligus (Klik untuk Pasang / Lepas Urutan 1–3)</div>
+              <div class="sw-card sw-card-pad">
+                <div id="sw-stat-metrics-grid" class="sw-metrics-grid"></div>
+                <div class="sw-hint-foot mono">Tips: Klik item aktif untuk melepasnya, lalu pilih hingga 3 indikator favorit (mis. Baterai · Jam · CPU).</div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: MOTION / ANIMASI & TRANSISI (Lebih Halus & Kustom Delay)
+                 ========================================================== -->
+            <div id="sw-pane-motion" class="subtab-panel">
+              <div class="sw-group-label">Motion &amp; Kecepatan Transisi</div>
+              <div class="sw-card">
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Preset Kecepatan Animasi</div>
+                    <div class="ls-row-sub">Mengatur kelenturan buka-tutup &amp; perpindahan menu Dynamic Island</div>
+                  </div>
+                  <div id="sw-motion-presets" class="sw-seg-box">
+                    <button type="button" class="sw-seg-opt" data-motion="fast">Cepat</button>
+                    <button type="button" class="sw-seg-opt" data-motion="normal">Normal</button>
+                    <button type="button" class="sw-seg-opt active" data-motion="smooth">Halus (Delay)</button>
+                    <button type="button" class="sw-seg-opt" data-motion="cinematic">Sinematik</button>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Durasi Transisi Morph</div>
+                    <div class="ls-row-sub">Lama animasi mengembang &amp; mengecil (semakin besar semakin kalem)</div>
+                  </div>
+                  <div class="ls-radius-ctrl">
+                    <input id="sw-anim-dur-slider" class="ls-radius-slider" type="range" min="200" max="1100" step="20" value="560" />
+                    <span id="sw-anim-dur-val" class="ls-radius-val mono" style="min-width:46px">560ms</span>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Jeda Tahan Transisi (Hover / Collapse Delay)</div>
+                    <div class="ls-row-sub">Jeda halus sebelum kapsul menutup saat kursor berpindah</div>
+                  </div>
+                  <div class="ls-radius-ctrl">
+                    <input id="sw-anim-delay-slider" class="ls-radius-slider" type="range" min="0" max="800" step="20" value="260" />
+                    <span id="sw-anim-delay-val" class="ls-radius-val mono" style="min-width:46px">260ms</span>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Efek Tarik Karet Tepi (Rubber Stretch)</div>
+                    <div class="ls-row-sub">Tarik tepian bawah/samping Dynamic Island dengan fisika pegas</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-rubber-toggle" type="checkbox" checked /><span></span></label>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: NOTIFIKASI & WHATSAPP (Semua Notif Masuk + Filter)
+                 ========================================================== -->
+            <div id="sw-pane-notifications" class="subtab-panel">
+              <div class="sw-group-label">HUD, Pop-up &amp; Integrasi WhatsApp</div>
+              <div class="sw-card">
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Tangkap Semua Notifikasi Masuk</div>
+                    <div class="ls-row-sub">Sinkron real-time dari Windows Action Center &amp; WinRT Listener (WhatsApp Desktop, WA Web, Telegram, Email, Sistem)</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-notif-enabled" type="checkbox" checked /><span></span></label>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Filter Pop-up di Dynamic Island</div>
+                    <div class="ls-row-sub">Pilih notifikasi mana yang memunculkan animasi pop-up di atas layar</div>
+                  </div>
+                  <div id="sw-notif-filter-pills" class="sw-seg-box">
+                    <button type="button" class="sw-seg-opt active" data-notif-filter="all">Semua</button>
+                    <button type="button" class="sw-seg-opt" data-notif-filter="chat">Chat &amp; Sosial</button>
+                    <button type="button" class="sw-seg-opt" data-notif-filter="wa">Hanya WA</button>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Nada Lembut Saat Pesan Masuk</div>
+                    <div class="ls-row-sub">Bunyi chime halus saat ada pesan WhatsApp / notifikasi baru</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-notif-sound" type="checkbox" checked /><span></span></label>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Durasi Tampil Pop-up Notifikasi</div>
+                    <div class="ls-row-sub">Berapa detik pesan ditampilkan sebelum kapsul mengecil kembali</div>
+                  </div>
+                  <div class="ls-radius-ctrl">
+                    <input id="sw-notif-dur-slider" class="ls-radius-slider" type="range" min="2" max="15" step="1" value="5" />
+                    <span id="sw-notif-dur-val" class="ls-radius-val mono">5 dtk</span>
+                  </div>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Uji &amp; Kotak Masuk Notifikasi</div>
+                    <div id="sw-notif-diag" class="ls-row-sub mono">Listener Aktif · Polling 1.8 dtk (WAL + WinRT)</div>
+                  </div>
+                  <div class="header-right-group">
+                    <button id="sw-btn-test-wa" type="button" class="island-chip mono">Tes Notif WA</button>
+                    <button id="sw-btn-open-inbox" type="button" class="btn-apply">Buka Inbox →</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: GENERAL TOP (Notch Open Behavior + Hover Icons + Auto-Hide)
+                 ========================================================== -->
+            <div id="sw-pane-general-top" class="subtab-panel">
+              <div class="sw-group-label">Perilaku Notch</div>
+              <div class="sw-card">
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Cara membuka Dynamic Island</div>
+                    <div class="ls-row-sub">Buka menu penuh saat kursor diarahkan (Hover) atau saat diklik</div>
+                  </div>
+                  <div id="sw-open-notch-seg" class="sw-seg-box">
+                    <button type="button" class="sw-seg-opt" data-open-mode="hover">Hover</button>
+                    <button type="button" class="sw-seg-opt active" data-open-mode="click">Klik</button>
+                  </div>
+                  <input id="ls-open-hover" type="checkbox" class="hidden" />
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Ikon Pintasan Hover</div>
+                    <div class="ls-row-sub">Tampilkan deretan ikon aplikasi cepat saat kursor menyentuh kapsul</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-hover-dock-toggle" type="checkbox" checked /><span></span></label>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Auto-hide ke strip tipis</div>
+                    <div class="ls-row-sub">Lipat otomatis ke garis tipis di tepi atas saat diam</div>
+                  </div>
+                  <label class="ls-switch"><input id="ls-auto-hide" type="checkbox" /><span></span></label>
+                </div>
+              </div>
+              <div class="sw-group-label" style="margin-top:12px">Sandbox Aman, Hotkey &amp; Keterampilan AI</div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: PRODUCTIVITY TOP (Musik, Pomodoro, Pengingat Minum Air)
+                 ========================================================== -->
+            <div id="sw-pane-productivity-top" class="subtab-panel">
+              <div class="sw-group-label">Musik, Pomodoro &amp; Kesehatan</div>
+              <div class="sw-card">
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Tampilkan Judul Lagu di Kapsul Idle</div>
+                    <div class="ls-row-sub">Saat Spotify / YouTube / Media diputar, tampilkan judul lagu di kapsul</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-media-idle-toggle" type="checkbox" checked /><span></span></label>
+                </div>
+
+                <div class="sw-divider"></div>
+
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Pengingat Minum Air &amp; Istirahat Mata</div>
+                    <div class="ls-row-sub">Kirim pengingat lembut di Dynamic Island setiap 45 menit kerja</div>
+                  </div>
+                  <label class="ls-switch"><input id="sw-water-toggle" type="checkbox" /><span></span></label>
+                </div>
+              </div>
+              <div class="sw-group-label" style="margin-top:12px">Pintasan Aplikasi Saat Hover</div>
+            </div>
+
+            <!-- ==========================================================
+                 TAB 1: AI LOKAL & MULTI-PROVIDER API COMBINER STUDIO
+                 ========================================================== -->
+            <div id="ai-hub-panel" class="subtab-panel">
+              <!-- Row 1: Primary Engine Mode + Multi-Key Combination Strategy -->
+              <div class="ai-hub-top-grid">
+                <div class="quiet-inner-card">
+                  <div class="micro-label">MODE MESIN AI UTAMA</div>
+                  <div id="ai-hub-mode-pills" class="quiet-seg-pills ai-full-pills" style="margin-top:6px">
+                    <button type="button" class="quiet-seg-btn" data-ai-mode="offline" data-tip="100% di laptop via GGUF / Ollama tanpa koneksi internet luar">Lokal Offline</button>
+                    <button type="button" class="quiet-seg-btn active" data-ai-mode="hybrid" data-tip="Kombinasi cerdas AI Lokal + Multi-Provider API Pool (otomatis fallback ke lokal saat offline)">Hybrid Cerdas</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-mode="cloud" data-tip="100% menggunakan Pool API Key Cloud (0 MB beban RAM lokal)">Cloud API Pool</button>
+                  </div>
+                </div>
+
+                <div class="quiet-inner-card">
+                  <div class="micro-label">STRATEGI KOMBINASI MULTI-KEY &amp; PROVIDER</div>
+                  <div id="ai-hub-strategy-pills" class="quiet-seg-pills ai-full-pills" style="margin-top:6px">
+                    <button type="button" class="quiet-seg-btn active" data-ai-strat="priority" data-tip="Urutan Prioritas: Otomatis pindah ke API Key / Provider cadangan saat kena limit 429">Failover</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="round_robin" data-tip="Rotasi Merata: Bagi giliran ke semua API Key aktif agar kuota gratis berlipat ganda">Round-Robin</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="smart_task" data-tip="Rute Tugas: Riset Web → Gemini/Perplexity, Koding → Claude/DeepSeek/OpenAI, Cepat → Groq">Smart Task</button>
+                    <button type="button" class="quiet-seg-btn" data-ai-strat="ensemble" data-tip="Konsensus Paralel: Tanya 2-3 provider berbeda sekaligus lalu gabungkan jawaban terbaiknya!">Ensemble</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 2: Active Multi-Provider API Key Pool -->
+              <div class="quiet-inner-card">
+                <div class="qic-head">
+                  <div>
+                    <span class="qic-title">Pool API Key &amp; Provider Terhubung</span>
+                    <span id="ai-pool-summary" class="qic-sub mono" style="margin-left:8px">0 aktif</span>
+                  </div>
+                  <div class="quiet-seg-pills">
+                    <button id="btn-tab-single-key" type="button" class="quiet-seg-btn active">+ Satu Provider</button>
+                    <button id="btn-tab-bulk-key" type="button" class="quiet-seg-btn">+ Bulk Banyak Key</button>
+                  </div>
+                </div>
+
+                <div id="ai-pool-list" class="ai-pool-list"></div>
+
+                <!-- Single Provider Add / Edit Form -->
+                <div id="ai-single-add-box" class="ai-add-box">
+                  <div class="ai-form-grid-4">
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-select">PROVIDER (18+)</label>
+                      <select id="ai-prov-select" class="full-select"></select>
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-model-preset">PRESET MODEL</label>
+                      <select id="ai-prov-model-preset" class="full-select"></select>
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-model">ID MODEL (BISA KETIK BEBAS)</label>
+                      <input id="ai-prov-model" type="text" class="full-input mono" placeholder="mis. gemini-2.5-flash / gpt-4o" />
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-role">SPESIALISASI</label>
+                      <select id="ai-prov-role" class="full-select">
+                        <option value="all" selected>Semua Tugas</option>
+                        <option value="fast">Cepat / Chat</option>
+                        <option value="coding">Koding &amp; Nalar</option>
+                        <option value="research">Riset Web</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div id="ai-custom-endpoint-row" class="ai-form-grid-2 hidden">
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-baseurl">BASE URL ENDPOINT (OPENAI / ANTHROPIC / OLLAMA COMPATIBLE)</label>
+                      <input id="ai-prov-baseurl" type="text" class="full-input mono" placeholder="https://api.openai.com/v1 atau http://127.0.0.1:11434/v1" />
+                    </div>
+                    <div class="field-group">
+                      <label class="micro-label" for="ai-prov-format">FORMAT PROTOKOL API</label>
+                      <select id="ai-prov-format" class="full-select">
+                        <option value="openai" selected>OpenAI Chat Completions (/chat/completions)</option>
+                        <option value="anthropic">Anthropic Messages (/v1/messages)</option>
+                        <option value="gemini">Google Gemini REST (:generateContent)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="ai-key-submit-row">
+                    <input id="ai-prov-label" type="text" class="full-input ai-label-inp" maxlength="60" placeholder="Label (mis. Groq Akun 1)" />
+                    <input id="ai-prov-key" type="password" class="full-input mono ai-key-inp" autocomplete="off" placeholder="Tempel API Key di sini..." />
+                    <input id="ai-prov-prio" type="number" class="full-input mono ai-prio-inp" min="1" max="100" value="10" title="Urutan Prioritas (1 = Utama)" />
+                    <button id="btn-ai-test-draft" type="button" class="island-chip mono">Tes</button>
+                    <button id="btn-ai-add-entry" type="button" class="btn-apply">+ Simpan ke Pool</button>
+                  </div>
+                </div>
+
+                <!-- Bulk Multi-Key Combiner Form -->
+                <div id="ai-bulk-add-box" class="ai-add-box hidden">
+                  <div class="qic-sub">
+                    Tempel banyak API Key sekaligus (satu per baris, boleh campur lintas provider: <code class="mono">AIza...</code> Gemini, <code class="mono">gsk_...</code> Groq, <code class="mono">sk-or-v1-...</code> OpenRouter, <code class="mono">sk-ant-...</code> Claude, <code class="mono">sk-...</code> OpenAI/DeepSeek, <code class="mono">xai-...</code> Grok, <code class="mono">pplx-...</code> Perplexity, atau format <code class="mono">Label | API_KEY</code>):
+                  </div>
+                  <textarea
+                    id="ai-bulk-keys"
+                    class="pt-textarea pt-textarea-sm mono"
+                    placeholder="AIzaSyContohKeyGeminiSatu...&#10;gsk_ContohKeyGroqCepatDua...&#10;OpenRouter Cadangan | sk-or-v1-ContohKeyTiga..."
+                  ></textarea>
+                  <div class="pt-action-bar">
+                    <div class="header-right-group">
+                      <span class="qic-sub">Default jika prefix umum (<code class="mono">sk-...</code>):</span>
+                      <select id="ai-bulk-default-prov" class="full-select" style="width:auto">
+                        <option value="">Deteksi Otomatis</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="deepseek">DeepSeek</option>
+                        <option value="openrouter">OpenRouter</option>
+                        <option value="mistral">Mistral</option>
+                        <option value="groq">Groq</option>
+                        <option value="gemini">Gemini</option>
+                      </select>
+                    </div>
+                    <button id="btn-ai-bulk-import" type="button" class="btn-apply">+ Gabungkan Semua API Key</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Row 3: Offline Local GGUF Model Studio -->
+              <div class="quiet-inner-card">
+                <div class="qic-head">
+                  <div>
+                    <span class="qic-title">Model AI Lokal Offline (.gguf)</span>
+                    <span class="qic-sub" style="margin-left:8px">Berjalan di CPU/GPU laptop tanpa internet</span>
+                  </div>
+                  <button id="btn-unload-local-ram" type="button" class="chat-clear-btn mono" title="Kosongkan model GGUF dari RAM sekarang">Lepas RAM</button>
+                </div>
+                <div class="ai-local-row">
+                  <select id="settings-model" class="full-select" style="flex:1"></select>
+                  <select id="settings-threads" class="full-select mono" style="width:130px" title="Batas CPU Threads">
+                    <option value="2">2 Threads</option>
+                    <option value="4" selected>4 Threads</option>
+                    <option value="6">6 Threads</option>
+                    <option value="8">8 Threads</option>
+                    <option value="12">12 Threads</option>
+                  </select>
+                  <button id="btn-download-model" type="button" class="island-chip mono">Siap</button>
+                  <button id="btn-save-local-model" type="button" class="btn-apply">Terapkan Lokal</button>
+                </div>
+                <div id="download-progress-wrap" class="dl-progress-wrap hidden">
+                  <div class="dl-progress-meta mono">
+                    <span id="dl-progress-name" class="truncate">Mengunduh...</span>
+                    <span id="dl-progress-stats">0%</span>
+                  </div>
+                  <div class="dl-progress-track">
+                    <div id="dl-progress-fill" class="dl-progress-fill"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 TAB 2: SANDBOX, SISTEM & CUSTOM SKILLS
+                 ========================================================== -->
+            <form id="settings-form" class="subtab-panel">
+              <div class="field-group">
+                <label class="micro-label">DIREKTORI SANDBOX AMAN (P0 PATHGUARD)</label>
+                <div id="settings-dirs-list" class="dir-chips"></div>
+                <div class="add-dir-row">
+                  <input id="settings-new-dir" type="text" placeholder="Tambah folder aman (mis. D:\Kerja\Proyek)" />
+                  <button id="btn-add-dir" type="button" class="island-chip">+ Tambah Folder</button>
+                  <button id="btn-open-sandbox" type="button" class="island-chip">Buka Explorer</button>
+                </div>
+              </div>
+
+              <!-- Hidden legacy fields kept synced so saveSettings stays 100% compatible -->
+              <select id="settings-ai-mode" class="hidden">
+                <option value="hybrid">Hybrid</option>
+                <option value="offline">Offline</option>
+                <option value="cloud">Cloud</option>
+              </select>
+              <input id="settings-gemini-key" type="password" class="hidden" autocomplete="off" />
+
+              <div class="field-grid-5">
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-categories">Kategori File AI</label>
+                  <input id="settings-categories" type="text" required />
+                </div>
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-hotkey">Hotkey Global</label>
+                  <input id="settings-hotkey" type="text" class="hotkey-recorder mono" value="Alt+Space" readonly />
+                </div>
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-chat-style">Gaya Chat</label>
+                  <select id="settings-chat-style">
+                    <option value="gemini" selected>Quiet Clean</option>
+                    <option value="default">Compact Box</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-notif-duration">Notif (dtk)</label>
+                  <input id="settings-notif-duration" type="number" min="1" max="30" value="4" required />
+                </div>
+                <div class="field-group">
+                  <label class="field-label mono" for="settings-days">Installer (hr)</label>
+                  <input id="settings-days" type="number" min="1" max="3650" value="30" required />
+                </div>
+              </div>
+
+              <div class="skills-card">
+                <div class="skills-card-head">
+                  <div>
+                    <div class="field-label mono">Custom Skills (SKILL.md)</div>
+                    <div class="skills-sub">Unggah file .md untuk menambah keahlian khusus ke semua model AI</div>
+                  </div>
+                  <button id="btn-skill-upload" type="button" class="island-chip mono">+ Upload SKILL.md</button>
+                  <input id="skill-file-input" type="file" accept=".md,.markdown,.txt" multiple class="hidden" />
+                </div>
+                <div id="skills-list" class="skills-list"></div>
+              </div>
+
+              <div class="inspector-footer">
+                <div class="header-right-group">
+                  <label class="mini-toggle mono">
+                    <input type="checkbox" id="chk-autostart" />
+                    <span>Auto-Start Windows</span>
+                  </label>
+                  <label class="mini-toggle mono">
+                    <input type="checkbox" id="chk-ai-docs" />
+                    <span>AI Smart Docs</span>
+                  </label>
+                </div>
+                <div class="inspector-actions">
+                  <button id="btn-test-notif" type="button" class="island-chip mono">Tes Notif</button>
+                  <button id="btn-settings-save" type="submit" class="btn-apply">Simpan Pengaturan</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- ==========================================================
+                 TAB 3: CUSTOM HOVER SHORTCUTS
+                 ========================================================== -->
+            <div id="shortcuts-panel" class="subtab-panel">
+              <div class="sc-header-row">
+                <span class="field-label mono">Shortcut Aktif Saat Hover (Maks 5 Item)</span>
+                <button id="btn-sc-reset" type="button" class="chat-clear-btn mono">Reset Default</button>
+              </div>
+              <div id="sc-active-list" class="dir-chips"></div>
+
+              <div class="sc-builder-card">
+                <div class="field-grid-3-sc">
+                  <div class="field-group">
+                    <label class="field-label mono" for="sc-type">Kategori Aksi</label>
+                    <select id="sc-type" class="full-select">
+                      <option value="app">Aplikasi Desktop</option>
+                      <option value="web">Browser Search / Web</option>
+                      <option value="system">Fitur Sistem &amp; AI</option>
+                    </select>
+                  </div>
+
+                  <div class="field-group" id="sc-target-app-wrap">
+                    <label class="field-label mono" for="sc-target-app">Pilih Aplikasi</label>
+                    <select id="sc-target-app" class="full-select">
+                      <option value="OPEN_CHROME">Google Chrome</option>
+                      <option value="OPEN_VSCODE">VS Code</option>
+                      <option value="OPEN_SPOTIFY">Spotify</option>
+                      <option value="OPEN_EXPLORER">File Explorer</option>
+                      <option value="OPEN_NOTEPAD">Notepad</option>
+                      <option value="OPEN_CALCULATOR">Kalkulator</option>
+                      <option value="OPEN_WHATSAPP">WhatsApp</option>
+                      <option value="OPEN_YOUTUBE">YouTube</option>
+                      <option value="OPEN_WINDOWS_SETTINGS">Windows Settings</option>
+                      <option value="OPEN_TASK_MANAGER">Task Manager</option>
+                      <option value="OPEN_EDGE">Microsoft Edge</option>
+                      <option value="OPEN_PAINT">Paint</option>
+                    </select>
+                  </div>
+
+                  <div class="field-group hidden" id="sc-target-web-wrap">
+                    <label class="field-label mono" for="sc-target-web">URL atau Kata Kunci</label>
+                    <input id="sc-target-web" type="text" class="full-input" placeholder="github.com" />
+                  </div>
+
+                  <div class="field-group hidden" id="sc-target-sys-wrap">
+                    <label class="field-label mono" for="sc-target-sys">Pilih Fitur Sistem</label>
+                    <select id="sc-target-sys" class="full-select">
+                      <option value="OPEN_SANDBOX">Buka Folder Sandbox</option>
+                      <option value="QUICK_ORGANIZE">Rapikan File (Dry-Run)</option>
+                      <option value="QUICK_HYGIENE">Cari File Kembar</option>
+                      <option value="SUMMARIZE_CLIP">Ringkas Clipboard (TL;DR)</option>
+                      <option value="FORMAT_PDF">Rapikan Teks PDF</option>
+                      <option value="EXTRACT_TODO">Ekstrak To-Do Clipboard</option>
+                      <option value="FOCUS_TIMER">Timer Fokus 25 Menit</option>
+                      <option value="CHECK_SPECS">Cek Spek &amp; RAM Laptop</option>
+                      <option value="LIVE_VOICE">Mulai Live Voice</option>
+                    </select>
+                  </div>
+
+                  <div class="field-group">
+                    <label class="field-label mono" for="sc-icon">Ikon</label>
+                    <select id="sc-icon" class="full-select">
+                      <option value="globe">Browser / Globe</option>
+                      <option value="code">Code / Terminal</option>
+                      <option value="search">Search</option>
+                      <option value="folder">Folder</option>
+                      <option value="app">Aplikasi</option>
+                      <option value="music">Musik</option>
+                      <option value="spark">AI / Spark</option>
+                      <option value="clock">Timer</option>
+                      <option value="cpu">CPU / Spek</option>
+                      <option value="file">Dokumen</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="add-dir-row">
+                  <input id="sc-label" type="text" maxlength="14" placeholder="Nama tombol (maks 14 huruf)" />
+                  <button id="btn-sc-add" type="button" class="btn-apply">+ Tambah Shortcut</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 TAB 4: OFFLINE VOICE STUDIO
+                 ========================================================== -->
+            <div id="voice-panel" class="subtab-panel">
+              <div class="voice-engine-card">
+                <div class="voice-engine-top">
+                  <div class="voice-engine-meta">
+                    <span id="voice-engine-dot" class="status-dot dot-muted"></span>
+                    <div>
+                      <div class="voice-engine-title">Piper ID + OpenVoice V2 ONNX</div>
+                      <div id="voice-engine-sub" class="voice-engine-sub mono">100% Lokal di CPU</div>
+                    </div>
+                  </div>
+                  <button id="btn-voice-setup" type="button" class="island-chip mono">Unduh Mesin Suara</button>
+                </div>
+                <div id="voice-dl-wrap" class="dl-progress-wrap hidden">
+                  <div class="dl-progress-meta mono">
+                    <span id="voice-dl-stage" class="truncate">Menyiapkan...</span>
+                    <span id="voice-dl-stats">0%</span>
+                  </div>
+                  <div class="dl-progress-track">
+                    <div id="voice-dl-fill" class="dl-progress-fill"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="voice-config-grid">
+                <div class="field-group">
+                  <label class="field-label mono" for="voice-tts-mode">Mode Suara AI</label>
+                  <select id="voice-tts-mode" class="full-select">
+                    <option value="ava_hd">Manusia HD — Ava Conversational</option>
+                    <option value="andrew_hd">Manusia HD — Andrew Conversational</option>
+                    <option value="gadis_hd">Manusia HD — Gadis Indonesia</option>
+                    <option value="ardi_hd">Manusia HD — Ardi Indonesia</option>
+                    <option value="clone">Custom Voice Clone Offline</option>
+                    <option value="piper">Piper Offline Murni</option>
+                    <option value="system">Suara Sistem Windows</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label mono" for="voice-profile-select">Profil Clone</label>
+                  <div class="voice-profile-row">
+                    <select id="voice-profile-select" class="full-select">
+                      <option value="">Belum ada sampel suara</option>
+                    </select>
+                    <button id="btn-voice-del-profile" type="button" class="icon-btn-tiny" title="Hapus profil suara">
+                      <svg class="icon-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label mono" for="voice-speed">Kecepatan</label>
+                  <select id="voice-speed" class="full-select">
+                    <option value="0.92">0.92x (Tenang)</option>
+                    <option value="1">1.00x (Normal)</option>
+                    <option value="1.03" selected>1.03x (Natural)</option>
+                    <option value="1.12">1.12x (Responsif)</option>
+                    <option value="1.22">1.22x (Cepat)</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="mini-toggle mono">
+                <input id="chk-wake-word" type="checkbox" checked />
+                <span>Panggil Tanpa Klik ("Halo aiku" siaga di latar belakang)</span>
+              </label>
+
+              <div class="voice-sample-card">
+                <div class="voice-script-hint">
+                  <span class="voice-script-tag mono">CONTOH REKAMAN (6–10 DETIK)</span>
+                  <div class="voice-script-text">"Halo, saya sedang melatih suara asisten pribadi saya di laptop agar terdengar jernih dan natural setiap hari."</div>
+                </div>
+                <div class="voice-capture-row">
+                  <input id="voice-new-name" type="text" class="full-input voice-name-input" maxlength="36" value="Suara Saya" />
+                  <button id="btn-voice-record" type="button" class="island-chip voice-action-btn mono">
+                    <span id="btn-voice-record-label">Rekam 10s</span>
+                  </button>
+                  <button id="btn-voice-upload" type="button" class="island-chip voice-action-btn mono">Upload Audio</button>
+                  <input id="voice-file-input" type="file" accept=".wav,.mp3,.m4a,.ogg,audio/*" class="hidden" />
+                </div>
+              </div>
+
+              <div class="inspector-footer">
+                <span id="voice-status-footnote" class="voice-footnote mono">100% Lokal · Privasi terjaga</span>
+                <div class="inspector-actions">
+                  <button id="btn-voice-test" type="button" class="island-chip mono"><span id="btn-voice-test-label">Tes Suara</span></button>
+                  <button id="btn-voice-save-cfg" type="button" class="btn-apply">Simpan Mode Suara</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================================
+                 TAB 5: RIWAYAT AKSI SHA-256
+                 ========================================================== -->
+            <div id="history-panel" class="subtab-panel">
+              <div class="history-safe-note">
+                <span>Setiap pemindahan file dicatat dengan hash SHA-256 dan dapat dikembalikan (Rollback) kapan saja tanpa penghapusan permanen.</span>
+              </div>
+              <div id="history-list" class="inspector-list"></div>
+            </div>
+
+            <!-- ==========================================================
+                 PANE: ABOUT / TENTANG AIKU
+                 ========================================================== -->
+            <div id="sw-pane-about" class="subtab-panel">
+              <div class="sw-card sw-about-card">
+                <div class="sw-about-top">
+                  <div class="sw-about-logo">
+                    <svg class="aiku-wave-mark" viewBox="13 19 40 30" fill="none" aria-hidden="true"><circle cx="27.6" cy="33.5" r="10.3" stroke="currentColor" stroke-width="4.4" /><rect x="35.6" y="21.4" width="4.3" height="24.3" rx="1.2" fill="currentColor" /><circle cx="27.6" cy="33.5" r="2.4" fill="currentColor" opacity="0.55" /><path d="M43 22.2Q55 33.5 43 44.8" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
+                  </div>
+                  <div>
+                    <div class="sw-about-title">aiku Desktop Studio</div>
+                    <div id="sw-about-version" class="sw-about-ver mono">Versi 1.15.0 · Windows 11 Top-Edge Dynamic Island</div>
+                  </div>
+                </div>
+                <div class="sw-divider"></div>
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Pembaruan Otomatis (Tauri Auto-Updater)</div>
+                    <div id="sw-updater-status" class="ls-row-sub mono">Periksa rilis terbaru langsung dari GitHub Releases (NSIS/MSI)</div>
+                  </div>
+                  <div class="header-right-group">
+                    <button id="sw-btn-check-update" type="button" class="island-chip mono">Cek Pembaruan</button>
+                    <button id="sw-btn-install-update" type="button" class="island-chip mono hidden">Pasang &amp; Restart</button>
+                  </div>
+                </div>
+                <div class="sw-divider"></div>
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Pintasan Global</div>
+                    <div class="ls-row-sub mono">Alt+Space (Buka/Lipat) · Ctrl 2× (Sembunyikan) · Alt+1..9 (Pindah Scene Rekam)</div>
+                  </div>
+                </div>
+                <div class="sw-divider"></div>
+                <div class="sw-row-flat">
+                  <div class="ls-row-copy">
+                    <div class="ls-row-title">Kembalikan Tampilan ke Default</div>
+                    <div class="ls-row-sub">Reset tema, indikator kapsul, kelengkungan sudut, dan kecepatan animasi</div>
+                  </div>
+                  <button id="sw-btn-reset-appearance" type="button" class="island-chip mono">Reset Tampilan</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="handle-security" class="hidden" aria-hidden="true"></div>
+        </div>
+      </section>
